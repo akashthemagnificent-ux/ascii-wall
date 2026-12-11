@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   emulator:
@@ -123,6 +124,11 @@ jobs:
             echo "--- ci-output ---"
             ls -l ci-output
           } > ci-output/status.txt
+          # Copy this run's own log, so a failure can be read without a login.
+          GH_TOKEN="$TOKEN" gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --log \
+            > ci-output/job.log 2>&1 || true
+          tail -c 200000 ci-output/job.log > ci-output/job-tail.log || true
+          rm -f ci-output/job.log
           git config --global user.name "ASCII Wall CI"
           git config --global user.email "ci@users.noreply.github.com"
           work=$(mktemp -d)
@@ -144,6 +150,8 @@ jobs:
             ci-output/screen.png
             ci-output/logcat.txt
             ci-output/crash.txt
+            ci-output/status.txt
+            ci-output/job-tail.log
             ci-output/run.log
             app/build/reports/androidTests/**
           if-no-files-found: warn
