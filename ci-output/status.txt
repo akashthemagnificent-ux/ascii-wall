@@ -1,0 +1,22 @@
+job status: success
+checkout: success
+java: success
+gradle: success
+sdk: success
+kvm: success
+build: success
+emulator: success
+--- runner ---
+Linux runnervm5g69j 7.0.0-1020-azure #21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026 x86_64 GNU/Linux
+crw-rw-rw- 1 root kvm 10, 232 Dec 11 18:10 /dev/kvm
+/dev/root       145G   64G   81G  45% /
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15983         993        7773          48        7609       14989
+--- ci-output ---
+total 2084
+-rw-r--r-- 1 runner runner    2261 Dec 11 18:10 build.log
+-rw-r--r-- 1 runner runner       0 Dec 11 18:10 crash.txt
+-rw-r--r-- 1 runner runner 1015229 Dec 11 18:10 logcat.txt
+-rw-r--r-- 1 runner runner 1106453 Dec 11 18:10 screen.png
+-rw-r--r-- 1 runner runner     522 Dec 11 18:10 status.txt
