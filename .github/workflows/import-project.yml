@@ -1,7 +1,7 @@
 name: Import the project
 
 # One-time helper: this repository was made empty. This workflow unpacks the
-# project archive and commits it to main. It deletes itself in that commit.
+# project archive and commits it to main. It is deleted after the import.
 on:
   workflow_dispatch:
 
@@ -15,16 +15,24 @@ jobs:
       - name: Get the repository
         uses: actions/checkout@v4
 
-      - name: Unpack the project, commit it, remove this workflow
-        env:
-          ARCHIVE: https://tmpfiles.org/dl/1796995897.efeb1aca0ac67516/wnACFw4doyKF/project.tar.gz
+      - name: Unpack the project and commit it
         run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/project.tar.gz "$ARCHIVE"
-          tar -xzf /tmp/project.tar.gz -C "$GITHUB_WORKSPACE"
-          rm -rf "$GITHUB_WORKSPACE/.github/workflows/import-project.yml"
-          git config user.name "ASCII Wall import"
-          git config user.email "ci@users.noreply.github.com"
-          git add -A
-          git commit -m "Add the ASCII Wall project"
-          git push origin HEAD:main
+          set -o pipefail
+          {
+            set -x
+            curl -fsSL -o /tmp/project.tar.gz "https://ascii-wall-piex4m-preview.freebuff.site/project.tar.gz"
+            tar -xzf /tmp/project.tar.gz -C "$GITHUB_WORKSPACE"
+            git config user.name "ASCII Wall import"
+            git config user.email "ci@users.noreply.github.com"
+            git add -A ':!.github/workflows/import-project.yml'
+            git commit -m "Add the ASCII Wall project"
+            git push origin HEAD:main
+          } 2>&1 | tee /tmp/import.log
+
+      - name: Upload the import log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: import-log
+          path: /tmp/import.log
+          if-no-files-found: warn
