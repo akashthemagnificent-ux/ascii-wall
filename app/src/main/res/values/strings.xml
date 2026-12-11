@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ASCII Wall</string>
+    <string name="wallpaper_description">A dark portrait drawn in living ASCII characters.</string>
+    <string name="wallpaper_author">Ash</string>
+</resources>

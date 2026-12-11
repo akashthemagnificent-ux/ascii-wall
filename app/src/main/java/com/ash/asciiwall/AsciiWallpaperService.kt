@@ -1,0 +1,196 @@
+package com.ash.asciiwall
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.graphics.Canvas
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+
+/**
+ * The live wallpaper. Everything it draws comes from [AsciiRenderer], which is
+ * also used by the settings preview, so what Ash sees in the app is what the
+ * launcher shows.
+ */
+class AsciiWallpaperService : WallpaperService() {
+
+    override fun onCreateEngine(): Engine = AsciiEngine()
+
+    private inner class AsciiEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
+
+        private val renderer = AsciiRenderer(applicationContext)
+        private val thread = HandlerThread("ascii-wallpaper")
+        private var handler: Handler? = null
+        private var visible = false
+        private var screenOn = true
+        private var surfaceReady = false
+        private var loopScheduled = false
+        private var prefs: SharedPreferences? = null
+        private var currentArt = ""
+
+        private val tick = object : Runnable {
+            override fun run() {
+                loopScheduled = false
+                if (!visible || !screenOn || !surfaceReady) return
+                drawFrame()
+                schedule()
+            }
+        }
+
+        private val screenReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        screenOn = false
+                        handler?.removeCallbacks(tick)
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        screenOn = true
+                        schedule()
+                    }
+                }
+            }
+        }
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            setTouchEventsEnabled(false)
+            thread.start()
+            handler = Handler(thread.looper)
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            }
+            applicationContext.registerReceiver(screenReceiver, filter)
+            prefs = applicationContext.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
+            prefs?.registerOnSharedPreferenceChangeListener(this)
+            applySettings(restart = false)
+        }
+
+        override fun onDestroy() {
+            handler?.removeCallbacks(tick)
+            try {
+                applicationContext.unregisterReceiver(screenReceiver)
+            } catch (_: Throwable) {
+            }
+            prefs?.unregisterOnSharedPreferenceChangeListener(this)
+            thread.quitSafely()
+            renderer.release()
+            super.onDestroy()
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            this.visible = visible
+            if (visible) {
+                renderer.resetAnimation()
+                schedule()
+            } else {
+                handler?.removeCallbacks(tick)
+                loopScheduled = false
+            }
+        }
+
+        override fun onSurfaceCreated(holder: SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            holder.setFormat(PixelFormat.RGBA_8888)
+            surfaceReady = true
+            renderer.resetAnimation()
+            schedule()
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            handler?.removeCallbacks(tick)
+            loopScheduled = false
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+            handler?.post { applySettings(restart = true) }
+        }
+
+        private fun applySettings(restart: Boolean) {
+            val p = prefs ?: return
+            val artSpec = p.getString(Prefs.KEY_ART, Prefs.DEFAULT_ART) ?: Prefs.DEFAULT_ART
+            val columns = p.getInt(Prefs.KEY_COLUMNS, Prefs.DEFAULT_COLUMNS)
+            val contrast = p.getFloat(Prefs.KEY_CONTRAST, Prefs.DEFAULT_CONTRAST)
+            val bright = p.getFloat(Prefs.KEY_BRIGHTNESS, Prefs.DEFAULT_BRIGHTNESS)
+            val colorIndex = p.getInt(Prefs.KEY_COLOR, 0)
+            val intensity = p.getInt(Prefs.KEY_INTENSITY, 1)
+            val clock = p.getBoolean(Prefs.KEY_CLOCK, true)
+            val fx = p.getFloat(Prefs.KEY_FOCUS_X, Prefs.DEFAULT_FOCUS_X)
+            val fy = p.getFloat(Prefs.KEY_FOCUS_Y, Prefs.DEFAULT_FOCUS_Y)
+
+            renderer.columns = columns
+            renderer.contrast = contrast
+            renderer.brightness = bright
+            renderer.color = AsciiColor.of(colorIndex).rgb
+            renderer.intensity = Intensity.of(intensity)
+            renderer.showClock = clock
+            renderer.focusX = fx
+            renderer.focusY = fy
+
+            val key = "$artSpec@$fx,$fy"
+            if (key != currentArt) {
+                currentArt = key
+                renderer.setSource(Art.load(applicationContext, artSpec))
+                renderer.resetAnimation()
+            }
+            if (restart) renderer.resetAnimation()
+            requestRedraw()
+        }
+
+        private fun requestRedraw() {
+            if (visible && screenOn && surfaceReady) schedule()
+        }
+
+        private fun schedule() {
+            val h = handler ?: return
+            if (loopScheduled) return
+            if (!visible || !screenOn || !surfaceReady) return
+            loopScheduled = true
+            h.postDelayed(tick, renderer.frameDelayMs)
+        }
+
+        private fun drawFrame() {
+            val holder = surfaceHolder
+            var canvas: Canvas? = null
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    canvas = holder.lockHardwareCanvas()
+                }
+            } catch (_: Throwable) {
+                canvas = null
+            }
+            if (canvas == null) {
+                canvas = try {
+                    holder.lockCanvas()
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            if (canvas == null) return
+            try {
+                renderer.render(canvas, canvas.width, canvas.height, SystemClock.uptimeMillis())
+            } catch (_: Throwable) {
+                // A dead surface must not kill the engine.
+            } finally {
+                try {
+                    holder.unlockCanvasAndPost(canvas)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+}

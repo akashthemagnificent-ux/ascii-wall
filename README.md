@@ -1,0 +1,165 @@
+# ASCII Wall
+
+A dark, cinematic live wallpaper for Android. It takes a portrait photo and draws it
+with monospace characters. The picture then moves, slowly and quietly.
+
+![Preview](docs/preview.png)
+
+Three portraits are built in. You can also use any photo from your gallery.
+The colours are mono, amber, mint and pink.
+
+![Three pictures at the new quality](docs/quality-3up.png)
+
+## How the picture is made
+
+The picture is drawn with about 140 characters across, so a face keeps its shape.
+Each character is chosen by how much ink it puts on the screen, not by a fixed list
+of letters. The app measures every character once, then picks the one whose ink
+weight is closest to the brightness of that spot. On an edge, the direction of the
+character's stroke breaks the tie, so a jaw line gets a line and a cheek gets dots.
+
+Before that, the photo is auto-levelled, sharpened a little, and given a gentle
+contrast curve. The dark background is pushed to empty, so the lit parts of the face
+carry the detail.
+
+---
+
+## 1. Try it right now in your phone browser
+
+Open this link on any phone. No sign-in, no app install:
+
+**https://ascii-wall-piex4m.freebuff.site**
+
+It is the live preview. The same converter and animation as the wallpaper, its own art,
+a file picker for your own photos, and all the colour and density options.
+
+The page is also the single file `demo/index.html`. It has no dependencies and works
+offline. The hosted copy lives in `site/assets/index.html`.
+
+## 2. Install the app
+
+The ready APK is at:
+
+**https://ascii-wall-piex4m.freebuff.site/ascii-wall.apk**
+
+Short link that does the same: **https://ascii-wall-piex4m.freebuff.site/apk**
+
+The file in this project is [apk/ascii-wall.apk](apk/ascii-wall.apk).
+
+1. Tap one of the links above on your phone. The browser downloads `ascii-wall.apk`.
+   The APK is also attached to this chat message, if that is easier.
+2. Open your downloads and tap `ascii-wall.apk`. Android asks about installing apps
+   from your browser or your file app. Allow it once.
+3. If Play Protect shows a warning, choose **Install anyway**. The app is signed with a
+   test key, not a store key.
+4. Open **ASCII Wall** from your app list.
+
+The app needs Android 8.0 or newer.
+
+## 3. Set it as your wallpaper
+
+1. Open **ASCII Wall**.
+2. Use the three sliders: **DENSITY** (90 to 200 characters across, 140 by default),
+   **CONTRAST** and **BRIGHTNESS**. The preview at the top changes at once.
+   Then pick the art, the colour and how strong the animation is.
+3. Tap **SET LIVE WALLPAPER**.
+4. The system live wallpaper picker opens. Choose **ASCII Wall**, then **Set wallpaper**
+   (some phones ask first: Home screen, Lock screen, or both).
+
+The wallpaper stays in portrait. It pauses when it is hidden and when the screen is off.
+
+## 4. Use your own photo
+
+1. In the app, tap **IMPORT FROM GALLERY** (or the `+` tile).
+2. Choose a photo. Dark photos with a clear subject and strong light work best.
+3. The app turns the photo upright, finds the face, and crops to a portrait shape
+   around it. It then shows the result in the preview.
+4. Tap **USE THIS PHOTO** to keep it, or **CANCEL** to go back.
+5. Change the density, contrast or brightness if the picture looks too busy.
+
+The app keeps a copy of the permission for that photo, so the wallpaper keeps working
+after a restart.
+
+## 5. What the animation does
+
+- **Intro:** a bright scan line prints the picture from top to bottom, then the picture
+  settles from bright to its resting brightness.
+- **Shimmer:** a soft band travels down the screen and adds a little light to the
+  characters it passes. It never changes which character a cell holds, so the picture
+  keeps its shape and the band has no visible edge.
+- **Glitch:** every few seconds a short tear of three or four slices, then it is gone.
+- **Glyph rain:** a few characters fall in the empty, dark parts of the picture.
+- **Clock:** a small date and time line at the bottom, on a dark scrim.
+
+Every effect is small. The portrait stays readable at all times.
+The frame loop aims at 30 fps and slows itself down when a frame costs too much.
+
+## 6. Get a new APK without a computer
+
+GitHub can build the APK for you. The workflow is already in the project:
+`.github/workflows/build-apk.yml`.
+
+Your part:
+
+1. Make an account at [github.com](https://github.com) (free).
+2. Make a new repository. Keep it **public** (free) and do not add a README.
+3. Add the project files to it. From a phone browser, use
+   **Add file → Upload files** on the repository page. Upload the folders
+   `app`, `gradle`, `demo`, `.github` and the files `build.gradle.kts`,
+   `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`.
+   If the phone uploads no folders, use the GitHub app on a computer later.
+4. Open the **Actions** tab. Choose **Build APK**, then **Run workflow**.
+5. In about three minutes, open the **Releases** section on the repository page.
+   The file `app-debug.apk` is there. Download it on your phone and tap it.
+
+The same workflow also puts the APK in the run's **Artifacts** section.
+
+## 7. Build it yourself (for a developer)
+
+```
+./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # signed with the debug key, also installable
+./gradlew testDebugUnitTest    # draws the preview on the JVM, PNGs in screenshots/
+```
+
+Kotlin, Android 8.0 (API 26) minimum, target API 35. The app uses only Android
+platform APIs. The tests use Roborazzi and Robolectric with native graphics, so they
+run without a phone or an emulator.
+
+The preview tests draw the real `AsciiPreviewView` at 1080x2400 (and 1440x2560) for
+each built-in artwork, an imported photo and all four colours. Each test fails when
+the frame is blank, too dark, or shows no glyph shapes, and writes a PNG to
+`screenshots/`. Look at those PNGs after a change.
+
+| File | Job |
+| --- | --- |
+| `app/src/main/java/com/ash/asciiwall/AsciiRenderer.kt` | image to characters, plus all animation and drawing |
+| `app/src/main/java/com/ash/asciiwall/AsciiWallpaperService.kt` | the live wallpaper engine and its frame loop |
+| `app/src/main/java/com/ash/asciiwall/MainActivity.kt` | settings screen |
+| `app/src/main/java/com/ash/asciiwall/AsciiPreviewView.kt` | live preview inside the app |
+| `app/src/main/java/com/ash/asciiwall/Prefs.kt` | settings, colours, art loading |
+| `app/src/main/java/com/ash/asciiwall/FaceFocus.kt` | finds the face, so the crop lands on it |
+| `demo/index.html` | offline web preview, the same renderer in JavaScript |
+| `site/` | the copy that is hosted: `worker.js`, the manifest and `assets/` (preview page plus APK) |
+
+Tuning lives at the top of `AsciiRenderer.kt`: `glyphPool` (the characters that are
+measured and sorted), `columns`, `contrast`, `brightness`, and in the companion object
+`LINE_SPACING`, `LOCAL_AMOUNT`, `S_CURVE`, `SHELF`, `DITHER`, `ORIENT_W`,
+`REVEAL_SECONDS` and the frame budget in `frameDelayMs`.
+`Prefs.DEFAULT_COLUMNS` is 140, the slider runs from 90 to 200.
+`Intensity.values` sets how strong every effect is.
+
+The web demo uses the same converter, in `tools/ascii-core.js`. `tools/assemble_demo.py`
+puts that file and `tools/demo-app.js` into `demo/index.html`.
+
+The static character picture is rasterised once into a bitmap. Each frame only draws
+the moving parts: the reveal edge, the shimmer band rows, the bloom, the glitch slices,
+the falling glyphs and the clock. That is what keeps the battery cost low.
+
+## 8. Notes
+
+- The three built-in portraits were generated for this project. They ship inside the
+  APK, so the wallpaper never needs the network.
+- The app asks for no permissions. It reads only the photo you pick.
+- The debug APK is signed with the standard Android test key. That is fine for
+  installing it yourself. It cannot go to Play Store like this.

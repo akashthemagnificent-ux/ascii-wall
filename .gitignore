@@ -1,0 +1,19 @@
+# Build output
+build/
+app/build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Editor and machine files
+.idea/
+*.iml
+.DS_Store
+local.properties
+
+# Local only: test renders, hosted copy, built APK
+shots/
+site/
+apk/

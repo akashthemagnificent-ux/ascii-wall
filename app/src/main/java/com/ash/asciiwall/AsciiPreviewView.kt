@@ -1,0 +1,84 @@
+package com.ash.asciiwall
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.util.AttributeSet
+import android.view.View
+import android.graphics.Canvas
+
+/** Live preview of the wallpaper inside the app. Same renderer, same look. */
+class AsciiPreviewView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : View(context, attrs) {
+
+    val renderer = AsciiRenderer(context)
+    private var running = false
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!running) return
+            invalidate()
+            postDelayed(this, renderer.frameDelayMs)
+        }
+    }
+
+    fun start() {
+        if (running) return
+        running = true
+        post(ticker)
+    }
+
+    fun stop() {
+        running = false
+        removeCallbacks(ticker)
+    }
+
+    /** Restarts the motion. The preview skips the print-in intro, so the art
+     *  is visible at once instead of after two seconds of black. */
+    fun restartAnimation() {
+        renderer.resetAnimation()
+        renderer.skipIntro()
+    }
+
+    fun loadArt(spec: String, focusX: Float, focusY: Float) {
+        Thread {
+            val bitmap = Art.load(context, spec)
+            post {
+                if (bitmap != null) {
+                    renderer.focusX = focusX
+                    renderer.focusY = focusY
+                    renderer.setSource(bitmap)
+                    renderer.resetAnimation()
+                    renderer.skipIntro()
+                    invalidate()
+                }
+            }
+        }.start()
+    }
+
+    /** Shows a photo straight away, before it is accepted. */
+    fun showImage(bitmap: Bitmap, focusX: Float, focusY: Float) {
+        renderer.focusX = focusX
+        renderer.focusY = focusY
+        renderer.setSource(bitmap)
+        renderer.resetAnimation()
+        renderer.skipIntro()
+        invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        start()
+    }
+
+    override fun onDetachedFromWindow() {
+        stop()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        renderer.render(canvas, width, height, SystemClock.uptimeMillis())
+    }
+}

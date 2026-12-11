@@ -1,0 +1,912 @@
+package com.ash.asciiwall
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.SystemClock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Turns one bitmap into a slowly living ASCII frame.
+ *
+ * Picture quality is the point of this class, so the conversion is careful:
+ *
+ *  1. cover-crop the photo to the screen shape, centred on the subject
+ *  2. downscale with a good filter to a supersampled grid (3 x 3 samples a cell)
+ *  3. tone: auto levels weighted to the middle of the frame, a shadow lift, an
+ *     unsharp mask for local contrast, a soft S curve, a highlight roll-off
+ *  4. per cell: the mean tone and the local edge direction
+ *  5. glyph: the character whose measured ink weight is closest to the tone.
+ *     On an edge the stroke direction of the glyph breaks the tie. In a flat
+ *     area only round, direction-free glyphs are used, so nothing turns into a
+ *     long line.
+ *
+ * The resting picture is rasterised once into a bitmap. Each frame only draws
+ * the moving parts, so 30 fps stays cheap.
+ */
+class AsciiRenderer(@Suppress("unused") private val context: Context) {
+
+    // ---- knobs -----------------------------------------------------------
+    /** Characters that read as texture. Sorted by measured ink at build time. */
+    var glyphPool: String = " .`':-=+*oxX#%@|/\\"
+    var color: Int = AsciiColor.MONO.rgb
+        set(value) { if (field != value) { field = value; dirty = true } }
+    /** Grid width in characters. 140 is the default, 200 is "fine". */
+    var columns: Int = 140
+        set(value) { val v = value.coerceIn(60, 240); if (field != v) { field = v; dirty = true } }
+    var contrast: Float = 1f
+        set(value) { val v = value.coerceIn(0.5f, 2f); if (field != v) { field = v; dirty = true } }
+    var brightness: Float = 1f
+        set(value) { val v = value.coerceIn(0.6f, 1.6f); if (field != v) { field = v; dirty = true } }
+    var intensity: Float = 1f
+    var showClock: Boolean = true
+    /** Where the crop looks: 0..1 across and down the source picture. */
+    var focusX: Float = 0.5f
+        set(value) { if (field != value) { field = value; dirty = true } }
+    var focusY: Float = 0.42f
+        set(value) { if (field != value) { field = value; dirty = true } }
+    // ---------------------------------------------------------------------
+
+    private var source: Bitmap? = null
+    private var dirty = true
+    private var w = 0
+    private var h = 0
+    private var rows = 0
+    private var cellW = 1f
+    private var cellH = 1f
+    private var textSize = 8f
+    private var cols = 140
+    private var levels = 18
+    private var cells = ByteArray(0)
+    private var tones = FloatArray(0)
+    private var darkColumns = IntArray(0)
+    private var glyphs: Array<Glyph> = emptyArray()
+
+    private class Glyph(val ch: String, val cov: Float, val ux: Float, val uy: Float, val aniso: Float)
+
+    private var bg: Bitmap? = null
+    private var art: Bitmap? = null
+    private var glow: Bitmap? = null
+    private var scanTile: Bitmap? = null
+    private var atlas: Bitmap? = null
+    private var atlasW = 1
+    private var atlasH = 1
+
+    private var animStart = SystemClock.uptimeMillis()
+    private var lastFrameMs = 0L
+    private var avgFrameMs = 8f
+    private var clockText = ""
+    private var clockStamp = -1L
+
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val atlasPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        alpha = 255
+    }
+    private val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+    }
+    private val shimmerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+    }
+    private val glitchPaint = Paint().apply { isFilterBitmap = false }
+    private val scanPaint = Paint().apply { isFilterBitmap = false }
+    private val scrimPaint = Paint()
+    private val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.MONOSPACE
+        textAlign = Paint.Align.LEFT
+    }
+    private val timeDay = SimpleDateFormat("dd MMM yy", Locale.US)
+    private val timeClock = SimpleDateFormat("HH:mm", Locale.US)
+
+    private val rain = ArrayList<Drop>()
+    private val rainRnd = java.util.Random(11)
+    private var rainAcc = 0f
+
+    private class Drop(val col: Int, var y: Float, val speed: Float, val len: Int)
+
+    fun setSource(bitmap: Bitmap?) {
+        if (source !== null && source !== bitmap) source?.recycle()
+        source = bitmap
+        dirty = true
+    }
+
+    /** Milliseconds spent on the last picture build, for the settings screen. */
+    var lastBuildMs = 0L
+        private set
+
+    fun resetAnimation() {
+        animStart = SystemClock.uptimeMillis()
+        lastFrameMs = 0L
+        rain.clear()
+        rainAcc = 0f
+    }
+
+    /**
+     * Jumps past the print-in intro, so the picture is on screen on the very
+     * first frame. The settings preview uses this; the wallpaper keeps the
+     * intro.
+     */
+    fun skipIntro() {
+        animStart = SystemClock.uptimeMillis() - (REVEAL_SECONDS * 1000f).toLong() - 1000L
+        lastFrameMs = 0L
+    }
+
+    val frameDelayMs: Long
+        get() = when {
+            avgFrameMs > 26f -> 66L
+            avgFrameMs > 17f -> 50L
+            else -> 33L
+        }
+
+    fun release() {
+        bg?.recycle(); art?.recycle(); glow?.recycle(); scanTile?.recycle(); atlas?.recycle()
+        bg = null; art = null; glow = null; scanTile = null; atlas = null
+        source?.recycle(); source = null
+    }
+
+    // ------------------------------------------------------------------ build
+
+    private fun rebuild(width: Int, height: Int) {
+        val started = SystemClock.uptimeMillis()
+        w = width.coerceAtLeast(1)
+        h = height.coerceAtLeast(1)
+        dirty = false
+        cols = columns
+        layout()
+        val bmp = source
+        if (bmp == null) {
+            bg = solidBackground()
+            art = null
+            glyphs = emptyArray()
+            return
+        }
+        sampleGrid(bmp)
+        buildBackground()
+        buildArt()
+        buildBloom()
+        buildScanTile()
+        buildAtlas()
+        lastBuildMs = SystemClock.uptimeMillis() - started
+    }
+
+    private fun layout() {
+        cellW = w.toFloat() / cols
+        glyphPaint.typeface = Typeface.MONOSPACE
+        glyphPaint.letterSpacing = 0f
+        glyphPaint.textAlign = Paint.Align.LEFT
+        glyphPaint.textSize = 100f
+        val advance = glyphPaint.measureText("M") / 100f
+        glyphPaint.textSize = cellW / max(0.3f, advance)
+        textSize = glyphPaint.textSize
+        // Tight line pitch, so the rows of characters join into a picture
+        // instead of lying in stripes.
+        cellH = textSize * LINE_SPACING
+        rows = max(1, (h / cellH).roundToInt())
+        cellH = h.toFloat() / rows
+    }
+
+    private fun sampleGrid(bmp: Bitmap) {
+        val s = SUPERSAMPLE
+        val ww = cols * s
+        val wh = rows * s
+        val work = scaleCover(bmp, ww, wh)
+        val px = IntArray(ww * wh)
+        work.getPixels(px, 0, ww, 0, 0, ww, wh)
+
+        val n = ww * wh
+        val lum = FloatArray(n)
+        for (i in 0 until n) {
+            val p = px[i]
+            val a = ((p ushr 24) and 0xFF) / 255f
+            val r = ((p shr 16) and 0xFF) / 255f
+            val g = ((p shr 8) and 0xFF) / 255f
+            val b = (p and 0xFF) / 255f
+            lum[i] = (0.2126f * r + 0.7152f * g + 0.0722f * b) * a
+        }
+        if (work !== bmp) work.recycle()
+        px.fill(0)
+
+        // Auto levels, weighted towards the middle of the frame, so the subject
+        // sets the range and a bright window cannot crush the face.
+        val fxc = focusX * ww
+        val fyc = focusY * wh
+        val invSx = 1f / (2f * (0.34f * ww) * (0.34f * ww))
+        val invSy = 1f / (2f * (0.34f * wh) * (0.34f * wh))
+        val wx = FloatArray(ww) { x -> val d = x - fxc; exp(-(d * d) * invSx) }
+        val wy = FloatArray(wh) { y -> val d = y - fyc; exp(-(d * d) * invSy) }
+        val hist = FloatArray(256)
+        var total = 0f
+        for (y in 0 until wh) {
+            val rowW = wy[y]
+            val rowOff = y * ww
+            for (x in 0 until ww) {
+                val bin = (lum[rowOff + x] * 255f).roundToInt().coerceIn(0, 255)
+                val wt = rowW * wx[x]
+                hist[bin] += wt
+                total += wt
+            }
+        }
+        var acc = 0f
+        var lo = -1
+        var mid = -1
+        var hi = -1
+        for (b in 0 until 256) {
+            acc += hist[b]
+            if (lo < 0 && acc >= total * BLACK_PCT) lo = b
+            if (mid < 0 && acc >= total * 0.40f) mid = b
+            if (hi < 0 && acc >= total * WHITE_PCT) hi = b
+        }
+        val black = (if (lo < 0) 0 else lo) / 255f
+        val white = (if (hi < 0) 255 else hi) / 255f
+        val span = max(0.04f, white - black)
+
+        val v = FloatArray(n)
+        for (i in 0 until n) v[i] = ((lum[i] - black) / span).coerceIn(0f, 1f)
+
+        // Shadow-aware lift: bring the subject's middle up to half of the ramp,
+        // but leave true black alone so the background stays empty.
+        val medV = (((if (mid < 0) 128 else mid) / 255f) - black) / span
+        if (medV > 0.02f && medV < 0.98f) {
+            val lift = (ln(0.46f.toDouble()) / ln(medV.toDouble()))
+                .toFloat().coerceIn(0.62f, 1.7f)
+            if (abs(lift - 1f) > 0.02f) {
+                for (i in 0 until n) {
+                    val lv = v[i]
+                    var w2 = ((lv - 0.03f) / 0.19f).coerceIn(0f, 1f)
+                    w2 = w2 * w2 * (3f - 2f * w2)
+                    if (w2 > 0f) v[i] = lv + (lv.pow(lift) - lv) * w2
+                }
+            }
+        }
+
+        // Local contrast, so small features do not vanish.
+        val radius = max(1, (LOCAL_RADIUS * s).roundToInt())
+        val blur = boxBlur(v, ww, wh, radius)
+        val amount = LOCAL_AMOUNT * contrast
+        for (i in 0 until n) v[i] = (v[i] + amount * (v[i] - blur[i])).coerceIn(0f, 1f)
+
+        // Black shelf, soft S curve, highlight roll-off, brightness.
+        for (i in 0 until n) {
+            var t = (v[i] - SHELF) / (1f - SHELF)
+            if (t < 0f) t = 0f
+            t = (0.5f + (t - 0.5f) * contrast).coerceIn(0f, 1f)
+            val sm = t * t * (3f - 2f * t)
+            t = t * (1f - S_CURVE) + sm * S_CURVE
+            if (t > HILIGHT) t = HILIGHT + (t - HILIGHT) * HILIGHT_KEEP
+            v[i] = (t * brightness).coerceIn(0f, 1f)
+        }
+
+        // Glyph table for this cell size.
+        glyphs = measureGlyphs()
+        levels = glyphs.size
+        val maxCov = glyphs[max(0, levels - 1)].cov
+        val step = maxCov / max(1, levels - 1)
+        val tieRadius = step * 0.75f
+        val iso = ArrayList<Int>()
+        for (i in 0 until levels) if (glyphs[i].aniso < 0.35f) iso.add(i)
+        if (iso.size < 4) for (i in 0 until levels) iso.add(i)
+
+        val count = cols * rows
+        cells = ByteArray(count)
+        tones = FloatArray(count)
+        val block = FloatArray(count)
+        val inv = 1f / (s * s)
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                var sum = 0f
+                for (sy in 0 until s) {
+                    val base = (row * s + sy) * ww + col * s
+                    for (sx in 0 until s) sum += v[base + sx]
+                }
+                block[row * cols + col] = sum * inv
+            }
+        }
+
+        // The edge direction comes from a smoothed copy of the block field, so
+        // grain on a wall does not count as an edge. Only real shapes do.
+        val smooth = boxBlur(block, cols, rows, 1)
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                val c0 = row * cols + col
+                val xm = if (col > 0) smooth[c0 - 1] else smooth[c0]
+                val xp = if (col < cols - 1) smooth[c0 + 1] else smooth[c0]
+                val ym = if (row > 0) smooth[c0 - cols] else smooth[c0]
+                val yp = if (row < rows - 1) smooth[c0 + cols] else smooth[c0]
+                val gx = (xp - xm) * 0.5f
+                val gy = (yp - ym) * 0.5f
+                val mag = sqrt(gx * gx + gy * gy)
+                var ex = 0f
+                var ey = 0f
+                if (mag > 1e-5f) { ex = -gy / mag; ey = gx / mag }
+                val edgeW = min(1f, mag * 5f)
+                val tone = block[c0]
+                tones[c0] = tone
+                val dith = (hash01(col, row) - 0.5f) * step * DITHER
+                val target = tone.coerceIn(0f, 1f).pow(BODY) * maxCov + dith
+
+                var best = 0
+                if (edgeW < 0.3f) {
+                    var bestScore = Float.MAX_VALUE
+                    for (i in iso) {
+                        val sc = abs(glyphs[i].cov - target)
+                        if (sc < bestScore) { bestScore = sc; best = i }
+                    }
+                } else {
+                    var bestCov = Float.MAX_VALUE
+                    var k0 = 0
+                    for (i in 0 until levels) {
+                        val d = abs(glyphs[i].cov - target)
+                        if (d < bestCov) { bestCov = d; k0 = i }
+                    }
+                    best = k0
+                    var bestScore = Float.MAX_VALUE
+                    for (i in 0 until levels) {
+                        val g = glyphs[i]
+                        if (abs(g.cov - target) > bestCov + tieRadius) continue
+                        var sc = abs(g.cov - target) / step
+                        if (g.aniso > 0.08f) {
+                            val align = abs(g.ux * ex + g.uy * ey)
+                            sc += ORIENT_W * g.aniso * (1f - align) * edgeW
+                        }
+                        if (sc < bestScore) { bestScore = sc; best = i }
+                    }
+                }
+                cells[c0] = best.toByte()
+            }
+        }
+
+        // Columns that stay dark: where glyph rain may fall.
+        val colSum = FloatArray(cols)
+        for (row in 0 until rows) {
+            for (col in 0 until cols) colSum[col] += cells[row * cols + col]
+        }
+        val dark = ArrayList<Int>()
+        for (col in 0 until cols) if (colSum[col] / rows < 1.2f) dark.add(col)
+        darkColumns = dark.toIntArray()
+    }
+
+    /** Cover-crop to the screen shape around the focus point, then downscale. */
+    private fun scaleCover(src: Bitmap, tw: Int, th: Int): Bitmap {
+        val targetAspect = tw.toFloat() / th
+        var cropW = src.width.toFloat()
+        var cropH = src.width / targetAspect
+        if (cropH > src.height) {
+            cropH = src.height.toFloat()
+            cropW = src.height * targetAspect
+        }
+        var cx = (src.width - cropW) * focusX
+        var cy = (src.height - cropH) * focusY
+        cx = cx.coerceIn(0f, max(0f, src.width - cropW))
+        cy = cy.coerceIn(0f, max(0f, src.height - cropH))
+        val cropped = if (cropW < src.width - 1f || cropH < src.height - 1f) {
+            Bitmap.createBitmap(
+                src,
+                cx.roundToInt().coerceIn(0, max(0, src.width - cropW.roundToInt().coerceAtLeast(1))),
+                cy.roundToInt().coerceIn(0, max(0, src.height - cropH.roundToInt().coerceAtLeast(1))),
+                cropW.roundToInt().coerceAtLeast(1).coerceAtMost(src.width),
+                cropH.roundToInt().coerceAtLeast(1).coerceAtMost(src.height)
+            )
+        } else {
+            src
+        }
+        return scaleFiltered(cropped, tw, th)
+    }
+
+    /** Two-step downscale: halve until close, then one filtered step. */
+    private fun scaleFiltered(src: Bitmap, tw: Int, th: Int): Bitmap {
+        var cur = src
+        while (cur.width / 2 >= tw * 2 && cur.height / 2 >= th * 2) {
+            val half = Bitmap.createScaledBitmap(
+                cur, max(tw, cur.width / 2), max(th, cur.height / 2), true
+            )
+            if (cur !== src) cur.recycle()
+            cur = half
+        }
+        if (cur.width == tw && cur.height == th) return cur
+        val out = Bitmap.createScaledBitmap(cur, tw, th, true)
+        if (cur !== src) cur.recycle()
+        return out
+    }
+
+    private fun boxBlur(src: FloatArray, ww: Int, wh: Int, r: Int): FloatArray {
+        if (r < 1) return src.copyOf()
+        val tmp = FloatArray(ww * wh)
+        val out = FloatArray(ww * wh)
+        val inv = 1f / (2 * r + 1)
+        for (y in 0 until wh) {
+            val row = y * ww
+            var acc = 0f
+            for (k in -r..r) acc += src[row + (k).coerceIn(0, ww - 1)]
+            for (x in 0 until ww) {
+                tmp[row + x] = acc * inv
+                acc -= src[row + (x - r).coerceIn(0, ww - 1)]
+                acc += src[row + (x + r + 1).coerceIn(0, ww - 1)]
+            }
+        }
+        for (x in 0 until ww) {
+            var acc = 0f
+            for (k in -r..r) acc += tmp[(k).coerceIn(0, wh - 1) * ww + x]
+            for (y in 0 until wh) {
+                out[y * ww + x] = acc * inv
+                acc -= tmp[(y - r).coerceIn(0, wh - 1) * ww + x]
+                acc += tmp[(y + r + 1).coerceIn(0, wh - 1) * ww + x]
+            }
+        }
+        return out
+    }
+
+    /**
+     * Measures the ink each glyph puts on screen, at the real cell size, and the
+     * direction of its stroke. The ink weight drives the ramp; the stroke
+     * direction breaks ties on edges.
+     */
+    private fun measureGlyphs(): Array<Glyph> {
+        val gw = max(2, ceil(cellW).toInt())
+        val gh = max(2, ceil(cellH).toInt())
+        val bmp = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = textSize
+            color = Color.WHITE
+        }
+        val baseline = cellH * 0.5f + textSize * 0.34f
+        val out = ArrayList<Glyph>()
+        val px = IntArray(gw * gh)
+        for (i in glyphPool.indices) {
+            bmp.eraseColor(0)
+            canvas.drawText(glyphPool, i, i + 1, 0f, baseline, paint)
+            bmp.getPixels(px, 0, gw, 0, 0, gw, gh)
+            val a = FloatArray(gw * gh)
+            var sum = 0f
+            for (k in 0 until gw * gh) {
+                a[k] = ((px[k] ushr 24) and 0xFF) / 255f
+                sum += a[k]
+            }
+            val cov = sum / (gw * gh)
+            var jxx = 0f
+            var jyy = 0f
+            var jxy = 0f
+            for (y in 1 until gh - 1) {
+                for (x in 1 until gw - 1) {
+                    val p = y * gw + x
+                    val dx = (a[p + 1] - a[p - 1]) * 0.5f
+                    val dy = (a[p + gw] - a[p - gw]) * 0.5f
+                    jxx += dx * dx; jyy += dy * dy; jxy += dx * dy
+                }
+            }
+            val tr = jxx + jyy
+            val det = jxx * jyy - jxy * jxy
+            val disc = sqrt(max(0f, tr * tr * 0.25f - det))
+            val l1 = tr * 0.5f + disc
+            val l2 = tr * 0.5f - disc
+            val aniso = if (l1 > 1e-9f) (l1 - l2) / (l1 + l2) else 0f
+            val ang = 0.5f * kotlin.math.atan2(2f * jxy, jxx - jyy)
+            out.add(
+                Glyph(
+                    glyphPool.substring(i, i + 1),
+                    cov,
+                    cos(ang + (PI / 2).toFloat()),
+                    sin(ang + (PI / 2).toFloat()),
+                    aniso
+                )
+            )
+        }
+        bmp.recycle()
+        return out.sortedBy { it.cov }.toTypedArray()
+    }
+
+    private fun buildBackground() {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawRect(
+            0f, 0f, w.toFloat(), h.toFloat(),
+            Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    Color.rgb(5, 8, 12), Color.rgb(9, 15, 21),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
+        c.drawRect(
+            0f, 0f, w.toFloat(), h.toFloat(),
+            Paint().apply {
+                shader = RadialGradient(
+                    w * 0.5f, h * 0.40f, h * 0.78f,
+                    intArrayOf(Color.TRANSPARENT, Color.argb(150, 0, 0, 0)),
+                    floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+        )
+        scrimPaint.shader = LinearGradient(
+            w * 0.15f, h * 0.90f, w * 0.15f, h.toFloat(),
+            Color.TRANSPARENT, Color.argb(248, 3, 5, 8), Shader.TileMode.CLAMP
+        )
+        bg = bmp
+    }
+
+    private fun solidBackground(): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawColor(Color.rgb(5, 8, 12))
+        return bmp
+    }
+
+    private fun buildArt() {
+        if (glyphs.isEmpty()) { art = null; return }
+        atlasW = ceil(cellW).toInt() + 1
+        atlasH = ceil(cellH).toInt() + 1
+        val table = Bitmap.createBitmap(atlasW * levels, atlasH, Bitmap.Config.ARGB_8888)
+        val tc = Canvas(table)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = this@AsciiRenderer.textSize
+            // Inside `apply` a bare `color` means Paint.color, so name the
+            // renderer's colour in full. Getting this wrong draws black
+            // glyphs on a near-black background: an empty looking preview.
+            color = this@AsciiRenderer.color
+        }
+        val baseline = atlasH * 0.5f + textSize * 0.34f
+        for (i in 1 until levels) {
+            tc.drawText(glyphs[i].ch, 0, 1, i * atlasW.toFloat(), baseline, p)
+        }
+        atlas = table
+
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val src = Rect()
+        val dst = Rect()
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 255 }
+        val cw = cellW.roundToInt() + 1
+        val chh = cellH.roundToInt() + 1
+        for (row in 0 until rows) {
+            val top = (row * cellH).roundToInt()
+            for (col in 0 until cols) {
+                val i = cells[row * cols + col].toInt()
+                if (i <= 0) continue
+                src.set(i * atlasW, 0, (i + 1) * atlasW, atlasH)
+                val left = (col * cellW).roundToInt()
+                dst.set(left, top, left + cw, top + chh)
+                c.drawBitmap(table, src, dst, paint)
+            }
+        }
+        atlasPaint.xfermode = null
+        art = bmp
+    }
+
+    private fun buildBloom() {
+        val artBitmap = art ?: return
+        val scale = 5
+        val bw = max(1, w / scale)
+        val bh = max(1, h / scale)
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawBitmap(artBitmap, null, Rect(0, 0, bw, bh), Paint(Paint.FILTER_BITMAP_FLAG))
+        glow = bmp
+    }
+
+    private fun buildScanTile() {
+        val tile = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        Canvas(tile).drawRect(0f, 0f, 4f, 2f, Paint().apply { color = Color.argb(48, 0, 0, 0) })
+        scanTile = tile
+        scanPaint.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+
+    private fun buildAtlas() {
+        atlasW = ceil(cellW).toInt() + 1
+        atlasH = ceil(cellH).toInt() + 1
+        if (levels <= 0) return
+        val bmp = Bitmap.createBitmap(atlasW * levels, atlasH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val ink = color
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = this@AsciiRenderer.textSize
+            color = ink
+        }
+        val baseline = atlasH * 0.5f + textSize * 0.34f
+        for (i in 0 until levels) {
+            c.drawText(glyphs[i].ch, 0, 1, i * atlasW.toFloat(), baseline, p)
+        }
+        atlas = bmp
+    }
+
+    // ----------------------------------------------------------------- render
+
+    fun render(canvas: Canvas, width: Int, height: Int, nowMs: Long) {
+        val dt = if (lastFrameMs == 0L) 0f else ((nowMs - lastFrameMs) / 1000f).coerceIn(0f, 0.12f)
+        lastFrameMs = nowMs
+        drawScene(canvas, width, height, (nowMs - animStart) / 1000f, dt)
+    }
+
+    /**
+     * Draws one finished frame at [timeSec] seconds after the animation start,
+     * with no animation clock of its own. The preview and the tests both use
+     * this, so a test frame is the same pixels the phone shows.
+     */
+    fun drawFrame(canvas: Canvas, width: Int, height: Int, timeSec: Float) {
+        drawScene(canvas, width, height, timeSec, 0f)
+    }
+
+    private fun drawScene(canvas: Canvas, width: Int, height: Int, t: Float, dt: Float) {
+        val start = SystemClock.uptimeMillis()
+        if (dirty || width != w || height != h) rebuild(width, height)
+        val bgBitmap = bg ?: return
+        val amp = intensity
+
+        canvas.drawBitmap(bgBitmap, 0f, 0f, null)
+        val artBitmap = art ?: return
+
+        // Intro: a scan line prints the picture top to bottom.
+        val reveal = (t / REVEAL_SECONDS).coerceIn(0f, 1f)
+        val eased = 1f - (1f - reveal).pow(3f)
+        val revealY = h * eased
+        val revealSettling = 1f - (t / 3.2f).coerceIn(0f, 1f)
+
+        // Shimmer band: a soft band of rows travels down the screen and moves
+        // light and density, never the shape of the picture.
+        val bandRows = (rows * (0.035f + 0.018f * amp)).roundToInt().coerceIn(2, 18)
+        val travel = (t * rows / 8.5f) % (rows + bandRows * 3f)
+        val bandCenter = travel - bandRows * 1.5f
+        if (revealY > 0f) {
+            canvas.save()
+            canvas.clipRect(0f, 0f, w.toFloat(), revealY)
+            canvas.drawBitmap(artBitmap, 0f, 0f, null)
+            canvas.restore()
+        }
+
+        // The band itself: it lights the glyphs that are already there. It never
+        // changes which glyph a cell holds, so the picture keeps its shape and
+        // the band has no visible seam.
+        val atlasBitmap = atlas
+        if (atlasBitmap != null && glyphs.isNotEmpty() && reveal > 0f) {
+            val r0 = max(0, floor(bandCenter - bandRows).toInt())
+            val r1 = min(rows - 1, ceil(bandCenter + bandRows).toInt())
+            for (row in r0..r1) {
+                val y = row * cellH
+                if (y > revealY) continue
+                val edge = (1f - abs(row - bandCenter) / bandRows).coerceIn(0f, 1f)
+                val taper = edge * edge * (3f - 2f * edge)
+                if (taper <= 0.01f) continue
+                val lift = (SHIMMER_INK * taper * (0.7f + 0.3f * amp)).toInt()
+                if (lift <= 2) continue
+                for (col in 0 until cols) {
+                    val base = cells[row * cols + col].toInt()
+                    if (base <= 0) continue
+                    val wave = sin(col * 0.33f + row * 0.14f - t * 2.1f)
+                    val alpha = (lift * (0.55f + 0.45f * (0.5f + 0.5f * wave))).toInt().coerceIn(0, 255)
+                    drawGlyph(canvas, atlasBitmap, base, col, row, alpha, shimmerPaint)
+                }
+            }
+        }
+
+        // Bloom: a soft upscaled copy, plus the intro flash.
+        glow?.let { g ->
+            val extra = (revealSettling * 130f).toInt()
+            bloomPaint.alpha = (30f + 22f * amp + extra).toInt().coerceIn(0, 255)
+            canvas.drawBitmap(g, null, Rect(0, 0, w, h), bloomPaint)
+        }
+
+        // Scanlines, drifting slowly.
+        scanTile?.let { tile ->
+            val matrix = android.graphics.Matrix()
+            matrix.setTranslate(0f, (t * 7f) % tile.height)
+            scanPaint.shader.setLocalMatrix(matrix)
+            scanPaint.alpha = (70 + 40 * amp).toInt().coerceIn(0, 255)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scanPaint)
+        }
+
+        updateRain(dt, t)
+        drawRain(canvas, atlasBitmap)
+
+        if (showClock && reveal >= 1f) {
+            canvas.drawRect(0f, h * 0.88f, w.toFloat(), h.toFloat(), scrimPaint)
+            drawClock(canvas, t)
+        }
+
+        drawGlitch(canvas, artBitmap, t, amp, revealY)
+
+        if (reveal < 1f) {
+            val linePaint = Paint().apply {
+                color = this@AsciiRenderer.color
+                alpha = (150 * (1f - reveal)).toInt().coerceIn(0, 255)
+                strokeWidth = 2f
+            }
+            canvas.drawLine(0f, revealY, w.toFloat(), revealY, linePaint)
+        }
+
+        val cost = SystemClock.uptimeMillis() - start
+        avgFrameMs = avgFrameMs * 0.9f + cost * 0.1f
+    }
+
+    /** What the last picture build actually produced. Used by the tests. */
+    internal fun debugSummary(): String {
+        if (cells.isEmpty()) return "no cells built (art=${art != null})"
+        var space = 0
+        var maxIdx = 0
+        var idxSum = 0L
+        for (c in cells) {
+            if (c.toInt() == 0) space++
+            if (c > maxIdx) maxIdx = c.toInt()
+            idxSum += c
+        }
+        var tMin = 1f
+        var tMax = 0f
+        var tSum = 0f
+        for (v in tones) {
+            if (v < tMin) tMin = v
+            if (v > tMax) tMax = v
+            tSum += v
+        }
+        val covs = glyphs.joinToString(",") { String.format(Locale.US, "%.2f", it.cov) }
+        return "grid=$cols x $rows cells=${cells.size} space=$space " +
+            "maxGlyph=$maxIdx meanGlyph=${String.format(Locale.US, "%.2f", idxSum.toFloat() / cells.size)} " +
+            "tone=$tMin..$tMax mean=${tSum / tones.size} " +
+            "glyphs=${glyphs.size} cov=[$covs] atlasW=$atlasW atlasH=$atlasH " +
+            "textSize=$textSize cellW=$cellW cellH=$cellH art=${art != null}"
+    }
+
+    private fun drawGlyph(
+        canvas: Canvas,
+        atlasBitmap: Bitmap,
+        index: Int,
+        col: Int,
+        row: Int,
+        alpha: Int,
+        paint: Paint = atlasPaint
+    ) {
+        paint.alpha = alpha
+        val src = Rect(index * atlasW, 0, (index + 1) * atlasW, atlasH)
+        val left = (col * cellW).roundToInt()
+        val top = (row * cellH).roundToInt()
+        val dst = Rect(left, top, left + cellW.roundToInt() + 1, top + cellH.roundToInt() + 1)
+        canvas.drawBitmap(atlasBitmap, src, dst, paint)
+    }
+
+    private fun updateRain(dt: Float, t: Float) {
+        if (t < REVEAL_SECONDS + 0.4f) return
+        val rate = 0.7f + intensity * 0.9f
+        rainAcc += dt * rate
+        while (rainAcc >= 1f) {
+            rainAcc -= 1f
+            spawnDrop()
+        }
+        val it = rain.iterator()
+        while (it.hasNext()) {
+            val d = it.next()
+            d.y += d.speed * dt
+            if (d.y - d.len > rows + 1f) it.remove()
+        }
+    }
+
+    private fun spawnDrop() {
+        if (darkColumns.isEmpty() || rain.size > 26) return
+        val col = darkColumns[rainRnd.nextInt(darkColumns.size)]
+        rain.add(
+            Drop(
+                col,
+                -rainRnd.nextFloat() * 6f,
+                3f + rainRnd.nextFloat() * 5f,
+                4 + rainRnd.nextInt(6)
+            )
+        )
+    }
+
+    private fun drawRain(canvas: Canvas, atlasBitmap: Bitmap?) {
+        if (atlasBitmap == null || glyphs.isEmpty()) return
+        for (d in rain) {
+            val head = floor(d.y).toInt()
+            for (k in 0 until d.len) {
+                val row = head - k
+                if (row < 0 || row >= rows) continue
+                if (cells[row * cols + d.col].toInt() > 2) continue
+                val glyph = (abs((d.col * 31 + row * 17 + k * 7) % (levels - 2)) + 1)
+                    .coerceIn(1, levels - 1)
+                val fade = 1f - k.toFloat() / d.len
+                val alpha = (36f + 120f * fade * (0.6f + 0.4f * intensity)).toInt().coerceIn(0, 255)
+                drawGlyph(canvas, atlasBitmap, glyph, d.col, row, alpha)
+            }
+        }
+    }
+
+    private fun drawClock(canvas: Canvas, t: Float) {
+        val minute = System.currentTimeMillis() / 60000L
+        if (minute != clockStamp) {
+            clockStamp = minute
+            val now = Date()
+            clockText = "[ " + timeDay.format(now).uppercase(Locale.US) +
+                "  //  " + timeClock.format(now) + " ]"
+        }
+        clockPaint.textSize = textSize * 1.12f
+        clockPaint.letterSpacing = 0.14f
+        val breathe = 0.85f + 0.15f * sin(t * 0.9f)
+        clockPaint.color = color
+        clockPaint.alpha = (215 * breathe).toInt().coerceIn(0, 255)
+        val textW = clockPaint.measureText(clockText)
+        val y = h - textSize * 3.0f
+        canvas.drawText(clockText, (w - textW) * 0.5f, y, clockPaint)
+    }
+
+    private fun drawGlitch(canvas: Canvas, artBitmap: Bitmap, t: Float, amp: Float, revealY: Float) {
+        if (revealY < h * 0.6f) return
+        val cycle = 8.4f - amp * 2.1f
+        val phase = (t + 2.3f) % cycle
+        if (phase > 0.17f) return
+        val seed = ((t + 2.3f) / cycle).toInt() * 7919
+        val rnd = java.util.Random(seed.toLong())
+        glitchPaint.alpha = (150 + 60 * amp).toInt().coerceIn(0, 255)
+        glitchPaint.color = color
+        canvas.save()
+        canvas.clipRect(0f, 0f, w.toFloat(), revealY)
+        repeat(3 + (amp * 2.5f).toInt()) {
+            val sliceH = (cellH * (0.6f + rnd.nextFloat())).roundToInt().coerceAtLeast(2)
+            val sy = rnd.nextInt(max(1, h - sliceH))
+            val dx = ((rnd.nextFloat() - 0.5f) * cellW * (3f + 5f * amp)).roundToInt()
+            canvas.drawBitmap(
+                artBitmap,
+                Rect(0, sy, w, sy + sliceH),
+                Rect(dx, sy, dx + w, sy + sliceH),
+                glitchPaint
+            )
+        }
+        val ty = rnd.nextInt(max(1, h)).toFloat()
+        glitchPaint.alpha = 90
+        canvas.drawRect(0f, ty, w.toFloat(), ty + max(1f, cellH * 0.12f), glitchPaint)
+        canvas.restore()
+    }
+
+    companion object {
+        private const val REVEAL_SECONDS = 2.4f
+        private const val SUPERSAMPLE = 3
+        private const val LINE_SPACING = 0.92f
+        private const val BLACK_PCT = 0.02f
+        private const val WHITE_PCT = 0.995f
+        private const val LOCAL_RADIUS = 1.2f
+        private const val LOCAL_AMOUNT = 0.45f
+        private const val SHELF = 0.06f
+        private const val BODY = 0.85f
+        private const val S_CURVE = 0.12f
+        private const val HILIGHT = 0.90f
+        private const val HILIGHT_KEEP = 0.6f
+        private const val DITHER = 1.0f
+        private const val ORIENT_W = 0.7f
+        /** How much light the shimmer band adds to the glyphs it passes. */
+        private const val SHIMMER_INK = 120f
+
+        /** Deterministic per-cell noise. An ordered pattern lines up into
+         *  visible stripes on a flat wall; noise does not. */
+        private fun hash01(x: Int, y: Int): Float {
+            var h = (x + 1) * 0x27d4eb2d xor (y + 1) * 0x165667b1
+            h = (h xor (h ushr 15)) * 0x2545f491
+            h = h xor (h ushr 13)
+            return (h and 0xFFFFFF) / 0xFFFFFF.toFloat()
+        }
+    }
+}
