@@ -1,12 +1,15 @@
 name: Import the project
 
 # One-time helper: this repository was made empty. This workflow unpacks the
-# project archive and commits it to main. It is deleted after the import.
+# project archive, commits it to main, and leaves a log on ci-artifacts.
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  ARCHIVE: https://ascii-wall-piex4m-preview.freebuff.site/project.tar.gz
 
 jobs:
   import:
@@ -15,13 +18,25 @@ jobs:
       - name: Get the repository
         uses: actions/checkout@v4
 
+      - name: Download and check the archive
+        run: |
+          set +e
+          curl -sS -o /tmp/p.tar.gz -w 'http code %{http_code}, bytes %{size_download}\n' "$ARCHIVE" > /tmp/diag.txt 2>&1
+          echo "curl exit $?" >> /tmp/diag.txt
+          if tar -tzf /tmp/p.tar.gz > /tmp/tarlist.txt 2>&1; then
+            echo "archive ok, $(wc -l < /tmp/tarlist.txt) entries" >> /tmp/diag.txt
+          else
+            echo "archive broken" >> /tmp/diag.txt
+          fi
+          cat /tmp/diag.txt
+
       - name: Unpack the project and commit it
+        continue-on-error: true
         run: |
           set -o pipefail
           {
             set -x
-            curl -fsSL -o /tmp/project.tar.gz "https://ascii-wall-piex4m-preview.freebuff.site/project.tar.gz"
-            tar -xzf /tmp/project.tar.gz -C "$GITHUB_WORKSPACE"
+            tar -xzf /tmp/p.tar.gz -C "$GITHUB_WORKSPACE"
             git config user.name "ASCII Wall import"
             git config user.email "ci@users.noreply.github.com"
             git add -A ':!.github/workflows/import-project.yml'
@@ -29,10 +44,19 @@ jobs:
             git push origin HEAD:main
           } 2>&1 | tee /tmp/import.log
 
-      - name: Upload the import log
+      - name: Publish the logs to the ci-artifacts branch
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: import-log
-          path: /tmp/import.log
-          if-no-files-found: warn
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name "ASCII Wall CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          work=$(mktemp -d)
+          cd "$work"
+          git init -q -b ci-artifacts
+          cp /tmp/diag.txt . 2>/dev/null || true
+          cp /tmp/import.log . 2>/dev/null || true
+          cp /tmp/tarlist.txt . 2>/dev/null || true
+          git add -A
+          git commit -q -m "Import log" || true
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-artifacts
