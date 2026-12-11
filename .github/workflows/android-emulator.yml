@@ -99,10 +99,8 @@ jobs:
               echo "No instrumented tests in app/src/androidTest, skipping."
             fi
 
-      - name: Keep the result on the ci-artifacts branch
+      - name: Note the step results
         if: always()
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p ci-output
           [ -f build.log ] && cp build.log ci-output/ || true
@@ -124,21 +122,6 @@ jobs:
             echo "--- ci-output ---"
             ls -l ci-output
           } > ci-output/status.txt
-          # Copy this run's own log, so a failure can be read without a login.
-          GH_TOKEN="$TOKEN" gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --log \
-            > ci-output/job.log 2>&1 || true
-          tail -c 200000 ci-output/job.log > ci-output/job-tail.log || true
-          rm -f ci-output/job.log
-          git config --global user.name "ASCII Wall CI"
-          git config --global user.email "ci@users.noreply.github.com"
-          work=$(mktemp -d)
-          cd "$work"
-          git init -q -b ci-artifacts
-          cp -r "$GITHUB_WORKSPACE/ci-output/." .
-          printf 'run %s\ncommit %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > RUN.txt
-          git add -A
-          git commit -q -m "CI result for run $GITHUB_RUN_ID" || true
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-artifacts
 
       - name: Upload the APK, the screenshot and the logcat
         if: always()
@@ -151,7 +134,54 @@ jobs:
             ci-output/logcat.txt
             ci-output/crash.txt
             ci-output/status.txt
-            ci-output/job-tail.log
             ci-output/run.log
             app/build/reports/androidTests/**
           if-no-files-found: warn
+
+  collect:
+    name: Save the result and the run log on ci-artifacts
+    needs: emulator
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Download the artifact and the log, then push them
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions"
+          out=/tmp/out
+          rm -rf "$out"
+          mkdir -p "$out/logs"
+
+          # The log is ready a moment after the other job ends.
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sSL -o /tmp/logs.zip -w '%{http_code}' \
+              -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/logs")
+            echo "log download: $code"
+            [ "$code" = "200" ] && break
+            sleep 15
+          done
+          unzip -o -q /tmp/logs.zip -d "$out/logs" || true
+
+          id=$(curl -sSL -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/artifacts" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['id'] for a in d['artifacts'] if a['name']=='ascii-wall-emulator-check'), ''))")
+          echo "artifact id: $id"
+          if [ -n "$id" ]; then
+            curl -sSL -o /tmp/art.zip -H "Authorization: Bearer $TOKEN" "$api/artifacts/$id/zip"
+            unzip -o -q /tmp/art.zip -d "$out" || true
+          fi
+          find "$out" -type f | head -40
+
+          git config --global user.name "ASCII Wall CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          work=$(mktemp -d)
+          cd "$work"
+          git init -q -b ci-artifacts
+          cp -r "$out/." .
+          printf 'run %s\ncommit %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > RUN.txt
+          git add -A
+          git commit -q -m "CI result for run $GITHUB_RUN_ID" || true
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-artifacts
