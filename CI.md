@@ -1,9 +1,11 @@
 # Checks that run on GitHub
 
-The project has three checks. Two run on a normal computer. One runs on a real
-Android emulator. Only GitHub can run the emulator one, because it needs
-`/dev/kvm` and a Linux machine with that device. The cloud machine used to write
-this code has no `/dev/kvm`, so the emulator check was never started here.
+Repository: https://github.com/akashthemagnificent-ux/ascii-wall
+
+The emulator check has run on a real Android emulator and passed: run
+48804926515, 11 December 2026, commit `1e37fa8`. The screenshot shows the app
+with the ASCII portrait, the artwork row and the three sliders. The crash
+buffer was empty.
 
 ## What each check does
 
@@ -11,73 +13,78 @@ this code has no `/dev/kvm`, so the emulator check was never started here.
 | --- | --- | --- |
 | `./gradlew assembleDebug` | any computer | the app compiles and the APK is built |
 | `./gradlew testDebugUnitTest` | any computer | the preview view draws a real picture on the JVM; PNGs land in `screenshots/` |
-| `.github/workflows/android-emulator.yml` | GitHub only | the APK installs on Android 15, the settings screen opens, and a real device screenshot is not blank |
+| `.github/workflows/android-emulator.yml` | GitHub | the APK installs on Android 15, the app opens in front, and a real device screenshot is not blank |
 
 ## What the emulator workflow does
 
 File: `.github/workflows/android-emulator.yml`
 
-1. Runs on `ubuntu-latest`, when you push to `main` or `master`, or when you
-   start it by hand.
-2. Sets up Java 17, Gradle and the Android SDK.
-3. Opens `/dev/kvm` for the runner user (the udev rule in the workflow), so the
-   emulator runs fast.
-4. Builds the APK with `./gradlew assembleDebug`.
+Job 1, `emulator`:
+
+1. Runs on `ubuntu-latest`, on every push to `main`, or by hand.
+2. Sets up Java 17 and Gradle. It uses the Android SDK that the runner already
+   has; a separate SDK setup step is not needed.
+3. Opens `/dev/kvm` (the udev rule), so the emulator runs fast.
+4. Builds the APK with `./gradlew assembleDebug` and keeps `build.log`.
 5. Boots one emulator: API 35, x86_64, `google_apis`, profile `pixel_6`,
-   animations off, no window (a headless GPU: `swiftshader_indirect`).
-6. Installs the APK, opens `MainActivity`, waits 12 seconds, then takes a real
-   device screenshot with `adb exec-out screencap -p` and saves the logcat.
+   animations off, no window, headless GPU `swiftshader_indirect`.
+6. Runs `tools/ci-emulator-check.sh` on that emulator. The script installs the
+   APK, closes dialogs left by other apps, opens `MainActivity`, waits until the
+   app window is in front, takes the screenshot with `adb exec-out screencap`,
+   and saves `logcat.txt` and the crash buffer.
 7. Runs `tools/check_screenshot.py` on that screenshot. The job fails when the
-   screen is almost black, has almost no lit pixels, or has nothing bright on
-   it — the same test as the JVM screenshots, done on pixels of a real device.
-8. Runs the instrumented tests (`connectedDebugAndroidTest`) only if
-   `app/src/androidTest` holds any test file. Today it does not, so that step
-   prints a skip message.
-9. Uploads the APK, `screen.png`, `logcat.txt` and any test report as the
-   artifact `ascii-wall-emulator-check`. It uploads them even when a step fails.
+   screen is almost black, has almost no lit pixels, or has nothing bright.
+8. Runs the instrumented tests only if `app/src/androidTest` has any test file.
+   Today it does not, so that step prints a skip message.
+9. Uploads the APK, `screen.png`, `logcat.txt`, `crash.txt` and `status.txt` as
+   the artifact `ascii-wall-emulator-check`, even when a step fails.
 
-One device, one API level, no matrix. One run takes about 10 to 15 minutes.
+Job 2, `collect`:
 
-## How to run it by hand
+1. Runs after job 1, even when job 1 fails.
+2. Downloads the artifact and the log of each job of the run.
+3. Pushes both to the branch `ci-artifacts`.
+
+One device, one API level, no matrix. One run takes about 6 to 10 minutes.
+
+## How to read a run
 
 On GitHub:
 
 1. Open the repository.
 2. Tap **Actions**.
-3. Tap **Android emulator check** in the left list.
-4. Tap **Run workflow**, then the green **Run workflow** button.
-5. Wait. Then open the finished run and download
-   **ascii-wall-emulator-check** at the bottom of the page.
+3. Tap **Android emulator check**.
+4. Open the newest run and read the log.
 
-That download gives you:
+Without a login, get the same files from the branch `ci-artifacts`:
 
-- `app-debug.apk` — the APK that was tested on the emulator
-- `screen.png` — the real device screenshot; look at it
-- `logcat.txt` — the device log, for a crash or an error
+```
+git clone -b ci-artifacts https://github.com/akashthemagnificent-ux/ascii-wall.git ci-result
+```
 
-If `screen.png` looks black, the check fails and the artifact is still there so
-you can look at the bad frame.
+- `ci-output/screen.png` — the real device screenshot; look at it
+- `ci-output/logcat.txt` — the device log
+- `ci-output/crash.txt` — the crash buffer; empty means no crash
+- `ci-output/status.txt` — the result of every step
+- `logs/` — the full log of each job
 
-## What Ash still has to do
+## Notes from the first runs
 
-The code is not on GitHub yet, so the workflow has never run.
+- `android-actions/setup-android@v3` failed on the runner. The runner has the
+  SDK already, so the workflow only prints `ANDROID_HOME`.
+- The emulator action runs each line of `script:` as its own command. A
+  multi-line block with `{ ... }` fails. All the work is in
+  `tools/ci-emulator-check.sh`, and `script:` calls that one file.
+- The first good screenshot had a "Pixel Launcher isn't responding" dialog over
+  the picture. It came from the launcher, not from this app. The script now
+  presses Back on such a dialog and fails when the app window is not in front,
+  so the screenshot always shows the app.
 
-1. Make a free account at [github.com](https://github.com).
-2. Make a new **public** repository (free). Do not add a README.
-3. Upload the project: the folders `app`, `gradle`, `.github`, `demo` and the
-   files `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`,
-   `gradlew`, `gradlew.bat`. Keep the `.github` folder: it holds the workflows.
-4. Open **Settings → Actions → General** and make sure **Allow all actions and
-   reusable workflows** is selected. Actions are on by default for a new public
-   repository.
-5. Open **Actions**, choose **Android emulator check**, and run it once by hand.
+## How to run it by hand
 
-The older workflow `.github/workflows/build-apk.yml` still builds the APK and
-puts it in **Releases** on every push.
+On GitHub: **Actions → Android emulator check → Run workflow**.
 
-## Running the same emulator check on your own computer
-
-You need Linux with `/dev/kvm`, the Android SDK and an emulator image:
+On a Linux computer with `/dev/kvm`:
 
 ```
 ./gradlew assembleDebug
@@ -86,5 +93,3 @@ adb shell am start -W -n com.ash.asciiwall/.MainActivity
 adb exec-out screencap -p > screen.png
 python3 tools/check_screenshot.py screen.png
 ```
-
-`python3 tools/check_screenshot.py` needs no extra packages.
