@@ -156,15 +156,22 @@ jobs:
           rm -rf "$out"
           mkdir -p "$out/logs"
 
-          # The log is ready a moment after the other job ends.
-          for i in 1 2 3 4 5 6; do
-            code=$(curl -sSL -o /tmp/logs.zip -w '%{http_code}' \
-              -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/logs")
-            echo "log download: $code"
-            [ "$code" = "200" ] && break
-            sleep 15
-          done
-          unzip -o -q /tmp/logs.zip -d "$out/logs" || true
+          # A job log is ready as soon as that job ends.
+          curl -sSL -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/jobs" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); [print(j['id'], j['name'].replace(' ', '_').replace(',', '')) for j in d['jobs']]" \
+            > /tmp/joblist.txt || true
+          cat /tmp/joblist.txt
+          while read -r jid jname; do
+            code=none
+            for i in 1 2 3 4 5 6; do
+              code=$(curl -sSL -o "/tmp/joblog" -w '%{http_code}' \
+                -H "Authorization: Bearer $TOKEN" "$api/jobs/$jid/logs")
+              [ "$code" = "200" ] && break
+              sleep 10
+            done
+            echo "$jname: $code"
+            if [ "$code" = "200" ]; then tail -c 400000 /tmp/joblog > "$out/logs/$jname.txt"; fi
+          done < /tmp/joblist.txt
 
           id=$(curl -sSL -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/artifacts" \
             | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['id'] for a in d['artifacts'] if a['name']=='ascii-wall-emulator-check'), ''))")
