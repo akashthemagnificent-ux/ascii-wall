@@ -9,14 +9,11 @@ arts = re.findall(r'"data:image/[^"]+"', old)
 if len(arts) < 3:
     sys.exit("no art found in demo/index.html")
 # Keep the GIF that shipped in the app as the fourth artwork, as a data URL so
-# the demo runs offline. Take it from the old page if it is there, else encode
-# the GIF resource.
+# the demo runs offline. Always encode the resource itself, so the page can
+# never keep an older copy of the animation.
 import base64
-if len(arts) >= 4:
-    gif = arts[3]
-else:
-    raw = open("app/src/main/res/raw/sample_loop.gif", "rb").read()
-    gif = '"data:image/gif;base64,' + base64.b64encode(raw).decode("ascii") + '"'
+raw = open("app/src/main/res/raw/sample_loop.gif", "rb").read()
+gif = '"data:image/gif;base64,' + base64.b64encode(raw).decode("ascii") + '"'
 arts = arts[:3]
 
 for i, a in enumerate(arts):
