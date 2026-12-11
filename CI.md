@@ -91,6 +91,16 @@ git clone -b ci-artifacts https://github.com/akashthemagnificent-ux/ascii-wall.g
 - The update reached `main` through a one-time workflow, because the machine that
   built it has no git credential. That workflow is deleted again.
 
+## Run after the GIF fill fix
+
+- Run `48840971672` on commit `63d3f94`: every step succeeded.
+- `screen.png` shows the app in front with the portrait filling the preview, the
+  new helix GIF tile in the artwork row and the **IMPORT PHOTO OR GIF** button.
+- `crash.txt` is empty and `logcat.txt` has no `FATAL EXCEPTION` line.
+- The fix: the crop now uses the shape of the screen, not the shape of the
+  sample grid. A grid cell is about 1 : 1.53, so the old crop stretched every
+  picture downwards and left bands at the top and bottom of a GIF.
+
 ## How to run it by hand
 
 On GitHub: **Actions → Android emulator check → Run workflow**.
