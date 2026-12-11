@@ -18,6 +18,10 @@ of letters. The app measures every character once, then picks the one whose ink
 weight is closest to the brightness of that spot. On an edge, the direction of the
 character's stroke breaks the tie, so a jaw line gets a line and a cheek gets dots.
 
+The picture is cropped to the shape of the screen, centred on the subject, and
+scaled to cover it. A photo and a GIF use the same rule, so both fill the phone
+and neither gets bands at the edges or a stretched shape.
+
 Before that, the photo is auto-levelled, sharpened a little, and given a gentle
 contrast curve. The dark background is pushed to empty, so the lit parts of the face
 carry the detail. The light end bends over in a soft shoulder instead of clipping,

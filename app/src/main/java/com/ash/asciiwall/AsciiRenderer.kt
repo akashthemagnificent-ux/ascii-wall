@@ -551,9 +551,16 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         return Grid(outCells, outTones, dark.toIntArray())
     }
 
-    /** Cover-crop to the screen shape around the focus point, then downscale. */
+    /**
+     * Cover-crop to the *screen* shape around the focus point, then downscale to
+     * the sample grid.
+     *
+     * The crop shape must be the screen's, not the grid's. A grid cell is wider
+     * than it is tall (about 1 : 1.53 here), so cropping to the grid shape and
+     * then drawing those cells on the screen stretches the picture downwards.
+     */
     private fun scaleCover(src: Bitmap, tw: Int, th: Int): Bitmap {
-        val targetAspect = tw.toFloat() / th
+        val targetAspect = if (h > 0) w.toFloat() / h else tw.toFloat() / th
         var cropW = src.width.toFloat()
         var cropH = src.width / targetAspect
         if (cropH > src.height) {
