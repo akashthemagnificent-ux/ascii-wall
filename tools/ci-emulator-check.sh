@@ -14,12 +14,45 @@ adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82 || true
 adb shell svc power stayon true || true
 
+# Close anything another app left open. The launcher sometimes shows an ANR
+# dialog, and that dialog would sit on top of our picture.
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+adb shell input keyevent 4 || true
+
 adb logcat -c || true
 adb shell am start -W -n com.ash.asciiwall/.MainActivity
-# Give the preview time to build and draw.
-sleep 15
 
-adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+# Wait until our own window is the focused one. Press Back on any ANR dialog.
+focus=""
+for i in $(seq 1 30); do
+  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 || true)
+  case "$focus" in
+    *com.ash.asciiwall*) break ;;
+  esac
+  if echo "$focus" | grep -qiE 'not responding|Application Not Responding'; then
+    echo "Dialog in front, pressing Back: $focus"
+    adb shell input keyevent 4 || true
+  fi
+  sleep 2
+done
+echo "focus after start: $focus"
+
+# Give the preview time to build and draw.
+sleep 10
+
+focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 || true)
+echo "focus before screenshot: $focus"
+case "$focus" in
+  *com.ash.asciiwall*)
+    echo "The app window is in front."
+    ;;
+  *)
+    echo "The app window is not in front, so the screenshot would not show it."
+    adb exec-out screencap -p > ci-output/screen-not-our-app.png || true
+    exit 1
+    ;;
+esac
+
 adb exec-out screencap -p > ci-output/screen.png
 adb logcat -d > ci-output/logcat.txt || true
 adb logcat -d -b crash > ci-output/crash.txt || true
