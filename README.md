@@ -5,8 +5,8 @@ with monospace characters. The picture then moves, slowly and quietly.
 
 ![Preview](docs/preview.png)
 
-Three portraits are built in. You can also use any photo from your gallery.
-The colours are mono, amber, mint and pink.
+Three portraits are built in, plus one small GIF. You can also use any photo or GIF
+from your gallery. The colours are mono, amber, mint and pink.
 
 ![Three pictures at the new quality](docs/quality-3up.png)
 
@@ -20,7 +20,10 @@ character's stroke breaks the tie, so a jaw line gets a line and a cheek gets do
 
 Before that, the photo is auto-levelled, sharpened a little, and given a gentle
 contrast curve. The dark background is pushed to empty, so the lit parts of the face
-carry the detail.
+carry the detail. The light end bends over in a soft shoulder instead of clipping,
+and ink stops at 85% of the densest character, so a lit cheek keeps its shape instead
+of filling in as one bright block. Cell-scale detail is mixed back in, and the light
+half of the ramp has extra characters so bright areas step up in small jumps.
 
 ---
 
@@ -68,17 +71,32 @@ The app needs Android 8.0 or newer.
 
 The wallpaper stays in portrait. It pauses when it is hidden and when the screen is off.
 
-## 4. Use your own photo
+## 4. Use your own photo or GIF
 
-1. In the app, tap **IMPORT FROM GALLERY** (or the `+` tile).
-2. Choose a photo. Dark photos with a clear subject and strong light work best.
+1. In the app, tap **IMPORT PHOTO OR GIF** (or the `+` tile). You can also share a
+   picture or GIF to the app from another app.
+2. Choose a file. Dark pictures with a clear subject and strong light work best.
 3. The app turns the photo upright, finds the face, and crops to a portrait shape
    around it. It then shows the result in the preview.
-4. Tap **USE THIS PHOTO** to keep it, or **CANCEL** to go back.
+4. Tap **USE THIS PICTURE** to keep it, or **CANCEL** to go back.
 5. Change the density, contrast or brightness if the picture looks too busy.
 
 The app keeps a copy of the permission for that photo, so the wallpaper keeps working
 after a restart.
+
+### GIF
+
+An animated GIF plays in the preview and on the wallpaper. Every frame goes through
+the same converter at the current density, contrast and brightness, and the GIF keeps
+its own frame delays. The intro print-in runs once, then the loop starts.
+
+The app reads GIFs with its own small decoder, so it can keep the real per-frame
+delays. Limits, so a wallpaper cannot eat the phone: at most 120 frames, frames are
+stored downscaled and all stored frames together stay under 24 MB. The frame that is
+on screen is kept as a grid of characters, so scrolling through the loop does no
+picture work.
+
+A small GIF ships with the app: pick **SIGNAL LOOP** in the artwork row.
 
 ## 5. What the animation does
 

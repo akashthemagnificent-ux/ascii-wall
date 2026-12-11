@@ -52,8 +52,13 @@ import kotlin.math.sqrt
 class AsciiRenderer(@Suppress("unused") private val context: Context) {
 
     // ---- knobs -----------------------------------------------------------
-    /** Characters that read as texture. Sorted by measured ink at build time. */
-    var glyphPool: String = " .`':-=+*oxX#%@|/\\"
+    /**
+     * Characters that read as texture. Sorted by measured ink at build time.
+     *
+     * The light half of the ramp has extra characters (B, 8, &, W, M) so a lit
+     * face steps up in small jumps instead of jumping from # straight to @.
+     */
+    var glyphPool: String = " .`':-=+*oxX#%@|/\\8B&W"
     var color: Int = AsciiColor.MONO.rgb
         set(value) { if (field != value) { field = value; dirty = true } }
     /** Grid width in characters. 140 is the default, 200 is "fine". */
@@ -88,6 +93,19 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private var glyphs: Array<Glyph> = emptyArray()
 
     private class Glyph(val ch: String, val cov: Float, val ux: Float, val uy: Float, val aniso: Float)
+
+    /** One frame of a picture, after the tone pass. */
+    private class Grid(val cells: ByteArray, val tones: FloatArray, val dark: IntArray)
+
+    // ---- animation (GIF) -------------------------------------------------
+    private var animFrames: List<Bitmap>? = null
+    private var animDelays: IntArray = IntArray(0)
+    private var animTotalMs = 0
+    private var animGrids: Array<ByteArray?> = emptyArray()
+    private var animIndex = -1
+    @Volatile private var animGen = 0
+    private var animThread: Thread? = null
+    // ----------------------------------------------------------------------
 
     private var bg: Bitmap? = null
     private var art: Bitmap? = null
@@ -133,9 +151,50 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private class Drop(val col: Int, var y: Float, val speed: Float, val len: Int)
 
     fun setSource(bitmap: Bitmap?) {
+        animGen++
+        clearAnimation(keep = bitmap)
         if (source !== null && source !== bitmap) source?.recycle()
         source = bitmap
         dirty = true
+    }
+
+    /**
+     * Plays [frames] as the picture. The renderer takes ownership of the
+     * bitmaps and recycles them when the picture changes.
+     */
+    fun setAnimatedSource(frames: List<Bitmap>?, delays: IntArray? = null) {
+        animGen++
+        clearAnimation(keep = null)
+        if (frames == null || frames.isEmpty()) return
+        if (delays == null || delays.isEmpty()) return
+        if (frames.size == 1) {
+            // A one frame GIF is a still picture.
+            setSource(frames[0])
+            return
+        }
+        source?.recycle()
+        source = null
+        animFrames = frames
+        animDelays = IntArray(frames.size) { idx ->
+            (if (idx < delays.size) delays[idx] else GifDecoder.DEFAULT_DELAY_MS)
+                .coerceIn(GifDecoder.MIN_DELAY_MS, 1000)
+        }
+        animTotalMs = animDelays.sum().coerceAtLeast(GifDecoder.MIN_DELAY_MS)
+        dirty = true
+    }
+
+    val isAnimated: Boolean get() = animFrames != null
+
+    /** Frames in the current animation, or 0. */
+    val frameCount: Int get() = animFrames?.size ?: 0
+
+    private fun clearAnimation(keep: Bitmap?) {
+        val old = animFrames
+        animFrames = null
+        animGrids = emptyArray()
+        animIndex = -1
+        animTotalMs = 0
+        if (old != null) for (b in old) if (b !== keep && !b.isRecycled) b.recycle()
     }
 
     /** Milliseconds spent on the last picture build, for the settings screen. */
@@ -167,6 +226,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         }
 
     fun release() {
+        animGen++
+        clearAnimation(keep = null)
         bg?.recycle(); art?.recycle(); glow?.recycle(); scanTile?.recycle(); atlas?.recycle()
         bg = null; art = null; glow = null; scanTile = null; atlas = null
         source?.recycle(); source = null
@@ -179,22 +240,110 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         w = width.coerceAtLeast(1)
         h = height.coerceAtLeast(1)
         dirty = false
+        // Anything still being prepared for the old settings is now stale.
+        animGen++
         cols = columns
         layout()
-        val bmp = source
+        glyphs = measureGlyphs()
+        levels = glyphs.size
+        val frames = animFrames
+        val bmp = frames?.firstOrNull() ?: source
         if (bmp == null) {
             bg = solidBackground()
             art = null
-            glyphs = emptyArray()
+            cells = ByteArray(0)
+            tones = FloatArray(0)
+            darkColumns = IntArray(0)
+            animGrids = emptyArray()
+            animIndex = -1
+            lastBuildMs = SystemClock.uptimeMillis() - started
             return
         }
-        sampleGrid(bmp)
         buildBackground()
+        val first = sampleGrid(bmp)
+        cells = first.cells
+        tones = first.tones
+        darkColumns = first.dark
+        animIndex = if (frames != null) 0 else -1
+        animGrids = if (frames != null) {
+            arrayOfNulls<ByteArray>(frames.size).also { it[0] = first.cells }
+        } else {
+            emptyArray()
+        }
         buildArt()
         buildBloom()
         buildScanTile()
         buildAtlas()
         lastBuildMs = SystemClock.uptimeMillis() - started
+        if (frames != null) prefetch(1)
+    }
+
+    // ------------------------------------------------------------- animation
+
+    /** Picks the GIF frame that belongs to [t] seconds after the start. */
+    private fun advanceAnimation(t: Float) {
+        val frames = animFrames ?: return
+        if (frames.size < 2 || animTotalMs <= 0) return
+        // The print-in runs once, then the loop starts.
+        val elapsed = ((t - REVEAL_SECONDS) * 1000f).toLong()
+        if (elapsed < 0L) return
+        var pos = (elapsed % animTotalMs).toInt()
+        var idx = 0
+        while (idx < animDelays.size - 1 && pos >= animDelays[idx]) {
+            pos -= animDelays[idx]
+            idx++
+        }
+        switchFrame(idx)
+    }
+
+    private fun switchFrame(index: Int) {
+        val frames = animFrames ?: return
+        if (index == animIndex || index >= frames.size) return
+        animIndex = index
+        val cached = animGrids.getOrNull(index)
+        val gridCells = if (cached != null) {
+            cached
+        } else {
+            val built = sampleGrid(frames[index])
+            tones = built.tones
+            darkColumns = built.dark
+            if (index < animGrids.size) animGrids[index] = built.cells
+            built.cells
+        }
+        cells = gridCells
+        buildArt()
+        prefetch(index + 1)
+    }
+
+    /**
+     * Works through the frames that are not ready yet on a low priority thread,
+     * so the first pass of a loop does not stutter the picture.
+     */
+    private fun prefetch(from: Int) {
+        val frames = animFrames ?: return
+        if (animGrids.size < frames.size) return
+        if (animThread?.isAlive == true) return
+        if (animGrids.all { it != null }) return
+        val gen = animGen
+        val grids = animGrids
+        val thread = Thread {
+            for (i in from until frames.size) {
+                if (animGen != gen) return@Thread
+                if (grids[i] == null) {
+                    runCatching { grids[i] = sampleGrid(frames[i]).cells }
+                }
+            }
+            for (i in 0 until from) {
+                if (animGen != gen) return@Thread
+                if (grids[i] == null) {
+                    runCatching { grids[i] = sampleGrid(frames[i]).cells }
+                }
+            }
+        }
+        thread.priority = Thread.MIN_PRIORITY
+        thread.isDaemon = true
+        animThread = thread
+        thread.start()
     }
 
     private fun layout() {
@@ -213,7 +362,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         cellH = h.toFloat() / rows
     }
 
-    private fun sampleGrid(bmp: Bitmap) {
+    private fun sampleGrid(bmp: Bitmap): Grid {
         val s = SUPERSAMPLE
         val ww = cols * s
         val wh = rows * s
@@ -293,20 +442,19 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         val amount = LOCAL_AMOUNT * contrast
         for (i in 0 until n) v[i] = (v[i] + amount * (v[i] - blur[i])).coerceIn(0f, 1f)
 
-        // Black shelf, soft S curve, highlight roll-off, brightness.
+        // Black shelf, soft S curve, brightness, then a soft shoulder.
+        // The shoulder bends the light end towards white instead of clipping
+        // it, so a lit face keeps its shape and never fills in solid.
         for (i in 0 until n) {
             var t = (v[i] - SHELF) / (1f - SHELF)
             if (t < 0f) t = 0f
             t = (0.5f + (t - 0.5f) * contrast).coerceIn(0f, 1f)
             val sm = t * t * (3f - 2f * t)
             t = t * (1f - S_CURVE) + sm * S_CURVE
-            if (t > HILIGHT) t = HILIGHT + (t - HILIGHT) * HILIGHT_KEEP
-            v[i] = (t * brightness).coerceIn(0f, 1f)
+            v[i] = shoulder(t * brightness)
         }
 
-        // Glyph table for this cell size.
-        glyphs = measureGlyphs()
-        levels = glyphs.size
+        // Glyph table for this cell size (built once per rebuild).
         val maxCov = glyphs[max(0, levels - 1)].cov
         val step = maxCov / max(1, levels - 1)
         val tieRadius = step * 0.75f
@@ -315,8 +463,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         if (iso.size < 4) for (i in 0 until levels) iso.add(i)
 
         val count = cols * rows
-        cells = ByteArray(count)
-        tones = FloatArray(count)
+        val outCells = ByteArray(count)
+        val outTones = FloatArray(count)
         val block = FloatArray(count)
         val inv = 1f / (s * s)
         for (row in 0 until rows) {
@@ -348,9 +496,19 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                 if (mag > 1e-5f) { ex = -gy / mag; ey = gx / mag }
                 val edgeW = min(1f, mag * 5f)
                 val tone = block[c0]
-                tones[c0] = tone
+                outTones[c0] = tone
+                // Cell-scale detail: what this cell has that its neighbours do
+                // not. Mixing some back in is what keeps a lit face from
+                // turning into one flat block of the same glyph. It counts for
+                // more in the light end, where the eye reads shape.
+                val fine = tone - smooth[c0]
+                val detailW = DETAIL * (0.40f + 0.60f * min(1f, tone * 1.6f))
+                val shaped = (tone + fine * detailW).coerceIn(0f, 1f)
+                outTones[c0] = shaped
                 val dith = (hash01(col, row) - 0.5f) * step * DITHER
-                val target = tone.coerceIn(0f, 1f).pow(BODY) * maxCov + dith
+                // Ink never goes past INK_CEILING of the densest glyph, so the
+                // top of the ramp is headroom, not a flat block.
+                val target = shaped.pow(BODY) * INK_CEILING * maxCov + dith
 
                 var best = 0
                 if (edgeW < 0.3f) {
@@ -379,18 +537,18 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                         if (sc < bestScore) { bestScore = sc; best = i }
                     }
                 }
-                cells[c0] = best.toByte()
+                outCells[c0] = best.toByte()
             }
         }
 
         // Columns that stay dark: where glyph rain may fall.
         val colSum = FloatArray(cols)
         for (row in 0 until rows) {
-            for (col in 0 until cols) colSum[col] += cells[row * cols + col]
+            for (col in 0 until cols) colSum[col] += outCells[row * cols + col]
         }
         val dark = ArrayList<Int>()
         for (col in 0 until cols) if (colSum[col] / rows < 1.2f) dark.add(col)
-        darkColumns = dark.toIntArray()
+        return Grid(outCells, outTones, dark.toIntArray())
     }
 
     /** Cover-crop to the screen shape around the focus point, then downscale. */
@@ -658,6 +816,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private fun drawScene(canvas: Canvas, width: Int, height: Int, t: Float, dt: Float) {
         val start = SystemClock.uptimeMillis()
         if (dirty || width != w || height != h) rebuild(width, height)
+        advanceAnimation(t)
         val bgBitmap = bg ?: return
         val amp = intensity
 
@@ -710,7 +869,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         // Bloom: a soft upscaled copy, plus the intro flash.
         glow?.let { g ->
             val extra = (revealSettling * 130f).toInt()
-            bloomPaint.alpha = (30f + 22f * amp + extra).toInt().coerceIn(0, 255)
+            bloomPaint.alpha = (20f + 14f * amp + extra).toInt().coerceIn(0, 255)
             canvas.drawBitmap(g, null, Rect(0, 0, w, h), bloomPaint)
         }
 
@@ -744,6 +903,44 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
 
         val cost = SystemClock.uptimeMillis() - start
         avgFrameMs = avgFrameMs * 0.9f + cost * 0.1f
+    }
+
+    /**
+     * Measured ink of the current picture, 0..1 of a cell: mean over the whole
+     * grid, mean over the brightest tenth of the cells, and the share of cells
+     * that sit on the densest glyph. Used by the tests and the report.
+     */
+    internal fun debugInk(): String {
+        if (cells.isEmpty() || glyphs.isEmpty()) return "ink: no picture"
+        val n = cells.size
+        val cov = FloatArray(n) { glyphs[cells[it].toInt().coerceIn(0, glyphs.size - 1)].cov }
+        var sum = 0f
+        var top = 0
+        for (i in 0 until n) {
+            sum += cov[i]
+            if (cells[i].toInt() >= glyphs.size - 1) top++
+        }
+        val sortedTones = tones.copyOf()
+        sortedTones.sort()
+        val cut = sortedTones[(n * 0.90f).toInt().coerceIn(0, n - 1)]
+        var brightSum = 0f
+        var brightCount = 0
+        for (i in 0 until n) {
+            if (tones[i] >= cut) { brightSum += cov[i]; brightCount++ }
+        }
+        var sat = 0
+        for (c in cells) if (c.toInt() >= (glyphs.size * 0.9f).toInt()) sat++
+        return String.format(
+            Locale.US,
+            "ink: mean=%.3f bright10=%.3f brightN=%d topGlyph=%.1f%% nearTop=%.1f%% max=%.3f glyphs=%d",
+            sum / n,
+            if (brightCount > 0) brightSum / brightCount else 0f,
+            brightCount,
+            100f * top / n,
+            100f * sat / n,
+            glyphs.last().cov,
+            glyphs.size
+        )
     }
 
     /** What the last picture build actually produced. Used by the tests. */
@@ -893,9 +1090,24 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         private const val SHELF = 0.06f
         private const val BODY = 0.85f
         private const val S_CURVE = 0.12f
-        private const val HILIGHT = 0.90f
-        private const val HILIGHT_KEEP = 0.6f
-        private const val DITHER = 1.0f
+        /** Where the shoulder starts to bend. Under this, tone is untouched. */
+        private const val KNEE = 0.72f
+        /** Ceiling for ink, as a share of the densest glyph. */
+        private const val INK_CEILING = 0.85f
+        private const val DITHER = 0.45f
+        /** How much cell-scale detail is mixed back into the ink. */
+        private const val DETAIL = 0.90f
+
+        /**
+         * Soft highlight shoulder. Continuous and smooth at [KNEE], slope 1
+         * there, and it approaches 1 without ever clamping, so no two bright
+         * cells get squashed onto the same value.
+         */
+        private fun shoulder(x: Float): Float {
+            if (x <= KNEE) return x.coerceIn(0f, 1f)
+            val over = (x - KNEE) / (1f - KNEE)
+            return (KNEE + (1f - KNEE) * (1f - exp(-over))).coerceIn(0f, 1f)
+        }
         private const val ORIENT_W = 0.7f
         /** How much light the shimmer band adds to the glyphs it passes. */
         private const val SHIMMER_INK = 120f

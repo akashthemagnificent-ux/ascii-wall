@@ -15,7 +15,7 @@
 
   // Characters that read as texture, not as words. Sorted at runtime by the
   // ink each one actually puts on screen, so the ramp is exact for the font.
-  var GLYPHS = " .`':-=+*oxX#%@|/\\";
+  var GLYPHS = " .`':-=+*oxX#%@|/\\8B&W";
 
   var LINE_SPACING = 0.92;   // line pitch / font size (tight, so rows join up)
   var SUPERSAMPLE = 3;       // samples per cell, each way
@@ -25,13 +25,22 @@
   var LOCAL_AMOUNT = 0.45;   // unsharp strength
   var GAMMA = 1.0;           // fixed trim on top of the auto curve
   var TOE = 0.03;            // hard floor under the ramp
-  var DITHER = 1.0;          // fraction of one ramp step, breaks flat bands
+  var DITHER = 0.45;         // fraction of one ramp step, breaks flat bands
   var S_CURVE = 0.12;        // how much of a soft S is mixed in
   var ORIENT_W = 0.7;        // edge-direction tie-break, in ramp steps
   var SHELF = 0.06;          // black shelf: the dark background goes empty
   var BODY = 0.85;           // tone -> ink gain, gives the face body
-  var HILIGHT = 0.90;        // where the highlight roll-off starts
-  var HILIGHT_KEEP = 0.6;    // how much of the range above it survives
+  var KNEE = 0.72;           // where the highlight shoulder starts to bend
+  var DETAIL = 0.90;         // how much cell-scale detail is mixed back in
+  var INK_CEILING = 0.85;    // ink never goes past this share of the ramp
+
+  /* Soft highlight shoulder: continuous at KNEE with slope 1, and it bends
+   * towards white instead of clipping, so bright areas keep their shape. */
+  function shoulder(x) {
+    if (x <= KNEE) return clamp01(x);
+    var over = (x - KNEE) / (1 - KNEE);
+    return clamp01(KNEE + (1 - KNEE) * (1 - Math.exp(-over)));
+  }
 
   /* Deterministic per-cell noise. An ordered pattern lines up into visible
    * stripes on a flat wall; noise does not. */
@@ -241,9 +250,8 @@
       // soft S: lifts the lit face, keeps the dark background empty
       var s = t * t * (3 - 2 * t);
       t = t * (1 - S_CURVE) + s * S_CURVE;
-      // highlight roll-off, so a bright shoulder keeps its shape
-      if (t > HILIGHT) t = HILIGHT + (t - HILIGHT) * HILIGHT_KEEP;
-      v[i] = clamp01(t * bright);
+      // soft shoulder instead of a hard clip at the light end
+      v[i] = shoulder(t * bright);
     }
 
     // --- glyph table for this cell size
@@ -292,9 +300,14 @@
         if (mag > 1e-5) { ex = -gy2 / mag; ey = gx2 / mag; }
         var edgeW = Math.min(1, mag * 5);
         var tone = block[c0];
-        tones[c0] = tone;
+        // cell-scale detail: what this cell has that its neighbours do not,
+        // mixed back in so a lit face is not one flat block of one glyph
+        var fine = tone - smooth[c0];
+        var detailW = DETAIL * (0.40 + 0.60 * Math.min(1, tone * 1.6));
+        var shaped = clamp01(tone + fine * detailW);
+        tones[c0] = shaped;
         var dith = (hash01(col, row) - 0.5) * step * DITHER;
-        var target = Math.pow(clamp01(tone), BODY) * maxCov + dith;
+        var target = Math.pow(shaped, BODY) * INK_CEILING * maxCov + dith;
         // candidates whose ink weight is within one ramp step of the target:
         // among those, the local edge direction decides.
         var best = 0, bestScore = 1e9, k, gl, score, i2;
@@ -369,4 +382,238 @@
     fontFor: fontFor,
     LINE_SPACING: LINE_SPACING
   };
+})(window);
+
+/* ------------------------------------------------------------------ GIF
+ *
+ * A small GIF reader, the same one the app uses (ported line for line). The
+ * demo needs it because a browser can pause or throttle an animated <img>,
+ * and because the frames must go through the converter with their real
+ * delays, exactly as the wallpaper does.
+ */
+(function (global) {
+  "use strict";
+
+  var MAX_FRAMES = 120;
+
+  function isGif(bytes) {
+    return bytes.length > 6 && bytes[0] === 0x47 && bytes[1] === 0x49 &&
+      bytes[2] === 0x46 && bytes[3] === 0x38;
+  }
+
+  function u16(b, p) { return b[p] | (b[p + 1] << 8); }
+
+  function readTable(b, p, entries) {
+    var out = new Uint32Array(entries);
+    for (var i = 0; i < entries; i++) {
+      var q = p + i * 3;
+      if (q + 2 >= b.length) break;
+      out[i] = (255 << 24) | (b[q] << 16) | (b[q + 1] << 8) | b[q + 2];
+    }
+    return out;
+  }
+
+  function skipBlocks(b, p) {
+    while (p < b.length) {
+      var len = b[p++];
+      if (len === 0) return p;
+      p += len;
+    }
+    return b.length;
+  }
+
+  function collectBlocks(b, p) {
+    var size = 0, q = p;
+    while (q < b.length) {
+      var len = b[q++];
+      if (len === 0) break;
+      size += len;
+      q += len;
+    }
+    var out = new Uint8Array(size), o = 0;
+    while (p < b.length) {
+      var n = b[p++];
+      if (n === 0) break;
+      out.set(b.subarray(p, p + n), o);
+      o += n;
+      p += n;
+    }
+    return { data: out, next: p };
+  }
+
+  /* GIF LZW: codes are packed least significant bit first. */
+  function lzw(minCode, data, pixelCount) {
+    var clear = 1 << minCode, end = clear + 1;
+    var out = new Uint8Array(pixelCount), outPos = 0;
+    var prefix = new Int32Array(4096), suffix = new Int32Array(4096);
+    var stack = new Int32Array(4097);
+    for (var i = 0; i < clear; i++) { prefix[i] = -1; suffix[i] = i; }
+    var size = minCode + 1, next = end + 1, old = -1, first = 0;
+    var bitPos = 0, totalBits = data.length * 8;
+    while (outPos < pixelCount) {
+      if (bitPos + size > totalBits) break;
+      var code = 0;
+      for (var k = 0; k < size; k++) {
+        var at = bitPos + k;
+        code |= ((data[at >> 3] >> (at & 7)) & 1) << k;
+      }
+      bitPos += size;
+      if (code === clear) { size = minCode + 1; next = end + 1; old = -1; continue; }
+      if (code === end) break;
+      if (old === -1) {
+        if (code >= clear) break;
+        out[outPos++] = code;
+        old = code; first = code;
+        continue;
+      }
+      var c = code, sp = 0, guard = 0;
+      if (code >= next) { stack[sp++] = first; c = old; }
+      while (c >= clear && guard++ < 4090) {
+        stack[sp++] = suffix[c];
+        c = prefix[c];
+        if (c < 0) break;
+      }
+      if (c < 0) break;
+      first = c;
+      stack[sp++] = c;
+      while (sp > 0 && outPos < pixelCount) out[outPos++] = stack[--sp];
+      if (next < 4096) {
+        prefix[next] = old;
+        suffix[next] = first;
+        next++;
+        if (next > (1 << size) - 1 && size < 12) size++;
+      }
+      old = code;
+    }
+    return out;
+  }
+
+  function interlacedRows(h) {
+    var rows = new Int32Array(h), i = 0;
+    var starts = [0, 4, 2, 1], steps = [8, 8, 4, 2];
+    for (var pass = 0; pass < 4; pass++) {
+      for (var y = starts[pass]; y < h && i < h; y += steps[pass]) rows[i++] = y;
+    }
+    return rows;
+  }
+
+  /* Returns { frames: [canvas], delays: [ms], loops } or null. */
+  function decodeGif(bytes) {
+    if (!isGif(bytes)) return null;
+    var p = 6;
+    var sw = u16(bytes, p), sh = u16(bytes, p + 2);
+    var packed = bytes[p + 4];
+    p += 7;
+    if (!sw || !sh) return null;
+    var globalTable = null;
+    if (packed & 0x80) {
+      var gsize = 2 << (packed & 7);
+      globalTable = readTable(bytes, p, gsize);
+      p += 3 * gsize;
+    }
+    var canvas = new Uint32Array(sw * sh);
+    var saved = new Uint32Array(sw * sh);
+    var frames = [], delays = [];
+    var delay = 100, transparent = -1, disposal = 1, loops = 1;
+
+    while (p < bytes.length && frames.length < MAX_FRAMES) {
+      var intro = bytes[p];
+      if (intro === 0x3b) break;
+      if (intro === 0x21) {
+        var label = bytes[p + 1];
+        p += 2;
+        if (label === 0xf9) {
+          var size = bytes[p];
+          if (size >= 4) {
+            var gce = bytes[p + 1];
+            disposal = (gce >> 2) & 7;
+            transparent = (gce & 1) ? bytes[p + 4] : -1;
+            var raw = u16(bytes, p + 2) * 10;
+            delay = raw < 20 ? 100 : Math.min(raw, 1000);
+          }
+          p = skipBlocks(bytes, p);
+        } else if (label === 0xff) {
+          var appSize = bytes[p];
+          var id = "";
+          for (var k = 0; k < Math.min(appSize, 11); k++) id += String.fromCharCode(bytes[p + 1 + k]);
+          var q = p + 1 + appSize;
+          if (id.indexOf("NETSCAPE") === 0 && bytes[q] >= 3 && bytes[q + 1] === 1) {
+            loops = u16(bytes, q + 2);
+          }
+          p = skipBlocks(bytes, q);
+        } else {
+          p = skipBlocks(bytes, p);
+        }
+      } else if (intro === 0x2c) {
+        var left = u16(bytes, p + 1), top = u16(bytes, p + 3);
+        var iw = u16(bytes, p + 5), ih = u16(bytes, p + 7);
+        var ip = bytes[p + 9];
+        p += 10;
+        var table = globalTable;
+        if (ip & 0x80) {
+          var lsize = 2 << (ip & 7);
+          table = readTable(bytes, p, lsize);
+          p += 3 * lsize;
+        }
+        var rows = (ip & 0x40) ? interlacedRows(ih) : null;
+        var minCode = bytes[p++];
+        var blocks = collectBlocks(bytes, p);
+        p = blocks.next;
+        var indices = lzw(minCode, blocks.data, iw * ih);
+        if (disposal === 3) saved.set(canvas);
+        if (table) {
+          for (var row = 0; row < ih; row++) {
+            var y = top + (rows ? rows[row] : row);
+            if (y < 0 || y >= sh) continue;
+            var rowStart = y * sw, srcRow = row * iw;
+            for (var col = 0; col < iw; col++) {
+              var x = left + col;
+              if (x < 0 || x >= sw) continue;
+              var idx = indices[srcRow + col];
+              if (idx === transparent || idx >= table.length) continue;
+              canvas[rowStart + x] = table[idx];
+            }
+          }
+        }
+        var out = document.createElement("canvas");
+        out.width = sw;
+        out.height = sh;
+        var octx = out.getContext("2d");
+        var image = octx.createImageData(sw, sh);
+        var d = image.data;
+        for (var i2 = 0; i2 < canvas.length; i2++) {
+          var v = canvas[i2];
+          d[i2 * 4] = (v >> 16) & 255;
+          d[i2 * 4 + 1] = (v >> 8) & 255;
+          d[i2 * 4 + 2] = v & 255;
+          d[i2 * 4 + 3] = (v >>> 24) & 255;
+        }
+        octx.putImageData(image, 0, 0);
+        frames.push(out);
+        delays.push(delay);
+        if (disposal === 2) {
+          for (var r2 = 0; r2 < ih; r2++) {
+            var y2 = top + (rows ? rows[r2] : r2);
+            if (y2 < 0 || y2 >= sh) continue;
+            for (var c2 = 0; c2 < iw; c2++) {
+              var x2 = left + c2;
+              if (x2 < 0 || x2 >= sw) continue;
+              canvas[y2 * sw + x2] = 0;
+            }
+          }
+        } else if (disposal === 3) {
+          canvas.set(saved);
+        }
+        delay = 100; transparent = -1; disposal = 1;
+      } else {
+        break;
+      }
+    }
+    if (!frames.length) return null;
+    return { frames: frames, delays: delays, loops: loops };
+  }
+
+  global.AsciiCore = global.AsciiCore || {};
+  global.AsciiCore.decodeGif = decodeGif;
+  global.AsciiCore.isGif = isGif;
 })(window);

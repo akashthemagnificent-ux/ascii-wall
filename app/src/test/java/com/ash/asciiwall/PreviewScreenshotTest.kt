@@ -70,6 +70,7 @@ class PreviewScreenshotTest {
 
         val s = stats(bmp)
         println("SHOT $tag ${w}x$h mean=${s.mean} lit=${s.lit} levels=${s.levels} max=${s.max}")
+        println("  ${view.renderer.debugInk()}")
         println("  ${view.renderer.debugSummary()}")
 
         assertTrue("$tag is blank (mean ${s.mean}, brightest ${s.max})", s.mean > 12f)

@@ -44,12 +44,11 @@ class AsciiPreviewView @JvmOverloads constructor(
 
     fun loadArt(spec: String, focusX: Float, focusY: Float) {
         Thread {
-            val bitmap = Art.load(context, spec)
+            val source = Art.loadSource(context, spec)
+                ?: Art.loadSource(context, Prefs.DEFAULT_ART)
             post {
-                if (bitmap != null) {
-                    renderer.focusX = focusX
-                    renderer.focusY = focusY
-                    renderer.setSource(bitmap)
+                show(source, focusX, focusY)
+                if (source != null) {
                     renderer.resetAnimation()
                     renderer.skipIntro()
                     invalidate()
@@ -60,9 +59,28 @@ class AsciiPreviewView @JvmOverloads constructor(
 
     /** Shows a photo straight away, before it is accepted. */
     fun showImage(bitmap: Bitmap, focusX: Float, focusY: Float) {
+        show(ArtSource.Still(bitmap), focusX, focusY)
+    }
+
+    /** Shows a whole GIF straight away, before it is accepted. */
+    fun showAnimation(frames: List<Bitmap>, delays: IntArray, focusX: Float, focusY: Float) {
+        show(ArtSource.Anim(frames, delays, 0), focusX, focusY)
+    }
+
+    private fun show(source: ArtSource?, focusX: Float, focusY: Float) {
+        if (source == null) return
         renderer.focusX = focusX
         renderer.focusY = focusY
-        renderer.setSource(bitmap)
+        when (source) {
+            is ArtSource.Still -> {
+                renderer.setAnimatedSource(null)
+                renderer.setSource(source.bitmap)
+            }
+            is ArtSource.Anim -> {
+                renderer.setSource(null)
+                renderer.setAnimatedSource(source.frames, source.delays)
+            }
+        }
         renderer.resetAnimation()
         renderer.skipIntro()
         invalidate()

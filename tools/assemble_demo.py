@@ -8,10 +8,20 @@ old = open(SRC).read()
 arts = re.findall(r'"data:image/[^"]+"', old)
 if len(arts) < 3:
     sys.exit("no art found in demo/index.html")
+# Keep the GIF that shipped in the app as the fourth artwork, as a data URL so
+# the demo runs offline. Take it from the old page if it is there, else encode
+# the GIF resource.
+import base64
+if len(arts) >= 4:
+    gif = arts[3]
+else:
+    raw = open("app/src/main/res/raw/sample_loop.gif", "rb").read()
+    gif = '"data:image/gif;base64,' + base64.b64encode(raw).decode("ascii") + '"'
 arts = arts[:3]
 
 for i, a in enumerate(arts):
     app = app.replace("__ART%d__" % i, a)
+app = app.replace("__ART3__", gif)
 
 head_end = old.index('<div class="panel">')
 script_start = old.index("<script>")

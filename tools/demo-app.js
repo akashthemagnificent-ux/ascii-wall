@@ -11,7 +11,10 @@
   const ARTS = [
     { name: "AFTER HOURS", src: __ART0__ },
     { name: "HOODED", src: __ART1__ },
-    { name: "NIGHT SHIFT", src: __ART2__ }
+    { name: "NIGHT SHIFT", src: __ART2__ },
+    // The same animated GIF that ships in the app. The browser plays it, and
+    // every new frame goes through the same converter.
+    { name: "SIGNAL LOOP", src: __ART3__, animated: true }
   ];
 
   const cfg = {
@@ -55,6 +58,8 @@
   // ------------------------------------------------------------------ build
 
   function resize() {
+    animCache.clear();
+    gifIndex = -1;
     const rect = phone.getBoundingClientRect();
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cw = Math.max(120, Math.round(rect.width * dpr));
@@ -64,9 +69,73 @@
     build();
   }
 
+  // ---------------------------------------------------------------- GIF
+
+  // The GIF is decoded here, frame by frame, with the same reader the app uses.
+  // A browser can pause an animated <img>, and the frames must keep their real
+  // delays, so the demo steps them itself.
+  let gif = null;          // { frames: [canvas], delays: [ms], total }
+  let customGif = null;    // the same, for a GIF the user picked
+  let gifIndex = -1;
+
+  function activeGif() {
+    if (cfg.custom) return customGif;
+    const art = ARTS[cfg.art];
+    return art && art.animated ? gif : null;
+  }
+
+  function currentImage() {
+    const g = activeGif();
+    if (g) return g.frames[Math.max(0, Math.min(g.frames.length - 1, gifIndex))];
+    if (cfg.custom) return cfg.custom.img;
+    return ART_IMAGES[cfg.art];
+  }
+
+  // Small hook for the tests and for anyone poking at the page.
+  window.__asciiState = () => ({
+    gif: gif ? gif.frames.length : 0,
+    customGif: customGif ? customGif.frames.length : 0,
+    frame: gifIndex,
+    art: cfg.art,
+    columns: cfg.columns
+  });
+
+  function gifFrom(bytes) {
+    const decoded = AsciiCore.decodeGif(bytes);
+    if (!decoded || !decoded.frames.length) return null;
+    let total = 0;
+    for (let i = 0; i < decoded.delays.length; i++) total += decoded.delays[i];
+    return { frames: decoded.frames, delays: decoded.delays, total: Math.max(20, total) };
+  }
+
+  // Converted frames are kept, so the second time round the loop is instant.
+  const animCache = new Map();
+
+  function cacheKey() {
+    const g = activeGif();
+    const frame = g ? "gif" + gifIndex : "still";
+    return frame + "|" + cw + "x" + ch + "|" + cfg.columns + "|" +
+      cfg.contrast.toFixed(2) + "|" + cfg.brightness.toFixed(2) + "|" + cfg.color;
+  }
+
+  function showGridInfo(animated) {
+    document.getElementById("gridInfo").textContent =
+      grid.cols + " \u00d7 " + grid.rows + " characters" + (animated ? "  \u00b7  live GIF" : "");
+  }
+
   function build() {
-    const img = cfg.custom || ART_IMAGES[cfg.art];
+    const img = currentImage();
     if (!img || !cw) return;
+
+    const key = cacheKey();
+    const hit = animCache.get(key);
+    if (hit) {
+      grid = hit.grid;
+      artCanvas = hit.artCanvas;
+      glowCanvas = hit.glowCanvas;
+      showGridInfo(!!activeGif());
+      return;
+    }
 
     grid = AsciiCore.buildGrid(img, {
       w: cw, h: ch,
@@ -310,6 +379,21 @@
   function loop(now) {
     requestAnimationFrame(loop);
     if (now - lastFrame < 33) return;
+    // Step the GIF with its own delays, then convert the frame that is due.
+    const g = activeGif();
+    if (g && cw && grid) {
+      const elapsed = Math.max(0, (now - startTime) / 1000 - REVEAL_SECONDS) * 1000;
+      let pos = elapsed % g.total;
+      let idx = 0;
+      while (idx < g.delays.length - 1 && pos >= g.delays[idx]) {
+        pos -= g.delays[idx];
+        idx++;
+      }
+      if (idx !== gifIndex) {
+        gifIndex = idx;
+        build();
+      }
+    }
     render(now);
   }
 
@@ -419,6 +503,8 @@
   }
 
   function rebuildAll() {
+    animCache.clear();
+    gifIndex = -1;
     build();
     startTime = performance.now();
     lastFrame = 0;
@@ -434,9 +520,17 @@
     if (!file) return;
     const url = URL.createObjectURL(file);
     try {
-      const img = await loadImage(url);
-      cfg.custom = img;
-      cfg.custom.src = url;
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const decoded = AsciiCore.isGif(bytes) ? gifFrom(bytes) : null;
+      if (decoded) {
+        customGif = decoded;
+        cfg.custom = { src: url, img: null };
+      } else {
+        const img = await loadImage(url);
+        customGif = null;
+        cfg.custom = { src: url, img: img };
+      }
       cfg.focusX = 0.5;
       cfg.focusY = 0.40;
       rebuildAll();
@@ -454,6 +548,12 @@
       } catch (e) {
         ART_IMAGES[i] = null;
       }
+    }
+    try {
+      const res = await fetch(ARTS[3].src);
+      gif = gifFrom(new Uint8Array(await res.arrayBuffer()));
+    } catch (e) {
+      gif = null;
     }
     resize();
     refreshControls();

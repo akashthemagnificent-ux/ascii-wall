@@ -56,29 +56,109 @@ object Intensity {
     fun label(index: Int): String = labels[index.coerceIn(0, labels.size - 1)]
 }
 
+/** What the app should show: one picture, or a run of GIF frames. */
+sealed class ArtSource {
+    class Still(val bitmap: Bitmap) : ArtSource()
+    class Anim(val frames: List<Bitmap>, val delays: IntArray, val loops: Int) : ArtSource()
+}
+
 /** The art that ships inside the APK. */
 object Art {
-    data class BuiltIn(val name: String, val resId: Int)
+    /** [animated] means the resource is a GIF and plays frame by frame. */
+    data class BuiltIn(val name: String, val resId: Int, val animated: Boolean = false)
 
     val builtIn = listOf(
         BuiltIn("AFTER HOURS", R.drawable.art_1),
         BuiltIn("HOODED", R.drawable.art_2),
-        BuiltIn("NIGHT SHIFT", R.drawable.art_3)
+        BuiltIn("NIGHT SHIFT", R.drawable.art_3),
+        BuiltIn("SIGNAL LOOP", R.raw.sample_loop, animated = true)
     )
 
     const val MAX_EDGE = 1600
+    private const val MAX_FILE_BYTES = 64 * 1024 * 1024
 
     fun specFor(index: Int): String = "builtin:${index + 1}"
 
-    /** Loads whatever the setting points at, or the first built-in art. */
+    fun indexOf(spec: String): Int =
+        spec.removePrefix("builtin:").toIntOrNull()?.minus(1) ?: 0
+
+    /** Top level entry point: a picture or an animation, or null. */
+    fun loadSource(context: android.content.Context, spec: String): ArtSource? {
+        return try {
+            if (spec.startsWith("uri:")) {
+                fromUri(context, Uri.parse(spec.removePrefix("uri:")))
+            } else {
+                fromBuiltIn(context, indexOf(spec))
+            }
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private fun fromBuiltIn(context: android.content.Context, index: Int): ArtSource? {
+        val art = builtIn.getOrElse(index) { builtIn[0] }
+        if (art.animated) {
+            val gif = try {
+                context.resources.openRawResource(art.resId).use { GifDecoder.decode(it.readBytes()) }
+            } catch (_: Throwable) {
+                null
+            }
+            if (gif != null && gif.frames.isNotEmpty()) {
+                return ArtSource.Anim(gif.frames, gif.delays, gif.loops)
+            }
+        }
+        return decodeRes(context, art.resId)?.let { ArtSource.Still(it) }
+    }
+
+    private fun fromUri(context: android.content.Context, uri: Uri): ArtSource? {
+        val head = try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(16)
+                val read = input.read(buf)
+                if (read <= 0) ByteArray(0) else buf.copyOf(read)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+        if (head != null && GifDecoder.looksLikeGif(head)) {
+            val bytes = readBytes(context, uri)
+            val gif = if (bytes != null) GifDecoder.decode(bytes) else null
+            if (gif != null && gif.frames.isNotEmpty()) {
+                return ArtSource.Anim(gif.frames, gif.delays, gif.loops)
+            }
+        }
+        return decodeUri(context, uri)?.let { ArtSource.Still(it) }
+    }
+
+    /** Whole file, up to a cap, so a huge file cannot eat the heap. */
+    private fun readBytes(context: android.content.Context, uri: Uri): ByteArray? {
+        return try {
+            val out = java.io.ByteArrayOutputStream()
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(32 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > MAX_FILE_BYTES) return null
+                    out.write(buf, 0, read)
+                }
+            } ?: return null
+            out.toByteArray()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Loads whatever the setting points at as one still picture. */
     fun load(context: android.content.Context, spec: String): Bitmap? {
         return try {
             if (spec.startsWith("uri:")) {
                 decodeUri(context, Uri.parse(spec.removePrefix("uri:")))
                     ?: decodeRes(context, builtIn[0].resId)
             } else {
-                val idx = spec.removePrefix("builtin:").toIntOrNull()?.minus(1) ?: 0
-                decodeRes(context, builtIn.getOrElse(idx) { builtIn[0] }.resId)
+                decodeRes(context, builtIn.getOrElse(indexOf(spec)) { builtIn[0] }.resId)
             }
         } catch (t: Throwable) {
             decodeRes(context, builtIn[0].resId)

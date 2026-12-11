@@ -58,6 +58,27 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         loadSettings()
         setContentView(buildUi())
+        // A picture or GIF shared from another app opens straight here.
+        handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Takes a shared or opened image, if this launch is one. */
+    private fun handleShare(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_VIEW) return
+        val uri: Uri? = if (action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        } else {
+            intent.data
+        }
+        if (uri != null) prepareImport(uri)
     }
 
     override fun onResume() {
@@ -156,7 +177,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
         }
-        val useBtn = button("USE THIS PHOTO", accent = true) { acceptPending() }
+        val useBtn = button("USE THIS PICTURE", accent = true) { acceptPending() }
         val cancelBtn = button("CANCEL") { cancelPending() }
         val lp1 = LinearLayout.LayoutParams(0, dp(44), 1.6f).apply { topMargin = dp(10); rightMargin = dp(8) }
         val lp2 = LinearLayout.LayoutParams(0, dp(44), 1f).apply { topMargin = dp(10) }
@@ -170,7 +191,7 @@ class MainActivity : Activity() {
         root.addView(artStrip)
         rebuildArtStrip()
 
-        root.addView(button("IMPORT FROM GALLERY") { pickImage() }.apply {
+        root.addView(button("IMPORT PHOTO OR GIF") { pickImage() }.apply {
             val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
             p.topMargin = dp(12)
             layoutParams = p
@@ -464,22 +485,39 @@ class MainActivity : Activity() {
      * The photo is only kept when the user taps USE THIS PHOTO.
      */
     private fun prepareImport(uri: Uri) {
-        Toast.makeText(this, "Preparing your photo…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Preparing your picture…", Toast.LENGTH_SHORT).show()
         Thread {
-            val bmp: Bitmap? = Art.decodeUri(applicationContext, uri)
-            if (bmp == null) {
+            val source = Art.loadSource(applicationContext, "uri:$uri")
+            if (source == null) {
                 runOnUiThread {
-                    Toast.makeText(this, "That photo could not be read.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "That picture could not be read.", Toast.LENGTH_LONG).show()
                 }
                 return@Thread
             }
-            val face = FaceFocus.biggestFace(bmp)
-            val focus = FaceFocus.focusFor(bmp, face?.first ?: 0f, face?.second ?: 0f, face != null)
+            // The crop looks at the first frame; every frame uses the same one,
+            // so the subject does not drift while the GIF plays.
+            val probe = when (source) {
+                is ArtSource.Still -> source.bitmap
+                is ArtSource.Anim -> source.frames.firstOrNull()
+            }
+            if (probe == null) {
+                runOnUiThread {
+                    Toast.makeText(this, "That picture could not be read.", Toast.LENGTH_LONG).show()
+                }
+                return@Thread
+            }
+            val face = FaceFocus.biggestFace(probe)
+            val focus = FaceFocus.focusFor(probe, face?.first ?: 0f, face?.second ?: 0f, face != null)
             runOnUiThread {
                 pendingSpec = "uri:$uri"
                 pendingFocusX = focus.first
                 pendingFocusY = focus.second
-                preview.showImage(bmp, focus.first, focus.second)
+                when (source) {
+                    is ArtSource.Still -> preview.showImage(source.bitmap, focus.first, focus.second)
+                    is ArtSource.Anim -> preview.showAnimation(
+                        source.frames, source.delays, focus.first, focus.second
+                    )
+                }
                 confirmRow.visibility = View.VISIBLE
             }
         }.start()
@@ -499,7 +537,7 @@ class MainActivity : Activity() {
         hideConfirm()
         rebuildArtStrip()
         preview.restartAnimation()
-        Toast.makeText(this, "Photo set. Tap SET LIVE WALLPAPER when you are ready.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Picture set. Tap SET LIVE WALLPAPER when you are ready.", Toast.LENGTH_LONG).show()
     }
 
     private fun cancelPending() {

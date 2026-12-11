@@ -144,7 +144,17 @@ class AsciiWallpaperService : WallpaperService() {
             val key = "$artSpec@$fx,$fy"
             if (key != currentArt) {
                 currentArt = key
-                renderer.setSource(Art.load(applicationContext, artSpec))
+                when (val source = Art.loadSource(applicationContext, artSpec)) {
+                    is ArtSource.Still -> {
+                        renderer.setAnimatedSource(null)
+                        renderer.setSource(source.bitmap)
+                    }
+                    is ArtSource.Anim -> {
+                        renderer.setSource(null)
+                        renderer.setAnimatedSource(source.frames, source.delays)
+                    }
+                    null -> renderer.setSource(null)
+                }
                 renderer.resetAnimation()
             }
             if (restart) renderer.resetAnimation()
