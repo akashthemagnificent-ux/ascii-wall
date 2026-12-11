@@ -66,38 +66,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save
           script: |
-            set -eo pipefail
-            mkdir -p ci-output
-            {
-              adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-              # Keep the screen awake and past the lock screen.
-              adb shell wm dismiss-keyguard || true
-              adb shell input keyevent 82 || true
-              adb shell svc power stayon true || true
-
-              adb logcat -c || true
-              adb shell am start -W -n com.ash.asciiwall/.MainActivity
-              # Give the preview time to build and draw.
-              sleep 15
-
-              adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
-              adb exec-out screencap -p > ci-output/screen.png
-              adb logcat -d > ci-output/logcat.txt || true
-              adb logcat -d -b crash > ci-output/crash.txt || true
-
-              echo "--- screenshot ---"
-              ls -l ci-output/screen.png
-
-              python3 tools/check_screenshot.py ci-output/screen.png
-            } 2>&1 | tee ci-output/run.log
-
-            # Run instrumented tests only if the project has any.
-            if find app/src/androidTest -name '*.kt' -o -name '*.java' 2>/dev/null | grep -q .; then
-              ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee -a ci-output/run.log
-            else
-              echo "No instrumented tests in app/src/androidTest, skipping."
-            fi
+            bash tools/ci-emulator-check.sh
 
       - name: Note the step results
         if: always()
@@ -134,7 +103,6 @@ jobs:
             ci-output/logcat.txt
             ci-output/crash.txt
             ci-output/status.txt
-            ci-output/run.log
             app/build/reports/androidTests/**
           if-no-files-found: warn
 
