@@ -80,6 +80,17 @@ git clone -b ci-artifacts https://github.com/akashthemagnificent-ux/ascii-wall.g
   presses Back on such a dialog and fails when the app window is not in front,
   so the screenshot always shows the app.
 
+## Runs after the ramp and GIF update
+
+- Run `48833448655` on commit `61cc07f`: every step succeeded (checkout, java,
+  gradle, sdk, kvm, build, emulator).
+- `screen.png` shows the app with the new **IMPORT PHOTO OR GIF** button and four
+  artwork tiles (the fourth is the built-in GIF). The picture is the built-in
+  portrait at 140 columns. No dialog, no blank screen.
+- `crash.txt` is empty and `logcat.txt` has no `FATAL EXCEPTION` line.
+- The update reached `main` through a one-time workflow, because the machine that
+  built it has no git credential. That workflow is deleted again.
+
 ## How to run it by hand
 
 On GitHub: **Actions → Android emulator check → Run workflow**.
