@@ -1,7 +1,8 @@
 name: Import the project
 
 # One-time helper: this repository was made empty. This workflow unpacks the
-# project archive, commits it to main, and leaves a log on ci-artifacts.
+# project archive, commits the code to main, and leaves a log on ci-artifacts.
+# It skips .github: a workflow token may not write workflow files.
 on:
   workflow_dispatch:
 
@@ -39,7 +40,7 @@ jobs:
             tar -xzf /tmp/p.tar.gz -C "$GITHUB_WORKSPACE"
             git config user.name "ASCII Wall import"
             git config user.email "ci@users.noreply.github.com"
-            git add -A ':!.github/workflows/import-project.yml'
+            git add -A ':!.github'
             git commit -m "Add the ASCII Wall project"
             git push origin HEAD:main
           } 2>&1 | tee /tmp/import.log
@@ -56,7 +57,6 @@ jobs:
           git init -q -b ci-artifacts
           cp /tmp/diag.txt . 2>/dev/null || true
           cp /tmp/import.log . 2>/dev/null || true
-          cp /tmp/tarlist.txt . 2>/dev/null || true
           git add -A
           git commit -q -m "Import log" || true
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-artifacts
