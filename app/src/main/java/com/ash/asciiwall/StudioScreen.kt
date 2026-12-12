@@ -248,7 +248,22 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { visibility = if (i == 0) View.VISIBLE else View.GONE })
         }
-        sheet.addView(Ui.scroll(context, holder, Theme.S16), LinearLayout.LayoutParams(
+        // The rows fade out at the fold, so a cut row never shows as a sliver.
+        val scroller = FrameLayout(context)
+        scroller.addView(Ui.scroll(context, holder, Theme.S16), FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        val fade = View(context).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x00121218, Theme.CARD)
+            )
+            isClickable = false
+        }
+        scroller.addView(fade, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 28)
+        ).apply { gravity = Gravity.BOTTOM })
+        sheet.addView(scroller, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         page.addView(sheet, LinearLayout.LayoutParams(
