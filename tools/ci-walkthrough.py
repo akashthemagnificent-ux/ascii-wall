@@ -189,7 +189,11 @@ def main():
     adb("pull /sdcard/home.mp4 " + os.path.join(out, "home-motion.mp4"))
     video = os.path.join(out, "home-motion.mp4")
     if os.path.exists(video) and os.path.getsize(video) > 10000:
-        for i, at in enumerate(("00:00:02", "00:00:06", "00:00:10"), start=1):
+        # The clip is about ten seconds long, so the three stills come from
+        # the first, middle and late part of it.
+        seconds = sh("ffprobe -v error -show_entries format=duration -of csv=p=0 " + video)
+        print("video seconds: " + seconds.stdout.strip())
+        for i, at in enumerate(("00:00:02", "00:00:05", "00:00:08"), start=1):
             frame = os.path.join(out, "motion-frame%d.png" % i)
             r = sh("ffmpeg -y -loglevel error -ss %s -i %s -frames:v 1 %s" % (at, video, frame))
             if os.path.exists(frame):
