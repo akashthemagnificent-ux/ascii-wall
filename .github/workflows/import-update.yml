@@ -20,7 +20,7 @@ jobs:
 
       - name: Unpack the update from the site
         run: |
-          curl -sSL -o /tmp/update.tar.gz https://ascii-wall-piex4m.freebuff.site/assets/update.tar.gz
+          curl -sSL -o /tmp/update.tar.gz https://ascii-wall-piex4m.freebuff.site/update.tar.gz
           ls -l /tmp/update.tar.gz
           tar -xzf /tmp/update.tar.gz -C .
 
