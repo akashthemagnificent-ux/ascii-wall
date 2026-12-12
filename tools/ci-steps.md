@@ -1,6 +1,7 @@
 # Walkthrough steps
 
-The emulator walkthrough saves one picture per step, in this order:
+The emulator walkthrough saves one picture per step, in this order. The
+long-press sheet is closed with its own Close button, so the app stays in front.
 
 | step | what it shows |
 | --- | --- |
