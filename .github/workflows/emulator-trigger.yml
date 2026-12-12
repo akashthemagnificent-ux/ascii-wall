@@ -1,0 +1,17 @@
+name: Android emulator check
+
+# This job boots an emulator, so it only runs when the app, the tooling or the
+# workflow itself can change. A push of pictures or notes starts nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "app/**"
+      - "tools/**"
+      - "gradle/**"
+      - "gradlew"
+      - "build.gradle*"
+      - "settings.gradle*"
+      - "gradle.properties"
+      - ".github/workflows/android-emulator.yml"
