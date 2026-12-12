@@ -33,6 +33,13 @@ object Prefs {
     const val KEY_LIBRARY = "library"     // JSON list of imported art
     const val KEY_PRESETS = "presets"     // JSON list of user presets
     const val KEY_RECENT = "recent"       // newline list of art specs
+    const val KEY_FIT = "fit"                 // 0 fill, 1 fit, 2 top
+    const val KEY_SCAN_ON = "scan_on"
+    const val KEY_SCAN = "scan_amount"
+    const val KEY_GLOW_ON = "glow_on"
+    const val KEY_GLOW = "glow_amount"
+    const val KEY_VIG_ON = "vignette_on"
+    const val KEY_VIG = "vignette_amount"
     const val KEY_START_ART = "start_art"
     const val KEY_DEFAULT_PRESET = "default_preset"
     const val DEFAULT_ART = "builtin:1"

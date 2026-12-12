@@ -15,12 +15,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * Screenshots of the four tabs, drawn by the real activity on the JVM: real
  * views, real renderer, real mini renders. Each shot also checks that the
- * picture is lit and that the layout is inside the screen, so a grey box or a
- * clipped page fails the test instead of looking fine in a PNG.
+ * picture is lit, that the layout is inside the screen, and that two states
+ * which should look different really do.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,7 +55,7 @@ class AppShellScreenshotTest {
         looper.idle()
     }
 
-    private fun render(activity: MainActivity, name: String): Bitmap {
+    private fun render(activity: MainActivity, name: String, minMean: Float = 3f): Bitmap {
         settle(activity)
         val root: View = activity.window.decorView
         root.measure(
@@ -68,13 +69,13 @@ class AppShellScreenshotTest {
         root.draw(canvas)
         bmp.captureRoboImage(shot(name))
         val s = stats(bmp)
-        println("SHELL $name mean=${s.mean} lit=${s.lit} lime=${s.lime} levels=${s.levels}")
-        assertTrue("$name is almost blank (mean ${s.mean})", s.mean > 3f)
+        println("SHELL $name mean=${s.mean} lit=${s.lit} lime=${s.lime}")
+        assertTrue("$name is almost blank (mean ${s.mean})", s.mean > minMean)
         assertTrue("$name has no lime accent pixels", s.lime > 0.0004f)
         return bmp
     }
 
-    private class Stats(val mean: Float, val lit: Float, val lime: Float, val levels: Int)
+    private class Stats(val mean: Float, val lit: Float, val lime: Float)
 
     private fun stats(bmp: Bitmap): Stats {
         val px = IntArray(bmp.width * bmp.height)
@@ -82,7 +83,6 @@ class AppShellScreenshotTest {
         var sum = 0L
         var lit = 0
         var lime = 0
-        val seen = BooleanArray(256)
         for (p in px) {
             val r = Color.red(p)
             val g = Color.green(p)
@@ -90,18 +90,43 @@ class AppShellScreenshotTest {
             val l = (r * 54 + g * 183 + b * 19) / 256
             sum += l
             if (l > 40) lit++
-            seen[l.coerceIn(0, 255)] = true
-            // #B6FF3C: green high, blue low, red in the middle.
-            if (g > 180 && r in 120..230 && b < 130) lime++
+            if (g > 190 && r > 140 && b < 130) lime++
         }
-        var levels = 0
-        for (i in 1..255) if (seen[i]) levels++
-        return Stats(
-            sum.toFloat() / px.size,
-            lit.toFloat() / px.size,
-            lime.toFloat() / px.size,
-            levels
-        )
+        return Stats(sum.toFloat() / px.size, lit.toFloat() / px.size, lime.toFloat() / px.size)
+    }
+
+    /** The preview card, where a style change shows first. */
+    private fun art(bmp: Bitmap): Bitmap =
+        Bitmap.createBitmap(bmp, 60, 400, 960, 700)
+
+    /** Share of pixels that moved by more than 12 of 255 levels. */
+    private fun changedShare(a: Bitmap, b: Bitmap): Float {
+        val pa = IntArray(a.width * a.height)
+        val pb = IntArray(b.width * b.height)
+        a.getPixels(pa, 0, a.width, 0, 0, a.width, a.height)
+        b.getPixels(pb, 0, b.width, 0, 0, b.width, b.height)
+        var n = 0
+        for (i in pa.indices) {
+            val la = (Color.red(pa[i]) + Color.green(pa[i]) + Color.blue(pa[i])) / 3
+            val lb = (Color.red(pb[i]) + Color.green(pb[i]) + Color.blue(pb[i])) / 3
+            if (abs(la - lb) > 12) n++
+        }
+        return n.toFloat() / pa.size
+    }
+
+    /** Mean absolute brightness difference of the two pictures, 0..255. */
+    private fun diff(a: Bitmap, b: Bitmap): Float {
+        val pa = IntArray(a.width * a.height)
+        val pb = IntArray(b.width * b.height)
+        a.getPixels(pa, 0, a.width, 0, 0, a.width, a.height)
+        b.getPixels(pb, 0, b.width, 0, 0, b.width, b.height)
+        var sum = 0L
+        for (i in pa.indices) {
+            val la = (Color.red(pa[i]) + Color.green(pa[i]) + Color.blue(pa[i])) / 3
+            val lb = (Color.red(pb[i]) + Color.green(pb[i]) + Color.blue(pb[i])) / 3
+            sum += abs(la - lb)
+        }
+        return sum.toFloat() / pa.size
     }
 
     @Test
@@ -115,9 +140,12 @@ class AppShellScreenshotTest {
             "status line is wrong: ${activity.shell.home.statusText()}",
             activity.shell.home.statusText().contains("AFTER HOURS")
         )
-        assertTrue(
-            "the strip should show every sample, got ${activity.shell.home.stripCount()}",
-            activity.shell.home.stripCount() >= 4
+        assertTrue(activity.shell.home.stripCount() >= 4)
+        // The strip count and the Art grid count come from one list.
+        assertEquals(
+            "Home and the Library disagree about how much art there is",
+            activity.shell.repo.allEntries().size,
+            activity.shell.library.entryCount()
         )
     }
 
@@ -130,73 +158,203 @@ class AppShellScreenshotTest {
     }
 
     @Test
-    fun libraryWithArt() {
+    fun libraryWithSamplesAndImports() {
         val activity = start()
         val repo = activity.shell.repo
         repo.addImport("builtin:3", "NIGHT SHIFT", "SAMPLE")
         repo.addImport("builtin:4", "SIGNAL LOOP", "GIF")
         repo.addImport("builtin:2", "HOODED", "SAMPLE")
-        repo.addImport("builtin:1", "AFTER HOURS", "SAMPLE")
         activity.shell.setArt("builtin:3")
         activity.shell.selectTab(1)
         render(activity, "app-library.png")
         assertEquals(1, activity.shell.currentTab)
-        assertEquals(4, repo.artLibrary().size)
+        // Four samples ship in the app, then the three imports.
+        assertEquals(7, activity.shell.library.entryCount())
+        assertEquals(7, repo.allEntries().size)
     }
 
     @Test
-    fun libraryEmpty() {
+    fun builtInSheetHasOnlyDuplicateAndSet() {
         val activity = start()
         activity.shell.selectTab(1)
-        render(activity, "app-library-empty.png")
-        assertTrue(activity.shell.library.isEmptyState())
+        // Index 0 is the first built-in sample.
+        activity.shell.library.openCellSheet(0)
+        render(activity, "app-sheet-builtin.png")
+        assertTrue(activity.shell.hasSheet)
+        assertEquals(2, menuCount(activity))
     }
 
     @Test
-    fun libraryPresets() {
+    fun importedSheetHasAllFour() {
+        val activity = start()
+        activity.shell.repo.addImport("builtin:3", "NIGHT SHIFT", "SAMPLE")
+        activity.shell.selectTab(1)
+        // The last entry is the imported one.
+        activity.shell.library.openCellSheet(activity.shell.library.entryCount() - 1)
+        render(activity, "app-sheet-imported.png")
+        assertTrue(activity.shell.hasSheet)
+        assertEquals(4, menuCount(activity))
+    }
+
+    /** Counts the tappable rows in the open sheet body. */
+    private fun menuCount(activity: MainActivity): Int {
+        val body = activity.shell.sheetBody() ?: return 0
+        var n = 0
+        for (i in 0 until body.childCount) {
+            val child = body.getChildAt(i)
+            if (child is android.widget.LinearLayout && child.isClickable) n++
+            if (child is android.widget.TextView && child.isClickable) n++
+        }
+        return n
+    }
+
+    @Test
+    fun presetsTabWithASavedPreset() {
         val activity = start()
         activity.shell.setArt("builtin:1")
+        activity.shell.selectTab(2)
+        activity.shell.commitStyle(activity.shell.repo.style().copy(ramp = 2, colour = 2), "glyphs")
+        activity.shell.repo.savePreset("MY LOOK", activity.shell.repo.style())
+        activity.shell.library.refresh()
         activity.shell.selectTab(1)
         activity.shell.library.showPresets()
         render(activity, "app-library-presets.png")
-        assertTrue(activity.shell.library.presetCount() >= 3)
+        assertTrue(activity.shell.library.presetCount() >= 4)
     }
 
     @Test
-    fun studioAndAChange() {
+    fun studioExpandedAndCollapsed() {
         val activity = start()
         activity.shell.setArt("builtin:1")
         activity.shell.selectTab(2)
         render(activity, "app-studio.png")
-        assertEquals(3, activity.shell.studio.groupColumns().size)
+        assertEquals(4, activity.shell.studio.groupColumns().size)
+        assertTrue(
+            "only one group is open at a time",
+            1 == activity.shell.studio.groupColumns().count { it.visibility == View.VISIBLE }
+        )
         println(activity.shell.studio.debugSliders())
 
-        // What a drag of the Density bar and a tap on a colour chip does.
-        activity.shell.commitStyle(activity.shell.repo.style().copy(columns = 180), "density")
-        activity.shell.commitStyle(activity.shell.repo.style().copy(colour = 2), "colour")
-        render(activity, "app-studio-changed.png")
-        assertEquals(180, activity.shell.repo.style().columns)
-        assertEquals(2, activity.shell.repo.style().colour)
-        assertTrue("undo should be lit after a change", activity.shell.canUndo)
-
-        activity.shell.undo()
-        assertEquals("undo puts the colour back", 0, activity.shell.repo.style().colour)
-        activity.shell.redo()
-        assertEquals("redo puts it forward again", 2, activity.shell.repo.style().colour)
+        activity.shell.studio.setCollapsed(true, animate = false)
+        render(activity, "app-studio-collapsed.png")
+        assertTrue(activity.shell.studio.isCollapsed())
+        // The footer and the pills stay usable while the sheet is folded.
+        activity.shell.studio.showGroupForTest(2)
+        assertEquals(2, activity.shell.studio.groupColumns().indexOfFirst { it.visibility == View.VISIBLE })
+        activity.shell.studio.setCollapsed(false, animate = false)
+        assertTrue(!activity.shell.studio.isCollapsed())
     }
 
     @Test
-    fun studioColourGroup() {
+    fun effectGroup() {
         val activity = start()
         activity.shell.setArt("builtin:1")
         activity.shell.selectTab(2)
-        activity.shell.studio.showGroupForTest(1)
-        render(activity, "app-studio-colour.png")
-        assertEquals(
-            "only one group is open at a time",
-            1,
-            activity.shell.studio.groupColumns().count { it.visibility == View.VISIBLE }
+        activity.shell.studio.showGroupForTest(3)
+        render(activity, "app-studio-effect.png")
+        // Turn every effect on at full strength: the picture must change.
+        val before = render(activity, "app-effect-off.png")
+        activity.shell.commitStyle(
+            activity.shell.repo.style().copy(
+                scanOn = true, scanAmount = 100f,
+                glowOn = true, glowAmount = 100f,
+                vignetteOn = true, vignetteAmount = 100f
+            ),
+            "effects"
         )
+        val after = render(activity, "app-effect-on.png")
+        assertTrue(
+            "the effects do not change the picture " +
+                "(share ${changedShare(art(before), art(after))})",
+            changedShare(art(before), art(after)) > 0.01f
+        )
+    }
+
+    @Test
+    fun fitValuesAllLookDifferent() {
+        val activity = start()
+        activity.shell.setArt("builtin:2")
+        activity.shell.selectTab(2)
+        // Scroll the Style group so the Fit row is seen whole.
+        activity.shell.studio.scrollSheetY((330 * activity.resources.displayMetrics.density).toInt())
+        val fill = render(activity, "app-fit-fill.png")
+        activity.shell.commitStyle(activity.shell.repo.style().copy(fit = AsciiRenderer.FIT_FIT), "fit")
+        val fit = render(activity, "app-fit-fit.png")
+        activity.shell.commitStyle(activity.shell.repo.style().copy(fit = AsciiRenderer.FIT_TOP), "fit")
+        val top = render(activity, "app-fit-top.png")
+        assertTrue("FILL and FIT look the same", diff(art(fill), art(fit)) > 2f)
+        assertEquals(AsciiRenderer.FIT_TOP, activity.shell.repo.style().fit)
+
+        // A wide picture has room above and below, so TOP must differ from FIT.
+        val source = Art.load(activity, "builtin:2") ?: error("no sample")
+        val wide = Bitmap.createBitmap(1800, 700, Bitmap.Config.ARGB_8888)
+        Canvas(wide).drawBitmap(
+            source, null, android.graphics.Rect(0, 0, 1800, 700),
+            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        )
+        activity.shell.studio.preview.showImage(wide, 0.5f, 0.5f)
+        activity.shell.commitStyle(activity.shell.repo.style().copy(fit = AsciiRenderer.FIT_FIT), "fit")
+        val wideFit = render(activity, "app-fit-wide-fit.png")
+        activity.shell.commitStyle(activity.shell.repo.style().copy(fit = AsciiRenderer.FIT_TOP), "fit")
+        val wideTop = render(activity, "app-fit-wide-top.png")
+        assertTrue(
+            "FIT and TOP look the same on a wide picture " +
+                "(share ${changedShare(art(wideFit), art(wideTop))})",
+            changedShare(art(wideFit), art(wideTop)) > 0.01f
+        )
+    }
+
+    @Test
+    fun fiveRampsLookDifferent() {
+        val activity = start()
+        activity.shell.setArt("builtin:1")
+        activity.shell.selectTab(2)
+        assertEquals(5, Ramp.names.size)
+        activity.shell.studio.scrollSheetY((470 * activity.resources.displayMetrics.density).toInt())
+        val names = listOf("ascii", "technical", "blocks", "dots", "braille")
+        val shots = ArrayList<Bitmap>()
+        names.forEachIndexed { index, name ->
+            activity.shell.commitStyle(activity.shell.repo.style().copy(ramp = index), "glyphs")
+            shots.add(render(activity, "app-ramp-$name.png"))
+        }
+        for (i in 0 until shots.size - 1) {
+            for (j in i + 1 until shots.size) {
+                val d = diff(art(shots[i]), art(shots[j]))
+                assertTrue(
+                    "ramps ${Ramp.names[i]} and ${Ramp.names[j]} look the same (diff $d)",
+                    d > 1.5f
+                )
+            }
+        }
+    }
+
+    @Test
+    fun studioUndoRedoAndLabel() {
+        val activity = start()
+        activity.shell.setArt("builtin:1")
+        activity.shell.selectTab(2)
+        activity.shell.commitStyle(activity.shell.repo.style().copy(columns = 180), "density")
+        activity.shell.commitStyle(activity.shell.repo.style().copy(fit = AsciiRenderer.FIT_FIT), "fit")
+        render(activity, "app-studio-changed.png")
+        assertTrue("undo should be lit after a change", activity.shell.canUndo)
+        activity.shell.undo()
+        assertTrue(
+            "the label should say what was undone, got '${activity.shell.lastAction}'",
+            activity.shell.lastAction.startsWith("UNDO") && activity.shell.lastAction.length > 5
+        )
+        assertEquals(AsciiRenderer.FIT_FILL, activity.shell.repo.style().fit)
+        activity.shell.redo()
+        assertTrue(activity.shell.lastAction.contains("REDO"))
+        assertEquals(AsciiRenderer.FIT_FIT, activity.shell.repo.style().fit)
+        // Twenty steps only: older ones fall off the end.
+        repeat(30) { activity.shell.commitStyle(activity.shell.repo.style().copy(columns = 100 + it), "density") }
+        var steps = 0
+        while (activity.shell.canUndo) {
+            activity.shell.undo()
+            steps++
+            if (steps > 40) break
+        }
+        assertEquals(20, steps)
     }
 
     @Test
@@ -205,17 +363,6 @@ class AppShellScreenshotTest {
         activity.shell.selectTab(3)
         render(activity, "app-settings.png")
         assertEquals(3, activity.shell.currentTab)
-    }
-
-    @Test
-    fun librarySheet() {
-        val activity = start()
-        val repo = activity.shell.repo
-        repo.addImport("builtin:1", "AFTER HOURS", "SAMPLE")
-        activity.shell.selectTab(1)
-        activity.shell.library.openCellSheet(0)
-        render(activity, "app-library-sheet.png")
-        assertTrue(activity.shell.hasSheet)
     }
 
     @Test

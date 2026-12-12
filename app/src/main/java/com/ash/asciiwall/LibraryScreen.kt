@@ -13,9 +13,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * Library: the art the user can wear, as a two column grid of real renders,
- * and the presets that change the look. A long press opens rename, duplicate,
- * delete and set as wallpaper.
+ * Library: the art the user can wear, as a two column grid of real renders.
+ * The grid holds the four built-in samples (tagged SAMPLE) and every imported
+ * item, so it always matches the count Home shows. A long press opens rename,
+ * duplicate, delete and set as wallpaper; a built-in sample gets only the last
+ * two, because it cannot be renamed or deleted.
  */
 class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
 
@@ -91,23 +93,14 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
     // ------------------------------------------------------------------- art
 
     private fun buildArt() {
-        val entries = repo.artLibrary()
-        if (entries.isEmpty()) {
-            body.addView(
-                emptyState("NOTHING HERE YET", "Add a photo or a GIF.\nSamples work too.", "ADD ART") { addSheet() },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = Ui.dp(context, Theme.S32) }
-            )
-            return
-        }
+        val entries = repo.allEntries()
         val usable = resources.displayMetrics.widthPixels -
             2 * Ui.dp(context, Theme.MARGIN) - Ui.dp(context, Theme.GRID_GAP)
         val tileW = usable / 2
         var row: LinearLayout? = null
         entries.forEachIndexed { index, entry ->
             if (index % 2 == 0) {
-                row = LinearLayout(context).apply { orientation = HORIZONTAL }
+                row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
                 body.addView(row, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = Ui.dp(context, Theme.GRID_GAP) })
@@ -116,13 +109,11 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
                 tileW, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { rightMargin = if (index % 2 == 0) Ui.dp(context, Theme.GRID_GAP) else 0 })
             if (index == entries.lastIndex && index % 2 == 0) {
-                row!!.addView(View(context), LinearLayout.LayoutParams(
-                    tileW, 1
-                ).apply { rightMargin = 0 })
+                row!!.addView(View(context), LinearLayout.LayoutParams(tileW, 1))
             }
         }
         body.addView(Ui.muted(context, "Hold an item to rename, duplicate or delete").apply {
-            setPadding(0, Ui.dp(context, Theme.S4), 0, Ui.dp(context, Theme.SCROLL_END_PAD))
+            setPadding(0, Ui.dp(context, Theme.S4), 0, Ui.dp(context, 8))
         })
     }
 
@@ -190,27 +181,40 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = Ui.dp(context, Theme.S12) })
         }
-        body.addView(Ui.muted(context, "Saving a preset from the Studio keeps the current look for later.").apply {
-            setPadding(0, Ui.dp(context, Theme.S8), 0, Ui.dp(context, Theme.SCROLL_END_PAD))
-        })
+        // The hint only makes sense while the user has no preset of their own.
+        if (repo.userPresets().isEmpty()) {
+            body.addView(Ui.muted(context, "Save a look in the Studio to keep it here.").apply {
+                setPadding(0, Ui.dp(context, Theme.S8), 0, Ui.dp(context, Theme.SCROLL_END_PAD))
+            })
+        } else {
+            body.addView(View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(1, Ui.dp(context, Theme.SCROLL_END_PAD))
+            })
+        }
     }
 
     private fun presetRow(preset: Preset): View {
         val card = Ui.card(context)
         val row = LinearLayout(context).apply {
-            orientation = HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(
                 Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S12),
                 Ui.dp(context, Theme.S16), Ui.dp(context, Theme.S12)
             )
             isClickable = true
+            contentDescription = preset.name
             setOnClickListener {
                 host.applyPreset(preset)
                 host.selectTab(0)
             }
+            setOnLongClickListener {
+                if (!preset.builtIn) presetSheet(preset)
+                !preset.builtIn
+            }
             Ui.pressEffect(this)
         }
+        // A live mini render of the look, so two presets never look the same.
         val thumb = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val thumbCard = Ui.card(context, Theme.SCREEN, Theme.R_ART)
         thumbCard.addView(thumb, FrameLayout.LayoutParams(
@@ -218,9 +222,8 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
         ))
         row.addView(thumbCard, LinearLayout.LayoutParams(Ui.dp(context, 48), Ui.dp(context, 56)))
         val spec = repo.artSpec.ifEmpty { Art.specFor(0) }
-        val bmp = MiniArt.render(
-            context, spec, Ui.dp(context, 48), Ui.dp(context, 56),
-            AsciiColor.of(preset.style.colour).rgb, 24
+        val bmp = MiniArt.renderStyled(
+            context, spec, Ui.dp(context, 48), Ui.dp(context, 56), preset.style, 24
         )
         if (bmp != null) thumb.setImageBitmap(bmp) else thumb.setImageBitmap(Art.load(context, spec))
 
@@ -244,6 +247,7 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
         val parts = ArrayList<String>()
         parts.add("${preset.style.columns} COL")
         parts.add(AsciiColor.of(preset.style.colour).label)
+        parts.add(Ramp.names[preset.style.ramp.coerceIn(0, Ramp.names.lastIndex)])
         if (preset.builtIn) parts.add("BUILT IN")
         return parts.joinToString(" · ")
     }
@@ -271,8 +275,7 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
             repo.builtInEntries.forEach { entry ->
                 body.addView(menuRow(context, entry.name, entry.kind) {
                     host.dismissSheet()
-                    val added = repo.addImport(entry.spec, entry.name, entry.kind)
-                    host.setArt(added.spec)
+                    host.setArt(entry.spec)
                     clearError()
                     host.selectTab(0)
                 })
@@ -280,20 +283,30 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
         }
     }
 
+    /** A built-in sample has no rename and no delete, because it ships in the app. */
     private fun cellSheet(entry: LibraryEntry) {
-        host.showSheet(entry.name, entry.kind) { body ->
-            body.addView(menuRow(context, "Rename") { renameSheet(entry) })
+        val builtIn = repo.isBuiltIn(entry)
+        host.showSheet(entry.name, if (builtIn) "SAMPLE · built in" else entry.kind) { body ->
+            if (!builtIn) {
+                body.addView(menuRow(context, "Rename") { renameSheet(entry) })
+            }
             body.addView(menuRow(context, "Duplicate") {
                 host.dismissSheet()
-                repo.duplicate(entry)
+                if (builtIn) {
+                    repo.addImport(entry.spec, "${entry.name} COPY", "SAMPLE")
+                } else {
+                    repo.duplicate(entry)
+                }
                 rebuild()
             })
-            body.addView(menuRow(context, "Delete", "cannot be undone") {
-                host.dismissSheet()
-                repo.delete(entry)
-                rebuild()
-                host.home.refresh()
-            })
+            if (!builtIn) {
+                body.addView(menuRow(context, "Delete", "cannot be undone") {
+                    host.dismissSheet()
+                    repo.delete(entry)
+                    rebuild()
+                    host.home.refresh()
+                })
+            }
             body.addView(Ui.primaryButton(context, "Set as wallpaper") {
                 host.dismissSheet()
                 host.setArt(entry.spec)
@@ -304,20 +317,25 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
         }
     }
 
+    private fun presetSheet(preset: Preset) {
+        host.showSheet(preset.name, "Saved look") { body ->
+            body.addView(menuRow(context, "Rename") { renamePresetSheet(preset) })
+            body.addView(menuRow(context, "Delete", "cannot be undone") {
+                host.dismissSheet()
+                repo.deletePreset(preset.name)
+                rebuild()
+            })
+            body.addView(menuRow(context, "Apply") {
+                host.dismissSheet()
+                host.applyPreset(preset)
+                host.selectTab(0)
+            })
+        }
+    }
+
     private fun renameSheet(entry: LibraryEntry) {
         host.showSheet("Rename", entry.name) { body ->
-            val field = EditText(context).apply {
-                setText(entry.name)
-                setSingleLine()
-                setTextColor(Theme.TEXT)
-                textSize = Theme.BODY
-                setBackgroundColor(Theme.RAISED)
-                setPadding(
-                    Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S12),
-                    Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S12)
-                )
-                contentDescription = "Art name"
-            }
+            val field = nameField(entry.name, "Art name")
             body.addView(field, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
@@ -333,20 +351,34 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
         }
     }
 
-    private fun emptyState(title: String, bodyText: String, action: String, onAction: () -> Unit): View {
-        val holder = LinearLayout(context).apply {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+    private fun renamePresetSheet(preset: Preset) {
+        host.showSheet("Rename preset", preset.name) { body ->
+            val field = nameField(preset.name, "Preset name")
+            body.addView(field, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            body.addView(Ui.primaryButton(context, "Save name") {
+                val name = field.text.toString().trim()
+                if (name.isNotEmpty()) repo.renamePreset(preset.name, name)
+                host.dismissSheet()
+                rebuild()
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
+            ).apply { topMargin = Ui.dp(context, Theme.S16) })
         }
-        holder.addView(Ui.text(context, title, Theme.CAPTION, Theme.ACCENT, mono = true, spacing = Theme.TRACK))
-        holder.addView(Ui.text(context, bodyText, Theme.BODY_S, Theme.MUTED).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, Ui.dp(context, Theme.S12), 0, Ui.dp(context, Theme.S20))
-        })
-        holder.addView(Ui.primaryButton(context, action, onClick = onAction), LinearLayout.LayoutParams(
-            Ui.dp(context, 200), Ui.dp(context, Theme.BTN_H)
-        ))
-        return holder
+    }
+
+    private fun nameField(value: String, desc: String): EditText = EditText(context).apply {
+        setText(value)
+        setSingleLine()
+        setTextColor(Theme.TEXT)
+        textSize = Theme.BODY
+        setBackgroundColor(Theme.RAISED)
+        setPadding(
+            Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S12),
+            Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S12)
+        )
+        contentDescription = desc
     }
 
     override fun onShow(visible: Boolean) {
@@ -358,7 +390,14 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     // ---- small hooks, also used by the emulator walkthrough ------------
 
-    fun isEmptyState(): Boolean = tab == 0 && repo.artLibrary().isEmpty()
+    /** The grid always holds the samples, so it is never empty. */
+    fun isEmptyState(): Boolean = repo.allEntries().isEmpty()
+
+    fun showArt() {
+        tab = 0
+        tabs.select(0)
+        rebuild()
+    }
 
     fun showPresets() {
         tab = 1
@@ -368,8 +407,14 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     fun presetCount(): Int = repo.allPresets().size
 
+    fun entryCount(): Int = repo.allEntries().size
+
     fun openCellSheet(index: Int) {
-        repo.artLibrary().getOrNull(index)?.let { cellSheet(it) }
+        repo.allEntries().getOrNull(index)?.let { cellSheet(it) }
+    }
+
+    fun openPresetSheet(index: Int) {
+        repo.allPresets().getOrNull(index)?.let { if (!it.builtIn) presetSheet(it) }
     }
 
     fun openAddSheet() = addSheet()

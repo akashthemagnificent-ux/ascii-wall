@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = "com.ash.asciiwall"
 ACTIVITY = PACKAGE + "/.MainActivity"
+WALLPAPER = PACKAGE + "/.AsciiWallpaperService"
 
 
 def sh(cmd):
@@ -102,6 +103,51 @@ def tap_desc(desc):
     tap_node(wait_for(desc=desc), desc)
 
 
+def scroll_sheet(direction="up", times=1):
+    """Scrolls the Studio sheet, without leaving the sheet."""
+    for _ in range(times):
+        if direction == "up":
+            adb("shell input swipe 540 1950 540 1500 400")
+        else:
+            adb("shell input swipe 540 1500 540 1950 400")
+        time.sleep(1.5)
+
+
+def tap_scrolled(desc, tries=5):
+    """Taps a control that may sit below the fold of the sheet."""
+    for _ in range(tries):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] > 1080 and b[3] < 2360 and b[3] - b[1] > 10:
+            tap_node(node, desc)
+            return True
+        scroll_sheet("up")
+    raise SystemExit("could not reach the control: " + desc)
+
+
+def drag_slider(desc, to=0.9, need_scroll=True):
+    """Drags a slider to a share of its track, after finding it."""
+    node = None
+    for _ in range(4):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] > 1080 and b[3] < 2360:
+            break
+        if not need_scroll:
+            break
+        scroll_sheet("up")
+    b = bounds_of(node) if node is not None else None
+    if not b:
+        raise SystemExit("no slider: " + desc)
+    width = b[2] - b[0]
+    y = (b[1] + b[3]) // 2
+    start_x = b[0] + width // 3
+    end_x = b[0] + int(width * to)
+    print("drag %s from %d to %d" % (desc, start_x, end_x))
+    adb("shell input swipe %d %d %d %d 600" % (start_x, y, end_x, y))
+    time.sleep(1.5)
+
+
 def shot(out_dir, name):
     path = os.path.join(out_dir, name)
     adb("exec-out screencap -p > " + path)
@@ -118,6 +164,35 @@ def start_app(still):
     out = adb("shell am start -W -n " + ACTIVITY + extra)
     print(out.strip().splitlines()[-1] if out.strip() else "started")
     time.sleep(7)
+
+
+def live_wallpaper_check(out):
+    """Asks the system to set our live wallpaper, then reads the style the
+    service really applied. If the picker cannot be driven, it says so."""
+    print("wallpaper: asking the system to show the live wallpaper")
+    adb(
+        "shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER "
+        "--es android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT " + WALLPAPER
+    )
+    time.sleep(5)
+    confirm = find(text="Set wallpaper", contains=True)
+    if confirm is None:
+        confirm = find(text="SET WALLPAPER", contains=True)
+    if confirm is not None:
+        tap_node(confirm, "Set wallpaper")
+        time.sleep(5)
+    else:
+        print("wallpaper: no confirm button found, the service may not have started")
+    shot(out, "step25-wallpaper.png")
+    log = adb("shell logcat -d -s AsciiWall:I")
+    with open(os.path.join(out, "wallpaper-log.txt"), "w") as f:
+        f.write(log)
+    tail = [line for line in log.splitlines() if "applied" in line][-3:]
+    if tail:
+        for line in tail:
+            print("wallpaper log: " + line.strip())
+    else:
+        print("WARNING: the wallpaper service logged no applied style")
 
 
 def main():
@@ -140,67 +215,146 @@ def main():
     time.sleep(2)
     shot(out, "step2-library.png")
 
+    # ---- Long press on a built-in sample: Duplicate and Set only.
+    cell = wait_for(desc="AFTER HOURS", timeout=10)
+    if cell is not None:
+        p = centre(cell)
+        print("long press on the built-in sample %s" % (p,))
+        adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
+        time.sleep(2)
+        shot(out, "step3-sheet-builtin.png")
+        adb("shell input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+    else:
+        print("WARNING: no built-in sample tile to press")
+
     # ---- Studio
     tap_desc("Studio")
     time.sleep(2)
-    shot(out, "step3-studio.png")
+    shot(out, "step4-studio.png")
 
-    # ---- Studio: drag the density slider, then pick a colour
-    bar = wait_for(desc="Density slider", timeout=15)
-    if bar is None:
-        raise SystemExit("no Density slider on the Studio screen")
-    b = bounds_of(bar)
-    width = b[2] - b[0]
-    y = (b[1] + b[3]) // 2
-    start_x = b[0] + width // 4
-    end_x = b[0] + int(width * 0.92)
-    print("drag Density from %d to %d" % (start_x, end_x))
-    adb("shell input swipe %d %d %d %d 700" % (start_x, y, end_x, y))
+    # ---- Fit, all three values. The Fit row sits below the fold at first.
+    scroll_sheet("up")
+    for i, value in ((5, "FILL"), (6, "FIT"), (7, "TOP")):
+        tap_scrolled("Fit " + value)
+        shot(out, "step%d-fit-%s.png" % (i, value.lower()))
+
+    # ---- The five glyph sets, on the same picture.
+    for i, name in ((8, "ASCII"), (9, "TECHNICAL"), (10, "BLOCKS"), (11, "DOTS"), (12, "BRAILLE")):
+        tap_scrolled("Glyphs " + name)
+        shot(out, "step%d-ramp-%s.png" % (i, name.lower()))
+
+    # ---- The Effect group.
+    scroll_sheet("down", 3)
+    tap_desc("Show Effect")
+    time.sleep(1.5)
+    shot(out, "step13-effect-off.png")
+
+    tap_scrolled("Scanlines On")
+    drag_slider("Scanlines strength slider", 0.95)
+    shot(out, "step14-scanlines.png")
+
+    tap_scrolled("Glow On")
+    drag_slider("Glow strength slider", 0.9)
+    shot(out, "step15-glow.png")
+
+    tap_scrolled("Vignette On")
+    drag_slider("Vignette strength slider", 0.95)
+    shot(out, "step16-vignette.png")
+
+    # ---- Save the look as a preset, then apply it from the Library.
+    scroll_sheet("down", 3)
+    tap_desc("Save preset")
     time.sleep(2)
+    field = wait_for(desc="Preset name", timeout=10)
+    if field is None:
+        raise SystemExit("no name field in the save sheet")
+    tap_node(field, "Preset name")
+    adb("shell input keyevent KEYCODE_MOVE_END")
+    adb("shell input text LOOK1")
+    time.sleep(1)
+    shot(out, "step17-name-preset.png")
+    tap_node(find(text="Save"), "Save")
 
-    # The colour chips can sit below the fold of the sheet.
-    chip = find(desc="Colour MINT")
-    for _ in range(3):
-        if chip is not None:
-            break
-        adb("shell input swipe 540 2000 540 1300 400")
-        time.sleep(1.5)
-        chip = find(desc="Colour MINT")
-    tap_node(chip, "Colour MINT")
+    tap_desc("Library")
+    time.sleep(1.5)
+    tap_desc("Show Presets")
     time.sleep(2)
-    shot(out, "step4-studio-changed.png")
+    shot(out, "step18-library-presets.png")
+    tap_node(find(desc="LOOK1"), "LOOK1")
+    time.sleep(2)
+    shot(out, "step19-preset-applied.png")
 
-    # ---- Settings
+    # ---- Undo and redo, with the label of what moved.
+    tap_desc("Studio")
+    time.sleep(1.5)
+    tap_desc("Undo")
+    time.sleep(1)
+    shot(out, "step20-undo.png")
+    tap_desc("Redo")
+    time.sleep(1)
+    shot(out, "step21-redo.png")
+
+    # ---- Fold the sheet down and open it again with the handle.
+    handle = wait_for(desc="Sheet handle", timeout=10)
+    tap_node(handle, "Sheet handle")
+    time.sleep(1)
+    shot(out, "step22-sheet-collapsed.png")
+    tap_node(wait_for(desc="Sheet handle"), "Sheet handle")
+    time.sleep(1)
+    shot(out, "step23-sheet-expanded.png")
+
+    # ---- Settings chevrons
     tap_desc("Settings")
     time.sleep(2)
-    shot(out, "step5-settings.png")
+    shot(out, "step24-settings.png")
 
-    # ---- Home again, live. The video shows a tab change, so the preview
-    # morph and the tab cross-fade are in the clip.
+    # ---- The wallpaper path: set it, then read what the service applied.
+    live_wallpaper_check(out)
+
+    # ---- Home again, live. The clip shows the effects changing and the
+    # sheet folding, so both are in the video.
     start_app(still=False)
     time.sleep(4)
     adb("shell rm -f /sdcard/home.mp4")
     rec = subprocess.Popen(
-        "timeout 60 adb shell screenrecord --time-limit 12 --bit-rate 6000000 /sdcard/home.mp4",
+        "timeout 60 adb shell screenrecord --time-limit 15 --bit-rate 6000000 /sdcard/home.mp4",
         shell=True,
     )
-    time.sleep(3)
-    print("video: tap Studio")
+    time.sleep(2)
+    print("video: to the Studio")
     tap_desc("Studio")
-    time.sleep(4)
-    print("video: tap Home")
+    time.sleep(2)
+    print("video: effect group")
+    tap_desc("Show Effect")
+    time.sleep(1)
+    print("video: scanlines off and on")
+    for _ in range(2):
+        node = find(desc="Scanlines Off") or find(desc="Scanlines On")
+        if node is not None:
+            tap_node(node, "Scanlines")
+        time.sleep(1.5)
+    print("video: fold the sheet, then open it")
+    for _ in range(2):
+        node = find(desc="Sheet handle")
+        if node is not None:
+            tap_node(node, "Sheet handle")
+        else:
+            adb("shell input tap 540 1560")
+        time.sleep(2)
+    print("video: back Home")
     tap_desc("Home")
-    time.sleep(6)
+    time.sleep(3)
     rec.wait(timeout=45)
     time.sleep(1)
     adb("pull /sdcard/home.mp4 " + os.path.join(out, "home-motion.mp4"))
     video = os.path.join(out, "home-motion.mp4")
     if os.path.exists(video) and os.path.getsize(video) > 10000:
-        # The clip is about ten seconds long, so the three stills come from
+        # The clip is about fifteen seconds long, so the three stills come from
         # the first, middle and late part of it.
         seconds = sh("ffprobe -v error -show_entries format=duration -of csv=p=0 " + video)
         print("video seconds: " + seconds.stdout.strip())
-        for i, at in enumerate(("00:00:02", "00:00:05", "00:00:08"), start=1):
+        for i, at in enumerate(("00:00:03", "00:00:07", "00:00:11"), start=1):
             frame = os.path.join(out, "motion-frame%d.png" % i)
             r = sh("ffmpeg -y -loglevel error -ss %s -i %s -frames:v 1 %s" % (at, video, frame))
             if os.path.exists(frame):
@@ -211,7 +365,7 @@ def main():
     else:
         print("WARNING: no screen video was recorded")
 
-    shot(out, "step6-home-after.png")
+    shot(out, "step26-home-after.png")
     print("walkthrough done")
 
 

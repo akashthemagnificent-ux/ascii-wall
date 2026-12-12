@@ -25,7 +25,14 @@ data class Style(
     val ramp: Int = 1,
     val fps: Int = 30,
     val speed: Float = 1f,
-    val clock: Boolean = true
+    val clock: Boolean = true,
+    val fit: Int = AsciiRenderer.FIT_FILL,
+    val scanOn: Boolean = true,
+    val scanAmount: Float = 55f,
+    val glowOn: Boolean = true,
+    val glowAmount: Float = 40f,
+    val vignetteOn: Boolean = false,
+    val vignetteAmount: Float = 50f
 ) {
     fun applyTo(renderer: AsciiRenderer) {
         renderer.columns = columns
@@ -41,6 +48,13 @@ data class Style(
         renderer.fpsCap = fps
         renderer.animSpeed = speed
         renderer.showClock = clock
+        renderer.fit = fit
+        renderer.scanOn = scanOn
+        renderer.scanAmount = scanAmount
+        renderer.glowOn = glowOn
+        renderer.glowAmount = glowAmount
+        renderer.vignetteOn = vignetteOn
+        renderer.vignetteAmount = vignetteAmount
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -57,6 +71,13 @@ data class Style(
         put("fps", fps)
         put("speed", speed.toDouble())
         put("clock", clock)
+        put("fit", fit)
+        put("scanOn", scanOn)
+        put("scanAmount", scanAmount.toDouble())
+        put("glowOn", glowOn)
+        put("glowAmount", glowAmount.toDouble())
+        put("vignetteOn", vignetteOn)
+        put("vignetteAmount", vignetteAmount.toDouble())
     }
 
     companion object {
@@ -73,21 +94,37 @@ data class Style(
             ramp = o.optInt("ramp", base.ramp),
             fps = o.optInt("fps", base.fps),
             speed = o.optDouble("speed", base.speed.toDouble()).toFloat(),
-            clock = o.optBoolean("clock", base.clock)
+            clock = o.optBoolean("clock", base.clock),
+            fit = o.optInt("fit", base.fit),
+            scanOn = o.optBoolean("scanOn", base.scanOn),
+            scanAmount = o.optDouble("scanAmount", base.scanAmount.toDouble()).toFloat(),
+            glowOn = o.optBoolean("glowOn", base.glowOn),
+            glowAmount = o.optDouble("glowAmount", base.glowAmount.toDouble()).toFloat(),
+            vignetteOn = o.optBoolean("vignetteOn", base.vignetteOn),
+            vignetteAmount = o.optDouble("vignetteAmount", base.vignetteAmount.toDouble()).toFloat()
         )
     }
 }
 
-/** The three glyph ramps the Studio offers. All are real pools of characters. */
+/**
+ * The five glyph sets the Studio offers, in the order the row shows them. All
+ * are real pools of characters, and each looks clearly different on one picture.
+ */
 object Ramp {
-    val names = listOf("SOFT", "STANDARD", "WIDE")
+    val names = listOf("ASCII", "TECHNICAL", "BLOCKS", "DOTS", "BRAILLE")
+    val labels = listOf("ASCII", "TECHNICAL", "BLOCKS", "DOTS", "BRAILLE")
     private val pools = listOf(
-        " .:-=+*xX#%@",
+        " .:-=+*#%@",
         " .`':-=+*oxX#%@|/\\8B&W",
-        " .,:;~-+icloz*)(/\\|L0O8B&W@$#"
+        " ░▒▓█",
+        " .·:•○●",
+        " ⠁⠃⠇⠏⠗⠟⠿⣿"
     )
 
     fun pool(index: Int): String = pools[index.coerceIn(0, pools.size - 1)]
+
+    /** The default look: TECHNICAL. */
+    const val TECHNICAL = 1
 }
 
 /** A picture or GIF the user can pick, from the APK or from the phone. */
@@ -170,7 +207,14 @@ class Repo(context: Context) {
             ramp = prefs.getInt(Prefs.KEY_RAMP, d.ramp),
             fps = prefs.getInt(Prefs.KEY_FPS, d.fps),
             speed = prefs.getFloat(Prefs.KEY_SPEED, d.speed),
-            clock = prefs.getBoolean(Prefs.KEY_CLOCK, d.clock)
+            clock = prefs.getBoolean(Prefs.KEY_CLOCK, d.clock),
+            fit = prefs.getInt(Prefs.KEY_FIT, d.fit),
+            scanOn = prefs.getBoolean(Prefs.KEY_SCAN_ON, d.scanOn),
+            scanAmount = prefs.getFloat(Prefs.KEY_SCAN, d.scanAmount),
+            glowOn = prefs.getBoolean(Prefs.KEY_GLOW_ON, d.glowOn),
+            glowAmount = prefs.getFloat(Prefs.KEY_GLOW, d.glowAmount),
+            vignetteOn = prefs.getBoolean(Prefs.KEY_VIG_ON, d.vignetteOn),
+            vignetteAmount = prefs.getFloat(Prefs.KEY_VIG, d.vignetteAmount)
         )
     }
 
@@ -189,6 +233,13 @@ class Repo(context: Context) {
             .putInt(Prefs.KEY_FPS, style.fps)
             .putFloat(Prefs.KEY_SPEED, style.speed)
             .putBoolean(Prefs.KEY_CLOCK, style.clock)
+            .putInt(Prefs.KEY_FIT, style.fit)
+            .putBoolean(Prefs.KEY_SCAN_ON, style.scanOn)
+            .putFloat(Prefs.KEY_SCAN, style.scanAmount)
+            .putBoolean(Prefs.KEY_GLOW_ON, style.glowOn)
+            .putFloat(Prefs.KEY_GLOW, style.glowAmount)
+            .putBoolean(Prefs.KEY_VIG_ON, style.vignetteOn)
+            .putFloat(Prefs.KEY_VIG, style.vignetteAmount)
             .apply()
     }
 
@@ -225,8 +276,18 @@ class Repo(context: Context) {
         prefs.edit().putString(Prefs.KEY_LIBRARY, array.toString()).apply()
     }
 
-    /** Photos and GIFs only: what the Art tab shows. */
+    /** Photos and GIFs the user added. */
     fun artLibrary(): List<LibraryEntry> = imported()
+
+    /**
+     * Everything the Art tab shows: the built-in samples first, tagged SAMPLE,
+     * then every imported item. Home counts the same list, so the two agree.
+     */
+    fun allEntries(): List<LibraryEntry> =
+        builtInEntries.map { it.copy(kind = "SAMPLE") } + imported()
+
+    /** True when the entry ships inside the app. */
+    fun isBuiltIn(entry: LibraryEntry): Boolean = entry.id.startsWith("builtin-")
 
     fun addImport(spec: String, name: String, kind: String): LibraryEntry {
         val entry = LibraryEntry("import-${System.currentTimeMillis()}", name, spec, kind)
@@ -324,6 +385,21 @@ class Repo(context: Context) {
 
     fun allPresets(): List<Preset> = builtInPresets() + userPresets()
 
+    /** Saves the current look under a name the user picks. */
+    fun savePreset(name: String, style: Style) {
+        saveUserPresets(userPresets() + Preset(name, style))
+    }
+
+    fun renamePreset(old: String, name: String) {
+        saveUserPresets(userPresets().map { if (it.name == old) it.copy(name = name) else it })
+        if (defaultPreset == old) defaultPreset = name
+    }
+
+    fun deletePreset(name: String) {
+        saveUserPresets(userPresets().filterNot { it.name == name })
+        if (defaultPreset == name) defaultPreset = ""
+    }
+
     fun saveUserPresets(list: List<Preset>) {
         val array = JSONArray()
         list.forEach { array.put(JSONObject().put("name", it.name).put("style", it.style.toJson())) }
@@ -376,14 +452,29 @@ object MiniArt {
         height: Int,
         colour: Int,
         columns: Int
+    ): Bitmap? = renderStyled(
+        context, spec, width, height,
+        Style(columns = columns, colour = AsciiColor.entries.indexOfFirst { it.rgb == colour }
+            .coerceAtLeast(0)),
+        columns
+    )
+
+    /** The same render, with a whole saved style: fit, ramp and effects too. */
+    fun renderStyled(
+        context: Context,
+        spec: String,
+        width: Int,
+        height: Int,
+        style: Style,
+        columns: Int
     ): Bitmap? {
         if (width <= 0 || height <= 0 || spec.isEmpty()) return null
-        val key = "$spec|$width x$height|$colour|$columns"
+        val key = "$spec|$width x$height|${style.hashCode()}|$columns"
         cache[key]?.let { return it }
         val source = Art.loadSource(context, spec) ?: return null
         val r = renderer ?: AsciiRenderer(context).also { renderer = it }
+        style.applyTo(r)
         r.columns = columns
-        r.color = colour
         r.focusX = Prefs.DEFAULT_FOCUS_X
         r.focusY = Prefs.DEFAULT_FOCUS_Y
         r.showClock = false

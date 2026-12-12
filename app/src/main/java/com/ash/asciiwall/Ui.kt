@@ -384,6 +384,7 @@ object Ui {
         }
 
         private fun touch(event: MotionEvent): Boolean {
+            if (!isEnabled) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     parent?.requestDisallowInterceptTouchEvent(true)
@@ -499,6 +500,15 @@ object Ui {
         }
 
         fun setDefault(value: Float) = slider.setDefault(value)
+
+        /** A control that is off is shown muted and does not take a finger. */
+        fun setEnabledUi(on: Boolean) {
+            slider.isEnabled = on
+            slider.alpha = if (on) 1f else 0.35f
+            valueText.alpha = if (on) 1f else 0.35f
+            reset.alpha = if (on) 1f else 0.35f
+            setOnClickListener(null)
+        }
 
         fun debugState(): String = slider.debugState()
 

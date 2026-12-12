@@ -59,6 +59,22 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
      * face steps up in small jumps instead of jumping from # straight to @.
      */
     var glyphPool: String = " .`':-=+*oxX#%@|/\\8B&W"
+        set(value) { if (field != value) { field = value; dirty = true } }
+
+    /** How the picture sits in the screen: 0 fill, 1 fit, 2 top. */
+    var fit: Int = FIT_FILL
+        set(value) { val v = value.coerceIn(0, 2); if (field != v) { field = v; dirty = true } }
+
+    /** Effects. Scanlines and glow are drawn per frame; the vignette is a mask. */
+    var scanOn: Boolean = true
+    var scanAmount: Float = 55f
+        set(value) { field = value.coerceIn(0f, 100f) }
+    var glowOn: Boolean = true
+    var glowAmount: Float = 40f
+        set(value) { field = value.coerceIn(0f, 100f) }
+    var vignetteOn: Boolean = false
+    var vignetteAmount: Float = 50f
+        set(value) { field = value.coerceIn(0f, 100f) }
     var color: Int = AsciiColor.MONO.rgb
         set(value) { if (field != value) { field = value; dirty = true } }
     /** Grid width in characters. 140 is the default, 200 is "fine". */
@@ -127,6 +143,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private var art: Bitmap? = null
     private var glow: Bitmap? = null
     private var scanTile: Bitmap? = null
+    private var vignette: Bitmap? = null
     private var atlas: Bitmap? = null
     private var atlasW = 1
     private var atlasH = 1
@@ -153,6 +170,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private val glitchPaint = Paint().apply { isFilterBitmap = false }
     private val scanPaint = Paint().apply { isFilterBitmap = false }
     private val scrimPaint = Paint()
+    private val vignettePaint = Paint()
     private val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.LEFT
@@ -249,7 +267,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         animGen++
         clearAnimation(keep = null)
         bg?.recycle(); art?.recycle(); glow?.recycle(); scanTile?.recycle(); atlas?.recycle()
-        bg = null; art = null; glow = null; scanTile = null; atlas = null
+        vignette?.recycle()
+        bg = null; art = null; glow = null; scanTile = null; atlas = null; vignette = null
         source?.recycle(); source = null
     }
 
@@ -293,6 +312,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         buildArt()
         buildBloom()
         buildScanTile()
+        buildVignette()
         buildAtlas()
         lastBuildMs = SystemClock.uptimeMillis() - started
         if (frames != null) prefetch(1)
@@ -580,6 +600,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
      * then drawing those cells on the screen stretches the picture downwards.
      */
     private fun scaleCover(src: Bitmap, tw: Int, th: Int): Bitmap {
+        if (fit == FIT_FIT) return scaleFit(src, tw, th)
         val targetAspect = if (h > 0) w.toFloat() / h else tw.toFloat() / th
         var cropW = src.width.toFloat()
         var cropH = src.width / targetAspect
@@ -588,7 +609,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             cropW = src.height * targetAspect
         }
         var cx = (src.width - cropW) * focusX
-        var cy = (src.height - cropH) * focusY
+        // TOP pins the crop to the top of a tall picture.
+        var cy = (src.height - cropH) * if (fit == FIT_TOP) 0f else focusY
         cx = cx.coerceIn(0f, max(0f, src.width - cropW))
         cy = cy.coerceIn(0f, max(0f, src.height - cropH))
         val cropped = if (cropW < src.width - 1f || cropH < src.height - 1f) {
@@ -603,6 +625,26 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             src
         }
         return scaleFiltered(cropped, tw, th)
+    }
+
+    /**
+     * FIT: the whole picture, centred, with the page colour around it. Nothing
+     * of the artwork is cut away.
+     */
+    private fun scaleFit(src: Bitmap, tw: Int, th: Int): Bitmap {
+        val out = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.rgb(6, 6, 10))
+        val s = min(tw.toFloat() / src.width, th.toFloat() / src.height)
+        val dw = (src.width * s).roundToInt().coerceIn(1, tw)
+        val dh = (src.height * s).roundToInt().coerceIn(1, th)
+        val left = (tw - dw) / 2
+        val top = (th - dh) / 2
+        canvas.drawBitmap(
+            src, null, Rect(left, top, left + dw, top + dh),
+            Paint(Paint.FILTER_BITMAP_FLAG)
+        )
+        return out
     }
 
     /** Two-step downscale: halve until close, then one filtered step. */
@@ -797,6 +839,23 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         glow = bmp
     }
 
+    /** A round mask that darkens the corners; the strength sets its alpha. */
+    private fun buildVignette() {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawRect(
+            0f, 0f, w.toFloat(), h.toFloat(),
+            Paint().apply {
+                shader = RadialGradient(
+                    w * 0.5f, h * 0.5f, max(w, h) * 0.72f,
+                    intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(235, 0, 0, 0)),
+                    floatArrayOf(0.42f, 0.72f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+        )
+        vignette = bmp
+    }
+
     private fun buildScanTile() {
         val tile = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
         Canvas(tile).drawRect(0f, 0f, 4f, 2f, Paint().apply { color = Color.argb(48, 0, 0, 0) })
@@ -894,18 +953,25 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         }
 
         // Bloom: a soft upscaled copy, plus the intro flash.
-        glow?.let { g ->
+        if (glowOn) glow?.let { g ->
             val extra = (revealSettling * 130f).toInt()
-            bloomPaint.alpha = (20f + 14f * amp + extra).toInt().coerceIn(0, 255)
+            val base = 20f + 14f * amp
+            bloomPaint.alpha = (base * (glowAmount / 40f) + extra).toInt().coerceIn(0, 255)
             canvas.drawBitmap(g, null, Rect(0, 0, w, h), bloomPaint)
         }
 
+        // Vignette: corners go dark, the strength sets how much.
+        if (vignetteOn) vignette?.let { v ->
+            vignettePaint.alpha = (vignetteAmount * 2.55f).toInt().coerceIn(0, 255)
+            canvas.drawBitmap(v, 0f, 0f, vignettePaint)
+        }
+
         // Scanlines, drifting slowly.
-        scanTile?.let { tile ->
+        if (scanOn && scanAmount > 0f) scanTile?.let { tile ->
             val matrix = android.graphics.Matrix()
             matrix.setTranslate(0f, (t * 7f) % tile.height)
             scanPaint.shader.setLocalMatrix(matrix)
-            scanPaint.alpha = (70 + 40 * amp).toInt().coerceIn(0, 255)
+            scanPaint.alpha = ((70 + 40 * amp) * (scanAmount / 55f)).toInt().coerceIn(0, 255)
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scanPaint)
         }
 
@@ -1135,6 +1201,10 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             val over = (x - KNEE) / (1f - KNEE)
             return (KNEE + (1f - KNEE) * (1f - exp(-over))).coerceIn(0f, 1f)
         }
+        const val FIT_FILL = 0
+        const val FIT_FIT = 1
+        const val FIT_TOP = 2
+
         private const val ORIENT_W = 0.7f
         /** How much light the shimmer band adds to the glyphs it passes. */
         private const val SHIMMER_INK = 120f

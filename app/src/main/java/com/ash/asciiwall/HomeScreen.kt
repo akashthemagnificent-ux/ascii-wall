@@ -212,7 +212,8 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         specs.forEach { spec -> strip.addView(tile(spec)) }
         // A trailing card that opens the add sheet, as in the design.
         strip.addView(addTile())
-        countLabel.text = "${specs.size} items"
+        // The same list the Library Art tab shows, so the two counts agree.
+        countLabel.text = "${repo.allEntries().size} items"
     }
 
     private fun tile(spec: String): View {

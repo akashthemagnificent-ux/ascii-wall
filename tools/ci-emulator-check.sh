@@ -66,7 +66,16 @@ python3 tools/check_screenshot.py ci-output/screen.png
 echo "--- walkthrough ---"
 timeout 600 python3 tools/ci-walkthrough.py ci-output
 
-for shot in step1-home step2-library step3-studio step4-studio-changed step5-settings; do
+# Every step the walkthrough must reach: the four tabs, a built-in sample
+# sheet, the three fits, the five glyph sets, the three effects, the saved
+# preset, undo, redo, the folded and open sheet, Settings and Home again.
+for shot in step1-home step2-library step3-sheet-builtin step4-studio \
+  step5-fit-fill step6-fit-fit step7-fit-top \
+  step8-ramp-ascii step9-ramp-technical step10-ramp-blocks step11-ramp-dots \
+  step12-ramp-braille step13-effect-off step14-scanlines step15-glow \
+  step16-vignette step17-name-preset step18-library-presets step19-preset-applied \
+  step20-undo step21-redo step22-sheet-collapsed step23-sheet-expanded \
+  step24-settings step25-wallpaper step26-home-after; do
   if [ ! -s "ci-output/$shot.png" ]; then
     echo "MISSING: ci-output/$shot.png"
     exit 1
@@ -74,6 +83,16 @@ for shot in step1-home step2-library step3-studio step4-studio-changed step5-set
   echo "--- $shot ---"
   python3 tools/check_screenshot.py "ci-output/$shot.png"
 done
+
+# The wallpaper path: the service logs the style it applied. No line means
+# the style was never confirmed, so say so loudly instead of guessing.
+if grep -q "AsciiWall.*applied fit=" ci-output/logcat.txt; then
+  echo "--- wallpaper style ---"
+  grep "AsciiWall.*applied fit=" ci-output/logcat.txt | tail -3
+else
+  echo "WARNING: the wallpaper service logged no applied style"
+  [ -s ci-output/wallpaper-log.txt ] && cat ci-output/wallpaper-log.txt
+fi
 
 for frame in motion-frame1 motion-frame2 motion-frame3; do
   if [ -s "ci-output/$frame.png" ]; then

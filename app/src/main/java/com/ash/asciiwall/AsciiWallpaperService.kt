@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import kotlin.math.roundToInt
 import android.graphics.Canvas
 import android.graphics.PixelFormat
 import android.os.Build
@@ -134,6 +135,15 @@ class AsciiWallpaperService : WallpaperService() {
             Repo(applicationContext).style().applyTo(renderer)
             renderer.focusX = fx
             renderer.focusY = fy
+            // One line the walkthrough can read, so the wallpaper path is
+            // checked and not guessed.
+            android.util.Log.i(
+                "AsciiWall",
+                "applied fit=${renderer.fit} scan=${renderer.scanOn}/${renderer.scanAmount.roundToInt()} " +
+                    "glow=${renderer.glowOn}/${renderer.glowAmount.roundToInt()} " +
+                    "vignette=${renderer.vignetteOn}/${renderer.vignetteAmount.roundToInt()} " +
+                    "art=$artSpec"
+            )
 
             val key = "$artSpec@$fx,$fy"
             if (key != currentArt) {

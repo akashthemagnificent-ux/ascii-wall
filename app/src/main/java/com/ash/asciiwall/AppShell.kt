@@ -32,7 +32,16 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     private val undoStack = ArrayList<Style>()
     private val redoStack = ArrayList<Style>()
+    private val undoLabels = ArrayList<String>()
+    private val redoLabels = ArrayList<String>()
     private var undoLabel = ""
+
+    /** What the last undo or redo did, for the small label in the Studio. */
+    var lastAction: String = ""
+        private set
+
+    /** Twenty steps, as the design asks. */
+    private val historyLimit = 20
 
     private lateinit var nav: BottomNav
     private var sheet: View? = null
@@ -189,10 +198,16 @@ class AppShell(context: Context) : FrameLayout(context) {
         if (next == current) return
         if (undoLabel.isNotEmpty()) {
             undoStack.add(current)
-            if (undoStack.size > 40) undoStack.removeAt(0)
+            undoLabels.add(undoLabel)
+            if (undoStack.size > historyLimit) {
+                undoStack.removeAt(0)
+                undoLabels.removeAt(0)
+            }
         }
         undoLabel = label
         redoStack.clear()
+        redoLabels.clear()
+        lastAction = ""
         applyStyle(next)
     }
 
@@ -205,14 +220,22 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
+        val label = undoLabels.removeLastOrNull() ?: undoLabel
         redoStack.add(repo.style())
+        redoLabels.add(label)
+        undoLabel = label
         applyStyle(previous)
+        lastAction = "UNDO ${label.uppercase()}"
     }
 
     fun redo() {
         val next = redoStack.removeLastOrNull() ?: return
+        val label = redoLabels.removeLastOrNull() ?: ""
         undoStack.add(repo.style())
+        undoLabels.add(label)
+        undoLabel = label
         applyStyle(next)
+        lastAction = "REDO ${label.uppercase()}"
     }
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()

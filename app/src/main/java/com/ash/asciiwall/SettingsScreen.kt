@@ -109,12 +109,16 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ))
         row.addView(Ui.text(context, value, Theme.CAPTION, Theme.MUTED, mono = true))
+        // A chevron says the row opens something.
+        row.addView(Ui.text(context, "›", Theme.BODY, Theme.MUTED).apply {
+            setPadding(Ui.dp(context, Theme.S8), 0, 0, 0)
+        })
         column.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 52)
         ))
     }
 
-    /** A row that only reports something: no ripple and no action. */
+    /** A row that only reports something: no ripple, no chevron and no action. */
     private fun Section.info(label: String, value: String) {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
