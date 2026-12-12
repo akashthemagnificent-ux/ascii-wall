@@ -173,3 +173,54 @@ of pixels above 24. Brightest is the brightest pixel.
 2. **A slow launcher put an "Application Not Responding" dialog in front of
    the app.** `tools/ci-emulator-check.sh` now waits for
    `sys.boot_completed`, closes the dialog, and asks for the app window again.
+
+## The run that matched the locked design
+
+GitHub Actions run **49031987705**
+(https://github.com/akashthemagnificent-ux/ascii-wall/actions/runs/49031987705),
+commit `0bae9cb`, job status **success**. Every step shows `success`, including
+`ffmpeg`, `build` and `emulator`.
+
+| Step | File in `screenshots/` | Mean | Lit | Brightest |
+|---|---|---|---|---|
+| 1 Home | `emulator-step1-home.png` | 28.5 | 0.154 | 255 |
+| 2 Library | `emulator-step2-library.png` | 16.0 | 0.061 | 255 |
+| 3 Studio | `emulator-step3-studio.png` | 25.3 | 0.108 | 255 |
+| 4 Studio, changed | `emulator-step4-studio-changed.png` | 25.6 | 0.108 | 255 |
+| 5 Settings | `emulator-step5-settings.png` | 17.6 | 0.050 | 255 |
+| 6 Home, live again | `emulator-step6-home-after.png` | 27.1 | 0.147 | 255 |
+| Video frame 1 | `emulator-motion-frame1.png` | 25.2 | 0.142 | 255 |
+| Video frame 2 | `emulator-motion-frame2.png` | 25.2 | 0.141 | 255 |
+| Video frame 3 | `emulator-motion-frame3.png` | 22.5 | 0.105 | 255 |
+
+- The clip `home-motion.mp4` is 1,214,166 bytes. It holds a change from Home to
+  Studio and back, so the cross-fade, the preview morph and the nav pill slide
+  are all in it.
+- `logcat.txt` holds 0 lines with `FATAL EXCEPTION`; `crash.txt` is 0 bytes.
+
+### What this run fixed, by number
+
+1. Home preview is a rounded card (28) with 8 dp art inset and a 22 dp inner
+   radius, with the LIVE pill, the art name and the readout inside it.
+2. Every screen has the same header: **ASCII WALL** eyebrow and the title.
+3. The recent strip is fixed 96 dp cards with the name under the art, plus a
+   trailing `+` card.
+4. Library grid is two columns, 16 dp gap, 20 dp tiles, 12 dp art inset, name
+   and type inside the card, 2 dp accent ring on the current art.
+5. Round 48 dp accent `+` at the top right of the Library.
+6. Art/Presets is a 40 dp pill, accent fill on the selected part.
+7. Hint line under the grid.
+8. Studio preview card with the "art name · frame NNNN" caption inside it.
+9. Three group pills (Style / Colour / Motion) instead of one long scroll.
+10. Sheet is card fill, 26 dp top corners, 40 x 4 handle at 40 % muted, drag to
+    dismiss, and the content is clipped, so no row peeks past the fold.
+11. Colour chips are 56 dp with a 12 dp radius and a 2 dp accent ring with a
+    2 dp gap on the chosen one; the size never changes.
+12. Settings scroll ends 96 dp above the nav, so no row hides under it.
+13. Floating nav: 20 dp sides, 12 dp above the system bar, 64 dp tall, pill
+    radius, accent icon and label on a tinted pill that slides in 200 ms.
+14. All colours, radii, spaces and type sizes are in `Theme.kt`.
+15. Tab change is a 180 ms cross-fade plus an 8 dp rise, the preview morphs
+    between Home and Studio, buttons press to 0.97, slider knobs grow to 1.15
+    with a haptic tick in the same frame.
+16. Muted text is `#8B8B98`, which is 5.6:1 on the card and 6.0:1 on the page.
