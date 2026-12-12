@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   emulator:
-    name: Build, install on a Pixel emulator, screenshot
+    name: Build, install on a Pixel emulator, walk the four screens
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -55,7 +55,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
-      - name: Boot the emulator, install, screenshot
+      - name: Boot the emulator, install, screenshot, walk the screens
         id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -92,7 +92,7 @@ jobs:
             ls -l ci-output
           } > ci-output/status.txt
 
-      - name: Upload the APK, the screenshot and the logcat
+      - name: Upload the APK, the pictures, the video and the logcat
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -100,6 +100,16 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             ci-output/screen.png
+            ci-output/step1-home.png
+            ci-output/step2-library.png
+            ci-output/step3-studio.png
+            ci-output/step4-studio-changed.png
+            ci-output/step5-settings.png
+            ci-output/step6-home-after.png
+            ci-output/motion-frame1.png
+            ci-output/motion-frame2.png
+            ci-output/motion-frame3.png
+            ci-output/home-motion.mp4
             ci-output/logcat.txt
             ci-output/crash.txt
             ci-output/status.txt
