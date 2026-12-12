@@ -3,6 +3,8 @@ name: Import the update
 # One-time helper: this project is pushed from a machine that has no git
 # credential, so the changed files arrive as a tarball and are committed here.
 # Delete this file once the update is in.
+# Workflow files are not in the tarball: a token from an app may not change
+# them. Those come in through the API instead.
 
 on:
   workflow_dispatch:
@@ -41,14 +43,3 @@ jobs:
             git commit -m "Rebuild the app as four screens: Home, Library, Studio, Settings"
             git push
           fi
-
-      - name: Start the emulator check
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          curl -sS -X POST \
-            -H "Authorization: Bearer $TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/android-emulator.yml/dispatches" \
-            -d '{"ref":"main"}'
-          echo "dispatched"
