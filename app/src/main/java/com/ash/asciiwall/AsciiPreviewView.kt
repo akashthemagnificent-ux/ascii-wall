@@ -16,6 +16,11 @@ class AsciiPreviewView @JvmOverloads constructor(
     val renderer = AsciiRenderer(context)
     private var running = false
 
+    /** True between asking for art and the frame that shows it. */
+    @Volatile
+    var loading = false
+        private set
+
     private val ticker = object : Runnable {
         override fun run() {
             if (!running) return
@@ -43,10 +48,12 @@ class AsciiPreviewView @JvmOverloads constructor(
     }
 
     fun loadArt(spec: String, focusX: Float, focusY: Float) {
+        loading = true
         Thread {
             val source = Art.loadSource(context, spec)
                 ?: Art.loadSource(context, Prefs.DEFAULT_ART)
             post {
+                loading = false
                 show(source, focusX, focusY)
                 if (source != null) {
                     renderer.resetAnimation()

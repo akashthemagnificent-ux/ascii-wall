@@ -101,6 +101,29 @@ git clone -b ci-artifacts https://github.com/akashthemagnificent-ux/ascii-wall.g
   sample grid. A grid cell is about 1 : 1.53, so the old crop stretched every
   picture downwards and left bands at the top and bottom of a GIF.
 
+## The four-screen shell (piece 1 of v2)
+
+The emulator job now also walks the app with real taps:
+
+- `tools/ci-walkthrough.py` reads the view tree with `uiautomator dump`, finds a
+  control by its text or its content description, and taps its centre. No
+  coordinates are written down by hand, so a moved control is still found.
+- It saves `step1-home.png`, `step2-library.png`, `step3-studio.png`,
+  `step4-studio-changed.png` and `step5-settings.png`.
+- On the Studio screen it drags the first slider (Density) with `input swipe`
+  and then taps the **Colour MINT** chip.
+- It records 12 s of the Home screen with `screenrecord`, pulls the file as
+  `home-motion.mp4`, and cuts three stills: `motion-frame1..3.png`.
+- The script fails when a picture is missing, when a picture is blank
+  (`tools/check_screenshot.py`), or when `logcat.txt` holds a `FATAL EXCEPTION`.
+- All of it is in the `ascii-wall-emulator-check` artifact.
+
+The JVM screenshots of the same screens come from
+`AppShellScreenshotTest`: `screenshots/app-home.png`, `app-home-empty.png`,
+`app-library.png`, `app-library-empty.png`, `app-library-presets.png`,
+`app-library-sheet.png`, `app-add-sheet.png`, `app-library-error.png`,
+`app-studio.png`, `app-studio-changed.png` and `app-settings.png`.
+
 ## How to run it by hand
 
 On GitHub: **Actions → Android emulator check → Run workflow**.

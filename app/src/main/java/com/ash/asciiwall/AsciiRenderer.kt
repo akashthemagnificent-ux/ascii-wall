@@ -69,6 +69,22 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     var brightness: Float = 1f
         set(value) { val v = value.coerceIn(0.6f, 1.6f); if (field != v) { field = v; dirty = true } }
     var intensity: Float = 1f
+    /** How dense the darkest cells may get. Lower keeps more air in the art. */
+    var inkCeiling: Float = INK_CEILING
+        set(value) { val v = value.coerceIn(0.45f, 1f); if (field != v) { field = v; dirty = true } }
+    /** How much the chosen glyph may be pushed away from the nearest one. */
+    var dither: Float = DITHER
+        set(value) { val v = value.coerceIn(0f, 1.2f); if (field != v) { field = v; dirty = true } }
+    /** Weight of small detail against the broad tone. */
+    var detail: Float = DETAIL
+        set(value) { val v = value.coerceIn(0.4f, 1.3f); if (field != v) { field = v; dirty = true } }
+    /** Multiplier on the local contrast pass: the "sharpness" control. */
+    var sharpness: Float = 1f
+        set(value) { val v = value.coerceIn(0.3f, 2f); if (field != v) { field = v; dirty = true } }
+    /** Frame rate cap for the loop. 0 means "as fast as the phone likes". */
+    var fpsCap: Int = 0
+    /** GIF playback rate: 0.5 is half speed, 2 is double. */
+    var animSpeed: Float = 1f
     var showClock: Boolean = true
     /** Where the crop looks: 0..1 across and down the source picture. */
     var focusX: Float = 0.5f
@@ -219,10 +235,14 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     }
 
     val frameDelayMs: Long
-        get() = when {
-            avgFrameMs > 26f -> 66L
-            avgFrameMs > 17f -> 50L
-            else -> 33L
+        get() {
+            val auto = when {
+                avgFrameMs > 26f -> 66L
+                avgFrameMs > 17f -> 50L
+                else -> 33L
+            }
+            if (fpsCap <= 0) return auto
+            return max(auto, 1000L / fpsCap)
         }
 
     fun release() {
@@ -285,7 +305,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         val frames = animFrames ?: return
         if (frames.size < 2 || animTotalMs <= 0) return
         // The print-in runs once, then the loop starts.
-        val elapsed = ((t - REVEAL_SECONDS) * 1000f).toLong()
+        val elapsed = ((t - REVEAL_SECONDS) * 1000f * animSpeed).toLong()
         if (elapsed < 0L) return
         var pos = (elapsed % animTotalMs).toInt()
         var idx = 0
@@ -439,7 +459,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         // Local contrast, so small features do not vanish.
         val radius = max(1, (LOCAL_RADIUS * s).roundToInt())
         val blur = boxBlur(v, ww, wh, radius)
-        val amount = LOCAL_AMOUNT * contrast
+        val amount = LOCAL_AMOUNT * contrast * sharpness
         for (i in 0 until n) v[i] = (v[i] + amount * (v[i] - blur[i])).coerceIn(0f, 1f)
 
         // Black shelf, soft S curve, brightness, then a soft shoulder.
@@ -502,13 +522,13 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                 // turning into one flat block of the same glyph. It counts for
                 // more in the light end, where the eye reads shape.
                 val fine = tone - smooth[c0]
-                val detailW = DETAIL * (0.40f + 0.60f * min(1f, tone * 1.6f))
+                val detailW = detail * (0.40f + 0.60f * min(1f, tone * 1.6f))
                 val shaped = (tone + fine * detailW).coerceIn(0f, 1f)
                 outTones[c0] = shaped
-                val dith = (hash01(col, row) - 0.5f) * step * DITHER
+                val dith = (hash01(col, row) - 0.5f) * step * dither
                 // Ink never goes past INK_CEILING of the densest glyph, so the
                 // top of the ramp is headroom, not a flat block.
-                val target = shaped.pow(BODY) * INK_CEILING * maxCov + dith
+                val target = shaped.pow(BODY) * inkCeiling * maxCov + dith
 
                 var best = 0
                 if (edgeW < 0.3f) {

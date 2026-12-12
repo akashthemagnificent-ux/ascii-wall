@@ -23,6 +23,18 @@ object Prefs {
     const val KEY_FOCUS_X = "focus_x"     // where the crop looks, 0..1
     const val KEY_FOCUS_Y = "focus_y"
     const val KEY_CLOCK = "clock"         // show the time line
+    const val KEY_INK = "ink"             // ink ceiling, 0.45..1
+    const val KEY_DITHER = "dither"       // dither amount, 0..1.2
+    const val KEY_DETAIL = "detail"       // detail weight, 0.4..1.3
+    const val KEY_SHARP = "sharp"         // sharpness, 0.3..2
+    const val KEY_RAMP = "ramp"           // glyph ramp index
+    const val KEY_FPS = "fps"             // frame rate cap, 0 = auto
+    const val KEY_SPEED = "speed"         // GIF playback rate
+    const val KEY_LIBRARY = "library"     // JSON list of imported art
+    const val KEY_PRESETS = "presets"     // JSON list of user presets
+    const val KEY_RECENT = "recent"       // newline list of art specs
+    const val KEY_START_ART = "start_art"
+    const val KEY_DEFAULT_PRESET = "default_preset"
     const val DEFAULT_ART = "builtin:1"
 
     const val DEFAULT_COLUMNS = 140

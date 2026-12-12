@@ -62,6 +62,38 @@ ls -l ci-output/screen.png
 
 python3 tools/check_screenshot.py ci-output/screen.png
 
+# ---- Walk the four tabs with real taps, and record the motion ------------
+echo "--- walkthrough ---"
+python3 tools/ci-walkthrough.py ci-output
+
+for shot in step1-home step2-library step3-studio step4-studio-changed step5-settings; do
+  if [ ! -s "ci-output/$shot.png" ]; then
+    echo "MISSING: ci-output/$shot.png"
+    exit 1
+  fi
+  echo "--- $shot ---"
+  python3 tools/check_screenshot.py "ci-output/$shot.png"
+done
+
+for frame in motion-frame1 motion-frame2 motion-frame3; do
+  if [ -s "ci-output/$frame.png" ]; then
+    echo "--- $frame ---"
+    python3 tools/check_screenshot.py "ci-output/$frame.png"
+  else
+    echo "MISSING: ci-output/$frame.png"
+    exit 1
+  fi
+done
+
+adb logcat -d > ci-output/logcat.txt || true
+adb logcat -d -b crash > ci-output/crash.txt || true
+if grep -q "FATAL EXCEPTION" ci-output/logcat.txt; then
+  echo "A crash is in the log:"
+  grep -A 20 "FATAL EXCEPTION" ci-output/logcat.txt || true
+  exit 1
+fi
+echo "no FATAL EXCEPTION in logcat"
+
 # Run instrumented tests only if the project has any.
 if find app/src/androidTest -name '*.kt' -o -name '*.java' 2>/dev/null | grep -q .; then
   ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace

@@ -122,22 +122,16 @@ class AsciiWallpaperService : WallpaperService() {
 
         private fun applySettings(restart: Boolean) {
             val p = prefs ?: return
-            val artSpec = p.getString(Prefs.KEY_ART, Prefs.DEFAULT_ART) ?: Prefs.DEFAULT_ART
-            val columns = p.getInt(Prefs.KEY_COLUMNS, Prefs.DEFAULT_COLUMNS)
-            val contrast = p.getFloat(Prefs.KEY_CONTRAST, Prefs.DEFAULT_CONTRAST)
-            val bright = p.getFloat(Prefs.KEY_BRIGHTNESS, Prefs.DEFAULT_BRIGHTNESS)
-            val colorIndex = p.getInt(Prefs.KEY_COLOR, 0)
-            val intensity = p.getInt(Prefs.KEY_INTENSITY, 1)
-            val clock = p.getBoolean(Prefs.KEY_CLOCK, true)
+            // Nothing chosen yet in the app still shows the first sample, so a
+            // fresh phone never ends up with an empty wallpaper.
+            val stored = p.getString(Prefs.KEY_ART, "") ?: ""
+            val artSpec = if (stored.isEmpty()) Prefs.DEFAULT_ART else stored
             val fx = p.getFloat(Prefs.KEY_FOCUS_X, Prefs.DEFAULT_FOCUS_X)
             val fy = p.getFloat(Prefs.KEY_FOCUS_Y, Prefs.DEFAULT_FOCUS_Y)
 
-            renderer.columns = columns
-            renderer.contrast = contrast
-            renderer.brightness = bright
-            renderer.color = AsciiColor.of(colorIndex).rgb
-            renderer.intensity = Intensity.of(intensity)
-            renderer.showClock = clock
+            // One call, so the wallpaper always matches the Studio. Both read
+            // the same preference file.
+            Repo(applicationContext).style().applyTo(renderer)
             renderer.focusX = fx
             renderer.focusY = fy
 

@@ -63,17 +63,39 @@ The file in this project is [apk/ascii-wall.apk](apk/ascii-wall.apk).
 
 The app needs Android 8.0 or newer.
 
-## 3. Set it as your wallpaper
+## 3. The four screens
 
-1. Open **ASCII Wall**.
-2. Use the three sliders: **DENSITY** (90 to 200 characters across, 140 by default),
-   **CONTRAST** and **BRIGHTNESS**. The preview at the top changes at once.
-   Then pick the art, the colour and how strong the animation is.
-3. Tap **SET LIVE WALLPAPER**.
-4. The system live wallpaper picker opens. Choose **ASCII Wall**, then **Set wallpaper**
-   (some phones ask first: Home screen, Lock screen, or both).
+A bar at the bottom moves between four screens. Each screen keeps its place
+when you come back to it.
 
-The wallpaper stays in portrait. It pauses when it is hidden and when the screen is off.
+**Home** shows the whole wallpaper, live, at the size of your screen. The button
+under it opens the system picker: choose **ASCII Wall**, then **Set wallpaper**.
+The strip below holds recent art; tap a card and the big preview changes at once.
+The line above the button names the preset, the art and the frame rate. On a fresh
+phone the screen starts empty, with **Start with a sample**.
+
+**Library** holds your pictures. The **Art** tab is a grid of three columns, and
+every cell is a real mini render. **+ ADD** offers a photo, a GIF, or the built-in
+samples. Press and hold a cell to rename it, duplicate it, delete it, or set it as
+the wallpaper. A file that is too large says so in plain words. The **Presets** tab
+lists the looks; tap one to apply it.
+
+**Studio** pins the preview at the top and keeps it drawing while you drag the
+controls below. They sit in four groups: **Style**, **Colour**, **Motion** and
+**Texture**. Each row shows its value and has a reset arrow, and each group has
+**Reset group**. The arrows in the top bar undo and redo. **Reset all** is in the
+menu at the top right.
+
+**Settings** has four sections: **Performance** (frame rate cap, quality),
+**Defaults** (start art, default preset), **Backup** (export and import one JSON
+file) and **About** (version, sample pack, reset app). Only controls that do
+something today are shown.
+
+The look: near-black `#07070A`, off-white text and one accent, lime `#B6FF3C`.
+Mono type for names and numbers, a clean sans for controls. Cards and sheets have
+16 dp corners and 20 dp side margins.
+
+![The four screens](docs/shell.png)
 
 ## 4. Use your own photo or GIF
 
