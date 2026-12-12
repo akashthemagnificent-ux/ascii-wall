@@ -137,3 +137,39 @@ adb shell am start -W -n com.ash.asciiwall/.MainActivity
 adb exec-out screencap -p > screen.png
 python3 tools/check_screenshot.py screen.png
 ```
+
+## The run that checked the four-screen shell
+
+GitHub Actions run **49019133566**
+(https://github.com/akashthemagnificent-ux/ascii-wall/actions/runs/49019133566),
+commit `2f25225`, job status **success**. The machine was a Pixel 6 emulator
+with Android 15. Every step shows `success`, including `ffmpeg`, `build` and
+`emulator`.
+
+| Step | File in `screenshots/` | Mean | Lit | Brightest |
+|---|---|---|---|---|
+| 1 Home | `emulator-step1-home.png` | 30.0 | 0.144 | 255 |
+| 2 Library | `emulator-step2-library.png` | 13.0 | 0.037 | 255 |
+| 3 Studio | `emulator-step3-studio.png` | 21.1 | 0.075 | 255 |
+| 4 Studio, changed | `emulator-step4-studio-changed.png` | 25.9 | 0.110 | 255 |
+| 5 Settings | `emulator-step5-settings.png` | 18.9 | 0.050 | 255 |
+| 6 Home, live again | `emulator-step6-home-after.png` | 26.2 | 0.138 | 255 |
+| Video frame 1 | `emulator-motion-frame1.png` | 24.6 | 0.137 | 255 |
+| Video frame 2 | `emulator-motion-frame2.png` | 24.5 | 0.137 | 255 |
+| Video frame 3 | `emulator-motion-frame3.png` | 24.6 | 0.137 | 255 |
+
+Mean is the average brightness of the picture from 0 to 255. Lit is the share
+of pixels above 24. Brightest is the brightest pixel.
+
+- The video `home-motion.mp4` is 1,270,576 bytes and 1080x2400.
+- Frame 1 and frame 3 differ in 1.59 % of their pixels, so the picture moves.
+- `logcat.txt` holds 0 lines with `FATAL EXCEPTION`, and `crash.txt` is empty
+  (0 bytes).
+
+### Two problems that this run found, and the fix
+
+1. **A sample picked on Home did not show in the Library.** The button now
+   calls `Repo.ensureInLibrary`, so step 2 shows the card `AFTER HOURS`.
+2. **A slow launcher put an "Application Not Responding" dialog in front of
+   the app.** `tools/ci-emulator-check.sh` now waits for
+   `sys.boot_completed`, closes the dialog, and asks for the app window again.
