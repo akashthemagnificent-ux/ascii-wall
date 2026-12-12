@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shell = AppShell(this)
+        shell.still = intent?.getBooleanExtra("still", false) ?: false
         setContentView(shell)
 
         shell.onSetWallpaper = { openWallpaperPicker() }

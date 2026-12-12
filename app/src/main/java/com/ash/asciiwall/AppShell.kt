@@ -39,6 +39,13 @@ class AppShell(context: Context) : FrameLayout(context) {
     private var sheet: View? = null
     private var tabIndex = 0
 
+    /**
+     * True when the app was opened with "still": the previews draw one frame
+     * and stop. The emulator walkthrough uses this, because a screen that keeps
+     * animating never lets the view tree go idle for `uiautomator dump`.
+     */
+    var still: Boolean = false
+
     // Built after the history, because a screen reads it on creation.
     val home = HomeScreen(context, this)
     val library = LibraryScreen(context, this)

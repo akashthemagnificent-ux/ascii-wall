@@ -319,7 +319,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
     override fun onShow(visible: Boolean) {
         if (visible) {
             refresh()
-            preview.start()
+            if (!host.still) preview.start()
         } else {
             preview.stop()
         }

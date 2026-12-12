@@ -250,7 +250,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     override fun onShow(visible: Boolean) {
         if (visible) {
-            preview.start()
+            if (!host.still) preview.start()
             preview.restartAnimation()
         } else {
             preview.stop()

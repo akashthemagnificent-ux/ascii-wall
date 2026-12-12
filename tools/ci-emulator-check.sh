@@ -64,7 +64,7 @@ python3 tools/check_screenshot.py ci-output/screen.png
 
 # ---- Walk the four tabs with real taps, and record the motion ------------
 echo "--- walkthrough ---"
-python3 tools/ci-walkthrough.py ci-output
+timeout 600 python3 tools/ci-walkthrough.py ci-output
 
 for shot in step1-home step2-library step3-studio step4-studio-changed step5-settings; do
   if [ ! -s "ci-output/$shot.png" ]; then

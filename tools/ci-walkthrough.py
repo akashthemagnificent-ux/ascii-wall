@@ -5,6 +5,11 @@ Every tap is found by looking at the real view tree with `uiautomator dump`,
 so a moved or resized control is still found. Coordinates are never written
 down by hand.
 
+The app is opened with the extra `still`, which makes the two previews draw one
+frame and stop. A screen that keeps animating never lets `uiautomator dump`
+finish, and the walkthrough would hang. The video at the end is recorded from a
+normal start, so the motion is real.
+
 Usage: python3 tools/ci-walkthrough.py <output-dir>
 """
 
@@ -15,20 +20,22 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+PACKAGE = "com.ash.asciiwall"
+ACTIVITY = PACKAGE + "/.MainActivity"
+
 
 def sh(cmd):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True)
 
 
-def adb(cmd, check=False):
-    r = sh("adb " + cmd)
-    if check and r.returncode != 0:
-        print("adb failed: " + cmd + "\n" + r.stdout + r.stderr)
+def adb(cmd):
+    """Every call has a hard limit, so a stuck command cannot hang the job."""
+    r = sh("timeout 30 adb " + cmd)
     return r.stdout
 
 
 def dump():
-    for _ in range(3):
+    for _ in range(2):
         adb("shell uiautomator dump /sdcard/ui.xml")
         adb("pull /sdcard/ui.xml /tmp/ui.xml")
         try:
@@ -36,10 +43,6 @@ def dump():
         except Exception:
             time.sleep(1)
     return ET.Element("hierarchy")
-
-
-def nodes(root):
-    return list(root.iter("node"))
 
 
 def bounds_of(node):
@@ -59,7 +62,7 @@ def centre(node):
 
 def find(text=None, desc=None, cls=None, contains=False):
     root = dump()
-    for node in nodes(root):
+    for node in root.iter("node"):
         t = node.get("text", "")
         d = node.get("content-desc", "")
         c = node.get("class", "")
@@ -74,13 +77,13 @@ def find(text=None, desc=None, cls=None, contains=False):
     return None
 
 
-def wait_for(text=None, desc=None, cls=None, contains=False, timeout=25):
+def wait_for(text=None, desc=None, cls=None, contains=False, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
         node = find(text, desc, cls, contains)
         if node is not None:
             return node
-        time.sleep(1)
+        time.sleep(1.5)
     return None
 
 
@@ -92,62 +95,54 @@ def tap_node(node, label=""):
         raise SystemExit("control has no bounds: " + label)
     print("tap %s at %s" % (label or node.get("text") or node.get("content-desc"), p))
     adb("shell input tap %d %d" % p)
-    time.sleep(0.8)
+    time.sleep(1.2)
 
 
-def tap_text(text, contains=False):
-    tap_node(wait_for(text=text, contains=contains), text)
-
-
-def tap_desc(desc, contains=False):
-    tap_node(wait_for(desc=desc, contains=contains), desc)
+def tap_desc(desc):
+    tap_node(wait_for(desc=desc), desc)
 
 
 def shot(out_dir, name):
     path = os.path.join(out_dir, name)
     adb("exec-out screencap -p > " + path)
-    print("saved " + path + " (" + str(os.path.getsize(path)) + " bytes)")
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    print("saved " + path + " (" + str(size) + " bytes)")
+    if size < 10000:
+        raise SystemExit("the screenshot is empty: " + path)
 
 
-def swipe_inside(node, dx=0, dy=0, ms=400):
-    b = bounds_of(node)
-    if not b:
-        raise SystemExit("no bounds to swipe")
-    x = (b[0] + b[2]) // 2
-    y = (b[1] + b[3]) // 2
-    adb("shell input swipe %d %d %d %d %d" % (x, y, x + dx, y + dy, ms))
-    time.sleep(1.0)
-
-
-def scroll_content_down(times=1):
-    """Drags whatever scrolls: the sheet or the page, starting mid screen."""
-    for _ in range(times):
-        adb("shell input swipe 540 1900 540 1300 400")
-        time.sleep(1.0)
+def start_app(still):
+    adb("shell am force-stop " + PACKAGE)
+    time.sleep(1)
+    extra = " --ez still true" if still else ""
+    out = adb("shell am start -W -n " + ACTIVITY + extra)
+    print(out.strip().splitlines()[-1] if out.strip() else "started")
+    time.sleep(7)
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "ci-output"
     os.makedirs(out, exist_ok=True)
 
-    # ---- Home: if nothing is chosen yet, start with a sample
+    # ---- Home. A fresh phone shows the empty state first.
+    start_app(still=True)
     sample = find(text="Start with a sample")
     if sample is not None:
         print("first launch: choosing a sample")
         tap_node(sample, "Start with a sample")
-        time.sleep(6)
-    time.sleep(4)
+        time.sleep(5)
+    else:
+        print("art is already chosen")
     shot(out, "step1-home.png")
-    print("HOME " + (adb("shell dumpsys window | grep mCurrentFocus | head -1").strip()))
 
     # ---- Library
     tap_desc("Library")
-    time.sleep(3)
+    time.sleep(2)
     shot(out, "step2-library.png")
 
     # ---- Studio
     tap_desc("Studio")
-    time.sleep(3)
+    time.sleep(2)
     shot(out, "step3-studio.png")
 
     # ---- Studio: drag the density slider, then pick a colour
@@ -163,44 +158,42 @@ def main():
     adb("shell input swipe %d %d %d %d 700" % (start_x, y, end_x, y))
     time.sleep(2)
 
-    # The colour chips live below the fold of the sheet.
+    # The colour chips are below the fold of the sheet.
     chip = find(desc="Colour MINT")
-    if chip is None:
-        scroll_content_down(2)
-        chip = wait_for(desc="Colour MINT", timeout=10)
-    if chip is None:
-        scroll_content_down(2)
-        chip = wait_for(desc="Colour MINT", timeout=10)
+    for _ in range(3):
+        if chip is not None:
+            break
+        adb("shell input swipe 540 1900 540 1250 400")
+        time.sleep(1.5)
+        chip = find(desc="Colour MINT")
     tap_node(chip, "Colour MINT")
-    time.sleep(3)
+    time.sleep(2)
     shot(out, "step4-studio-changed.png")
 
     # ---- Settings
     tap_desc("Settings")
-    time.sleep(3)
+    time.sleep(2)
     shot(out, "step5-settings.png")
 
-    # ---- Home again, with a video so the motion can be judged
-    tap_desc("Home")
+    # ---- Home again, live, with a video so the motion can be judged
+    start_app(still=False)
     time.sleep(4)
     adb("shell rm -f /sdcard/home.mp4")
     rec = subprocess.Popen(
-        "adb shell screenrecord --time-limit 12 --bit-rate 6000000 /sdcard/home.mp4",
+        "timeout 60 adb shell screenrecord --time-limit 12 --bit-rate 6000000 /sdcard/home.mp4",
         shell=True,
     )
     time.sleep(14)
-    rec.wait(timeout=20)
+    rec.wait(timeout=45)
     time.sleep(1)
     adb("pull /sdcard/home.mp4 " + os.path.join(out, "home-motion.mp4"))
-    adb("shell rm -f /sdcard/home.mp4")
-
     video = os.path.join(out, "home-motion.mp4")
     if os.path.exists(video) and os.path.getsize(video) > 10000:
         for i, at in enumerate(("00:00:02", "00:00:06", "00:00:10"), start=1):
             frame = os.path.join(out, "motion-frame%d.png" % i)
             sh("ffmpeg -y -loglevel error -ss %s -i %s -frames:v 1 %s" % (at, video, frame))
-            if os.path.exists(frame):
-                print("saved " + frame + " (" + str(os.path.getsize(frame)) + " bytes)")
+            status = "saved" if os.path.exists(frame) else "MISSING"
+            print(status + " " + frame)
     else:
         print("WARNING: no screen video was recorded")
 
