@@ -234,6 +234,12 @@ class Repo(context: Context) {
         return entry
     }
 
+    /** Adds an entry once. Used when a sample is chosen from Home. */
+    fun ensureInLibrary(spec: String, name: String, kind: String) {
+        if (imported().any { it.spec == spec }) return
+        addImport(spec, name, kind)
+    }
+
     fun rename(entry: LibraryEntry, name: String) {
         val list = imported().map { if (it.id == entry.id) it.copy(name = name) else it }
         saveImported(list)

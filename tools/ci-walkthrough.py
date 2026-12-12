@@ -191,9 +191,12 @@ def main():
     if os.path.exists(video) and os.path.getsize(video) > 10000:
         for i, at in enumerate(("00:00:02", "00:00:06", "00:00:10"), start=1):
             frame = os.path.join(out, "motion-frame%d.png" % i)
-            sh("ffmpeg -y -loglevel error -ss %s -i %s -frames:v 1 %s" % (at, video, frame))
-            status = "saved" if os.path.exists(frame) else "MISSING"
-            print(status + " " + frame)
+            r = sh("ffmpeg -y -loglevel error -ss %s -i %s -frames:v 1 %s" % (at, video, frame))
+            if os.path.exists(frame):
+                print("saved " + frame + " (" + str(os.path.getsize(frame)) + " bytes)")
+            else:
+                print("MISSING " + frame)
+                print(r.stdout + r.stderr)
     else:
         print("WARNING: no screen video was recorded")
 

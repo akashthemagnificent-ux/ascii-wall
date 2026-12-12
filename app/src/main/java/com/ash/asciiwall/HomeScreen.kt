@@ -126,7 +126,12 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 20))
         })
         val start = Ui.primaryButton(context, "Start with a sample") {
+            val first = Art.builtIn[0]
+            // The sample also goes into the Library, so it is not invisible
+            // there after it was chosen on Home.
+            host.repo.ensureInLibrary(Art.specFor(0), first.name, "SAMPLE")
             host.setArt(Art.specFor(0))
+            host.library.refresh()
             refresh()
         }
         val wrap = FrameLayout(context)
