@@ -65,31 +65,37 @@ The app needs Android 8.0 or newer.
 
 ## 3. The four screens
 
-A bar at the bottom moves between four screens. Each screen keeps its place
-when you come back to it.
+A floating bar at the bottom moves between four screens. Each screen keeps its
+place when you come back to it. Every screen has the same header: the small line
+**ASCII WALL** in mono, then the screen name.
 
-**Home** shows the whole wallpaper, live, at the size of your screen. The button
-under it opens the system picker: choose **ASCII Wall**, then **Set wallpaper**.
-The strip below holds recent art; tap a card and the big preview changes at once.
-The line above the button names the preset, the art and the frame rate. On a fresh
-phone the screen starts empty, with **Start with a sample**.
+**Home** shows the wallpaper in a rounded card, live, at the size of your screen.
+Inside the card are the **LIVE** badge, the art name and the preset with the frame
+rate. The button under it opens the system picker: choose **ASCII Wall**, then
+**Set wallpaper**. The strip below holds your art; tap a card and the big preview
+changes at once, and the last card opens the add sheet. On a fresh phone the
+screen starts empty, with **Start with a sample**.
 
-**Library** holds your pictures. The **Art** tab is a grid of three columns, and
-every cell is a real mini render. **+ ADD** offers a photo, a GIF, or the built-in
-samples. Press and hold a cell to rename it, duplicate it, delete it, or set it as
-the wallpaper. A file that is too large says so in plain words. The **Presets** tab
-lists the looks; tap one to apply it.
+**Library** holds your pictures. The **Art** tab is a grid of two columns, and
+every cell is a real mini render. The round **+** offers a photo, a GIF, or the
+built-in samples. Press and hold a cell to rename it, duplicate it, delete it, or
+set it as the wallpaper. A file that is too large says so in plain words. The
+**Presets** tab lists the looks; tap one to apply it.
 
 **Studio** pins the preview at the top and keeps it drawing while you drag the
-controls below. They sit in four groups: **Style**, **Colour**, **Motion** and
-**Texture**. Each row shows its value and has a reset arrow, and each group has
-**Reset group**. The arrows in the top bar undo and redo. **Reset all** is in the
-menu at the top right.
+controls below. One row of three pills picks the group: **Style**, **Colour** or
+**Motion**. Each row shows its value and has a reset arrow, and each group ends
+with **Reset group**. The top bar holds **Undo** and **Redo**, and **Reset all** is
+in the menu at the top right.
 
-**Settings** has four sections: **Performance** (frame rate cap, quality),
+**Settings** has four sections: **Performance** (frame rate, quality),
 **Defaults** (start art, default preset), **Backup** (export and import one JSON
 file) and **About** (version, sample pack, reset app). Only controls that do
 something today are shown.
+
+The design is locked: the colours, radii, gaps and type sizes live in one file,
+`app/src/main/java/com/ash/asciiwall/Theme.kt`, and the screens use only those
+names.
 
 The look: near-black `#07070A`, off-white text and one accent, lime `#B6FF3C`.
 Mono type for names and numbers, a clean sans for controls. Cards and sheets have
@@ -99,13 +105,14 @@ Mono type for names and numbers, a clean sans for controls. Cards and sheets hav
 
 ## 4. Use your own photo or GIF
 
-1. In the app, tap **IMPORT PHOTO OR GIF** (or the `+` tile). You can also share a
-   picture or GIF to the app from another app.
+1. In the app, tap the round **+** in the Library. You can also share a picture
+   or GIF to the app from another app.
 2. Choose a file. Dark pictures with a clear subject and strong light work best.
 3. The app turns the photo upright, finds the face, and crops to a portrait shape
-   around it. It then shows the result in the preview.
-4. Tap **USE THIS PICTURE** to keep it, or **CANCEL** to go back.
-5. Change the density, contrast or brightness if the picture looks too busy.
+   around it. A file over the limit says so and is not loaded.
+4. The new art becomes the current art and shows in the Home card at once.
+5. Change the density, ink ceiling or dither in the Studio if the picture looks
+   too busy.
 
 The app keeps a copy of the permission for that photo, so the wallpaper keeps working
 after a restart.

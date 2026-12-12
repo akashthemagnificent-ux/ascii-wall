@@ -34,6 +34,14 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         context, listOf("Style", "Colour", "Motion"), 0, "Show", separate = true
     ) { showGroup(it) }
     private val columns = ArrayList<LinearLayout>()
+    private val resets = ArrayList<() -> Unit>()
+    private var currentGroup = 0
+
+    /** "Reset group" sits in a fixed footer, so it is always in reach. */
+    private val resetButton = Ui.textButton(
+        context, "Reset group", Theme.MUTED, mono = false, size = Theme.BODY_S,
+        desc = "Reset group"
+    ) { resets.getOrNull(currentGroup)?.invoke() }
 
     // Style
     private val density: Ui.SliderRow
@@ -54,7 +62,8 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
     private val repo get() = host.repo
 
     init {
-        val page = Ui.page(context, Theme.S32)
+        // Room for the floating nav, so the sheet footer never hides under it.
+        val page = Ui.page(context, 88)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         // ---- header with undo and redo
@@ -197,6 +206,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         }
 
         val styleColumn = column(
+            0,
             "Style",
             listOf<View>(
                 density, ink,
@@ -216,6 +226,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
             )
         }
         val colourColumn = column(
+            1,
             "Colour",
             listOf<View>(
                 fieldBlock("Ink colour") { colourGroupChips },
@@ -228,6 +239,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
             )
         }
         val motionColumn = column(
+            2,
             "Motion",
             listOf<View>(
                 fieldBlock("GIF speed") { speed },
@@ -248,23 +260,23 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { visibility = if (i == 0) View.VISIBLE else View.GONE })
         }
-        // The rows fade out at the fold, so a cut row never shows as a sliver.
-        val scroller = FrameLayout(context)
-        scroller.addView(Ui.scroll(context, holder, Theme.S16), FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-        val fade = View(context).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x00121218, Theme.CARD)
-            )
-            isClickable = false
-        }
-        scroller.addView(fade, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 28)
-        ).apply { gravity = Gravity.BOTTOM })
-        sheet.addView(scroller, LinearLayout.LayoutParams(
+        sheet.addView(Ui.scroll(context, holder, Theme.S8), LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        // A quiet rule, then the reset for the group in view. The footer is
+        // opaque, so a row cut at the fold can never peek out below it.
+        sheet.addView(Ui.hairline(context), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 1)
+        ))
+        val footer = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        footer.addView(resetButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(context, Theme.TOUCH)
+        ))
+        sheet.addView(footer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.TOUCH)
         ))
         page.addView(sheet, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
@@ -289,27 +301,21 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         return holder
     }
 
-    /** One group of rows, ending in its own "Reset group". */
-    private fun column(title: String, rows: List<View>, onReset: () -> Unit): LinearLayout {
+    /** One group of rows. The reset for it lives in the sheet footer. */
+    private fun column(index: Int, title: String, rows: List<View>, onReset: () -> Unit): LinearLayout {
+        while (resets.size <= index) resets.add {}
+        resets[index] = onReset
         val column = LinearLayout(context).apply { orientation = VERTICAL }
         rows.forEach { row ->
             column.addView(row, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = Ui.dp(context, Theme.S8) })
         }
-        val reset = Ui.textButton(
-            context, "Reset group", Theme.MUTED, mono = false, size = Theme.BODY_S,
-            desc = "Reset $title group"
-        ) {
-            onReset()
-        }
-        column.addView(reset, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(context, Theme.TOUCH)
-        ).apply { topMargin = Ui.dp(context, Theme.S12) })
         return column
     }
 
     private fun showGroup(index: Int) {
+        currentGroup = index
         columns.forEachIndexed { i, view ->
             view.visibility = if (i == index) View.VISIBLE else View.GONE
         }
