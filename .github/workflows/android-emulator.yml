@@ -48,6 +48,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm || echo "no /dev/kvm on this runner"
 
+      - name: Make sure ffmpeg is there
+        id: ffmpeg
+        run: |
+          # The three still frames are cut out of the screen video with ffmpeg.
+          if ! command -v ffmpeg > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
+
       - name: Build the debug APK
         id: build
         run: |
@@ -80,6 +90,7 @@ jobs:
             echo "gradle: ${{ steps.gradle.outcome }}"
             echo "sdk: ${{ steps.sdk.outcome }}"
             echo "kvm: ${{ steps.kvm.outcome }}"
+            echo "ffmpeg: ${{ steps.ffmpeg.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
             echo "emulator: ${{ steps.emulator.outcome }}"
             echo "--- runner ---"
