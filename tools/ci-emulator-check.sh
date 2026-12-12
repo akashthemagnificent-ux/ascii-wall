@@ -7,6 +7,16 @@ cd "$(dirname "$0")/.."
 
 mkdir -p ci-output
 
+# ---- Wait until the system has really finished booting, then install ----
+adb wait-for-device
+booted=""
+for i in $(seq 1 60); do
+  booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+  [ "$booted" = "1" ] && break
+  sleep 3
+done
+echo "boot completed: ${booted:-no}"
+
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 # Keep the screen awake and past the lock screen.
@@ -20,18 +30,28 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell input keyevent 4 || true
 
 adb logcat -c || true
-adb shell am start -W -n com.ash.asciiwall/.MainActivity
+adb shell am start -W -n com.ash.asciiwall/.MainActivity || true
 
-# Wait until our own window is the focused one. Press Back on any ANR dialog.
+# Wait until our own window is the focused one. A slow launcher can put an
+# "Application Not Responding" dialog in front, so close it and ask for our
+# window again until it is the one in front.
 focus=""
-for i in $(seq 1 30); do
+for i in $(seq 1 45); do
   focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 || true)
   case "$focus" in
     *com.ash.asciiwall*) break ;;
   esac
   if echo "$focus" | grep -qiE 'not responding|Application Not Responding'; then
-    echo "Dialog in front, pressing Back: $focus"
+    echo "Dialog in front, closing it: $focus"
     adb shell input keyevent 4 || true
+    sleep 2
+    adb shell input keyevent 4 || true
+    sleep 2
+  fi
+  if [ $((i % 5)) -eq 0 ]; then
+    echo "asking for the app again (try $i)"
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+    adb shell am start -n com.ash.asciiwall/.MainActivity || true
   fi
   sleep 2
 done
