@@ -77,16 +77,29 @@ changes at once, and the last card opens the add sheet. On a fresh phone the
 screen starts empty, with **Start with a sample**.
 
 **Library** holds your pictures. The **Art** tab is a grid of two columns, and
-every cell is a real mini render. The round **+** offers a photo, a GIF, or the
-built-in samples. Press and hold a cell to rename it, duplicate it, delete it, or
-set it as the wallpaper. A file that is too large says so in plain words. The
-**Presets** tab lists the looks; tap one to apply it.
+every cell is a real mini render. The four built-in samples come first, tagged
+**SAMPLE**, then every picture you add; the count on Home is the same number. The
+round **+** offers a photo, a GIF, or a sample again. Press and hold a cell: a
+sample offers **Duplicate** and **Set as wallpaper**, your own art offers those
+and **Rename** and **Delete** as well. A file that is too large says so in plain
+words. The **Presets** tab lists the looks with a live mini render; tap one to
+apply it, press and hold it to **Rename** or **Delete** it.
 
 **Studio** pins the preview at the top and keeps it drawing while you drag the
-controls below. One row of three pills picks the group: **Style**, **Colour** or
-**Motion**. Each row shows its value and has a reset arrow, and each group ends
-with **Reset group**. The top bar holds **Undo** and **Redo**, and **Reset all** is
-in the menu at the top right.
+controls below. One row of four pills picks the group: **Style**, **Colour**,
+**Motion** or **Effect**. Each row shows its value and has a reset arrow, and the
+sheet footer has **Reset group** and **Save preset**. **Style** holds the density
+sliders, the ink colour, **Fit** (FILL, FIT, TOP), the glyph set (ASCII,
+TECHNICAL, BLOCKS, DOTS, BRAILLE), the dither and the detail. **Effect** holds
+**Scanlines**, **Glow** and **Vignette**, each with an on/off switch and a 0 to
+100 strength. Drag the handle down and the sheet folds to a peek: the pills and
+the footer stay, and the preview takes the room. Drag up or tap the handle to
+open it again, both ways in 260 ms. The top bar holds **Undo** and **Redo** with
+the name of the last step (for example **UNDO FIT**), and **Reset all** is in the
+menu at the top right.
+
+Every control in the Studio and the wallpaper read the same saved style, so a
+change to the fit, the glyph set or an effect shows on both.
 
 **Settings** has four sections: **Performance** (frame rate, quality),
 **Defaults** (start art, default preset), **Backup** (export and import one JSON
@@ -97,9 +110,9 @@ The design is locked: the colours, radii, gaps and type sizes live in one file,
 `app/src/main/java/com/ash/asciiwall/Theme.kt`, and the screens use only those
 names.
 
-The look: near-black `#07070A`, off-white text and one accent, lime `#B6FF3C`.
-Mono type for names and numbers, a clean sans for controls. Cards and sheets have
-16 dp corners and 20 dp side margins.
+The look: near-black `#06060A`, off-white text `#F2F2F5` and one accent, lime
+`#C8FF4D`. Mono type for names and numbers, a clean sans for controls. Cards have
+28 dp corners and sheets 26 dp on the top edge, with 20 dp side margins.
 
 ![The four screens](docs/shell.png)
 

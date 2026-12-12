@@ -157,6 +157,15 @@ def shot(out_dir, name):
         raise SystemExit("the screenshot is empty: " + path)
 
 
+def ensure_app(still=True):
+    """Brings the app back if a step left another window in front."""
+    if find(desc="Studio") is not None or find(text="Studio") is not None:
+        return True
+    print("the app is not in front, starting it again")
+    start_app(still)
+    return find(desc="Studio") is not None
+
+
 def start_app(still):
     adb("shell am force-stop " + PACKAGE)
     time.sleep(1)
@@ -223,8 +232,15 @@ def main():
         adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
         time.sleep(2)
         shot(out, "step3-sheet-builtin.png")
-        adb("shell input keyevent KEYCODE_BACK")
+        # The accent Close button closes the sheet and keeps the app in front.
+        # Back would close the app itself, and end the walkthrough.
+        close = find(desc="Close")
+        if close is not None:
+            tap_node(close, "Close")
+        else:
+            adb("shell input tap 540 260")
         time.sleep(1.5)
+        ensure_app()
     else:
         print("WARNING: no built-in sample tile to press")
 
