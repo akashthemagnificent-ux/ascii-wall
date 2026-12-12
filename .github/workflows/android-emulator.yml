@@ -1,19 +1,9 @@
 name: Android emulator check
 
-# This job boots an emulator, so it only runs when the app, the tooling or the
-# build files can change. A push of pictures or notes starts nothing.
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths:
-      - "app/**"
-      - "tools/**"
-      - "gradle/**"
-      - "gradlew"
-      - "build.gradle*"
-      - "settings.gradle*"
-      - "gradle.properties"
 
 permissions:
   contents: write
@@ -21,7 +11,7 @@ permissions:
 
 jobs:
   emulator:
-    name: Build, install on a Pixel emulator, walk the four screens
+    name: Build, install on a Pixel emulator, screenshot
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -58,16 +48,6 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm || echo "no /dev/kvm on this runner"
 
-      - name: Make sure ffmpeg is there
-        id: ffmpeg
-        run: |
-          # The three still frames are cut out of the screen video with ffmpeg.
-          if ! command -v ffmpeg > /dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
-          fi
-          ffmpeg -version | head -1
-
       - name: Build the debug APK
         id: build
         run: |
@@ -75,7 +55,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
-      - name: Boot the emulator, install, screenshot, walk the screens
+      - name: Boot the emulator, install, screenshot
         id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -100,7 +80,6 @@ jobs:
             echo "gradle: ${{ steps.gradle.outcome }}"
             echo "sdk: ${{ steps.sdk.outcome }}"
             echo "kvm: ${{ steps.kvm.outcome }}"
-            echo "ffmpeg: ${{ steps.ffmpeg.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
             echo "emulator: ${{ steps.emulator.outcome }}"
             echo "--- runner ---"
@@ -113,29 +92,31 @@ jobs:
             ls -l ci-output
           } > ci-output/status.txt
 
-      - name: Upload the APK, the pictures, the video and the logcat
+      - name: Upload the APK, the screenshot and the logcat
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ascii-wall-emulator-check
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            ci-output/screen.png
-            ci-output/step1-home.png
-            ci-output/step2-library.png
-            ci-output/step3-studio.png
-            ci-output/step4-studio-changed.png
-            ci-output/step5-settings.png
-            ci-output/step6-home-after.png
-            ci-output/motion-frame1.png
-            ci-output/motion-frame2.png
-            ci-output/motion-frame3.png
-            ci-output/home-motion.mp4
-            ci-output/logcat.txt
-            ci-output/crash.txt
-            ci-output/status.txt
+            ci-output/*.png
+            ci-output/*.mp4
+            ci-output/*.txt
             app/build/reports/androidTests/**
           if-no-files-found: warn
+
+      - name: Stage the walkthrough pictures under screenshots/
+        if: always()
+        run: |
+          # The screenshots folder is committed, so the pictures can be read
+          # without a login. The video stays in the artifact only.
+          mkdir -p screenshots
+          # Every step of the walkthrough, plus the three video frames.
+          for f in ci-output/step*.png ci-output/motion-frame*.png; do
+            [ -f "$f" ] || continue
+            cp "$f" "screenshots/emulator-$(basename "$f")"
+          done
+          ls -l screenshots/emulator-*.png || echo "no emulator pictures"
 
   collect:
     name: Save the result and the run log on ci-artifacts
