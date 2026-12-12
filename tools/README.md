@@ -10,5 +10,6 @@ Two scripts run inside the GitHub runner, on a Pixel 6 emulator.
   `step5-settings.png`, records twelve seconds of Home with a tab change in it,
   pulls the clip as `home-motion.mp4`, and cuts `motion-frame1..3.png`.
 
-Everything lands in the `ascii-wall-emulator-check` artifact and on the
-`ci-artifacts` branch.
+The clip is about ten seconds long, so the three stills are cut at 2 s, 5 s and
+8 s with ffmpeg. Everything lands in the `ascii-wall-emulator-check` artifact
+and on the `ci-artifacts` branch.
