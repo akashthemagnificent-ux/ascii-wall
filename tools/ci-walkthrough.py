@@ -125,6 +125,25 @@ def tap_scrolled(desc, tries=5):
     raise SystemExit("could not reach the control: " + desc)
 
 
+def tap_ramp(name, tries=4):
+    """Taps a glyph pill. BRAILLE sits off the right edge of its row, so the
+    row is swiped sideways until the pill is on the screen."""
+    label = "Glyphs " + name
+    for _ in range(tries):
+        node = find(desc=label)
+        b = bounds_of(node) if node is not None else None
+        if b and 20 <= b[0] and b[2] <= 1060 and b[1] > 1080:
+            tap_node(node, label)
+            return True
+        first = find(desc="Glyphs ASCII") or find(desc="Glyphs BLOCKS")
+        fb = bounds_of(first) if first is not None else None
+        y = (fb[1] + fb[3]) // 2 if fb else 1690
+        print("swipe the glyph row at y=%d" % y)
+        adb("shell input swipe 950 %d 260 %d 500" % (y, y))
+        time.sleep(1.5)
+    raise SystemExit("could not reach the glyph pill: " + label)
+
+
 def drag_slider(desc, to=0.9, need_scroll=True):
     """Drags a slider to a share of its track, after finding it."""
     node = None
@@ -257,7 +276,7 @@ def main():
 
     # ---- The five glyph sets, on the same picture.
     for i, name in ((8, "ASCII"), (9, "TECHNICAL"), (10, "BLOCKS"), (11, "DOTS"), (12, "BRAILLE")):
-        tap_scrolled("Glyphs " + name)
+        tap_ramp(name)
         shot(out, "step%d-ramp-%s.png" % (i, name.lower()))
 
     # ---- The Effect group.
