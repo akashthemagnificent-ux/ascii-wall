@@ -1,0 +1,14 @@
+# Emulator tools
+
+Two scripts run inside the GitHub runner, on a Pixel 6 emulator.
+
+- `ci-emulator-check.sh` waits for boot, installs the APK, checks that the app
+  window is in front, takes `screen.png`, then calls the walkthrough under a
+  ten minute limit and checks every PNG and the logcat.
+- `ci-walkthrough.py` taps the real view tree with `uiautomator dump`, so a
+  moved or resized control is still found. It saves `step1-home.png` to
+  `step5-settings.png`, records twelve seconds of Home with a tab change in it,
+  pulls the clip as `home-motion.mp4`, and cuts `motion-frame1..3.png`.
+
+Everything lands in the `ascii-wall-emulator-check` artifact and on the
+`ci-artifacts` branch.
