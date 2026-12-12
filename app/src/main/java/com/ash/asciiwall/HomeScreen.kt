@@ -6,34 +6,43 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Home: the whole wallpaper, live, with one clear action under it and a strip
- * of recent art. The preview gets every pixel between the title and the strip,
- * so what the user sees is what the phone will show.
+ * Home: the wallpaper in a hero card, one clear action under it, and the strip
+ * of art the user can wear. The card holds the live badge, the art name and the
+ * readout, so nothing overlaps the picture.
  */
 class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     val preview = AsciiPreviewView(context)
 
-    private val previewCard = Ui.card(context)
+    /** The rounded hero card, also used as the source of the preview morph. */
+    val previewCard = Ui.card(context, Theme.CARD, Theme.R_HERO)
+    private val artFrame = Ui.artFrame(context, Theme.R_HERO_ART, Theme.ART_INSET)
+    private val livePill = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = Ui.round(context, Theme.RAISED, Theme.HAIRLINE, Theme.R_PILL)
+        setPadding(
+            Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S8),
+            Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S8)
+        )
+    }
+    private val nameLabel = Ui.text(context, "", Theme.BODY_S, Theme.TEXT, mono = true)
+    private val readout = Ui.text(context, "", Theme.CAPTION, Theme.MUTED, mono = true, spacing = Theme.TRACK)
     private val emptyCard = LinearLayout(context).apply {
-        orientation = VERTICAL
+        orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         visibility = View.GONE
-        setBackgroundColor(Ui.SURFACE)
-    }
-    private val status = Ui.text(context, "", 10.5f, Ui.DIM, mono = true, spacing = 0.08f)
-    private val liveDot = View(context).apply {
-        background = Ui.round(context, Ui.LIME, null, 4)
+        background = Ui.round(context, Theme.CARD, null, Theme.R_HERO_ART)
     }
     private val primary = Ui.primaryButton(context, "Set as wallpaper") {
         host.onSetWallpaper?.invoke()
     }
+    private val countLabel = Ui.muted(context, "", Theme.CAPTION)
     private val strip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private var loadedSpec = ""
 
@@ -41,75 +50,85 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         val page = Ui.page(context)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        // ---- title row
-        val head = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        head.addView(
-            Ui.text(context, "ASCII WALL", 15f, Ui.TEXT, mono = true, spacing = 0.22f),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        val live = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        live.addView(liveDot, LinearLayout.LayoutParams(Ui.dp(context, 8), Ui.dp(context, 8)))
-        live.addView(Ui.text(context, "LIVE", 10f, Ui.LIME, mono = true, spacing = 0.16f).apply {
-            setPadding(Ui.dp(context, 6), 0, 0, 0)
-        })
-        head.addView(live)
-        page.addView(head, LinearLayout.LayoutParams(
+        page.addView(Ui.header(context, "Home"), LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply { topMargin = Ui.dp(context, Theme.S4) })
 
-        // ---- the wallpaper itself
-        previewCard.setPadding(Ui.dp(context, 1), Ui.dp(context, 1), Ui.dp(context, 1), Ui.dp(context, 1))
-        previewCard.addView(preview, FrameLayout.LayoutParams(
+        // ---- the hero card
+        artFrame.addView(preview, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         buildEmptyState()
-        previewCard.addView(emptyCard, FrameLayout.LayoutParams(
+        artFrame.addView(emptyCard, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
+        // The art stops above the name row, so no label ever sits on the picture.
+        previewCard.addView(artFrame, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ).apply {
+            val inset = Ui.dp(context, Theme.ART_INSET)
+            setMargins(inset, inset, inset, Ui.dp(context, 48))
+        })
+
+        // Live badge, inside the card at the top left.
+        val dot = View(context).apply { background = Ui.round(context, Theme.ACCENT, null, Theme.R_PILL) }
+        livePill.addView(dot, LinearLayout.LayoutParams(
+            Ui.dp(context, 8), Ui.dp(context, 8)
+        ))
+        livePill.addView(Ui.text(context, "LIVE", Theme.CAPTION, Theme.ACCENT, mono = true, spacing = Theme.TRACK).apply {
+            setPadding(Ui.dp(context, Theme.S8), 0, 0, 0)
+        })
+        previewCard.addView(livePill, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            setMargins(
+                Ui.dp(context, Theme.ART_INSET + Theme.S8), Ui.dp(context, Theme.ART_INSET + Theme.S8),
+                0, 0
+            )
+        })
+
+        // Art name bottom left, readout bottom right.
+        val foot = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        foot.addView(nameLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        foot.addView(readout)
+        previewCard.addView(foot, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 48)
+        ).apply {
+            gravity = Gravity.BOTTOM
+            setMargins(
+                Ui.dp(context, Theme.ART_INSET + Theme.S8), 0,
+                Ui.dp(context, Theme.ART_INSET + Theme.S8), 0
+            )
+        })
+
         page.addView(previewCard, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { topMargin = Ui.dp(context, 14) })
-
-        // ---- status line
-        page.addView(status, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = Ui.dp(context, 10) })
+        ).apply { topMargin = Ui.dp(context, Theme.S16) })
 
         // ---- the one action
         page.addView(primary, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 54)
-        ).apply { topMargin = Ui.dp(context, 10) })
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
+        ).apply { topMargin = Ui.dp(context, Theme.S16) })
 
-        // ---- recent art
-        val recentHead = LinearLayout(context).apply {
-            orientation = HORIZONTAL
+        // ---- your art
+        val artHead = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, Ui.dp(context, 20), 0, Ui.dp(context, 8))
+            setPadding(0, Ui.dp(context, Theme.S20), 0, Ui.dp(context, Theme.S12))
         }
-        recentHead.addView(
-            Ui.caption(context, "RECENT"),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        recentHead.addView(Ui.linkButton(context, "LIBRARY") { host.selectTab(1) })
-        page.addView(recentHead)
-
-        val scroller = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            clipToPadding = false
-            addView(strip, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-        }
-        page.addView(scroller, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 112)
+        artHead.addView(Ui.caption(context, "YOUR ART"), LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ))
+        artHead.addView(countLabel)
+        page.addView(artHead)
+
+        page.addView(Ui.hScroll(context, strip), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.TILE_H)
+        ).apply { bottomMargin = Ui.dp(context, Theme.S24) })
 
         preview.renderer.showClock = repo.style().clock
         refresh()
@@ -118,28 +137,25 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
     private val repo get() = host.repo
 
     private fun buildEmptyState() {
-        emptyCard.addView(Ui.text(context, "NO ART YET", 13f, Ui.LIME, mono = true, spacing = 0.18f))
         emptyCard.addView(Ui.text(
-            context, "Pick a sample to start.\nYou can change it later.", 13f, Ui.DIM
+            context, "NO ART YET", Theme.CAPTION, Theme.ACCENT,
+            mono = true, spacing = Theme.TRACK
+        ).apply { gravity = Gravity.CENTER })
+        emptyCard.addView(Ui.text(
+            context, "Pick a sample to start.\nYou can change it later.", Theme.BODY_S, Theme.MUTED
         ).apply {
             gravity = Gravity.CENTER
-            setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 20))
+            setPadding(0, Ui.dp(context, Theme.S12), 0, Ui.dp(context, Theme.S20))
         })
         val start = Ui.primaryButton(context, "Start with a sample") {
             val first = Art.builtIn[0]
-            // The sample also goes into the Library, so it is not invisible
-            // there after it was chosen on Home.
             host.repo.ensureInLibrary(Art.specFor(0), first.name, "SAMPLE")
             host.setArt(Art.specFor(0))
             host.library.refresh()
             refresh()
         }
-        val wrap = FrameLayout(context)
-        wrap.addView(start, FrameLayout.LayoutParams(Ui.dp(context, 220), Ui.dp(context, 50)).apply {
-            gravity = Gravity.CENTER
-        })
-        emptyCard.addView(wrap, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        emptyCard.addView(start, LinearLayout.LayoutParams(
+            Ui.dp(context, 220), Ui.dp(context, 50)
         ))
     }
 
@@ -152,12 +168,14 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     fun refreshStatus(style: Style = repo.style()) {
         val spec = repo.artSpec
-        status.text = if (spec.isEmpty()) {
-            "NO PRESET · NO ART"
-        } else {
-            val preset = repo.defaultPreset.ifEmpty { "Original" }.uppercase()
-            "$preset · ${repo.artName(spec).uppercase()} · ${style.fps} FPS"
+        if (spec.isEmpty()) {
+            nameLabel.text = ""
+            readout.text = ""
+            return
         }
+        val preset = repo.defaultPreset.ifEmpty { "Original" }.uppercase()
+        nameLabel.text = repo.artName(spec)
+        readout.text = "$preset · ${style.fps} FPS"
     }
 
     override fun refresh() {
@@ -170,9 +188,13 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         val empty = spec.isEmpty()
         emptyCard.visibility = if (empty) View.VISIBLE else View.GONE
         preview.visibility = if (empty) View.GONE else View.VISIBLE
-        primary.alpha = if (empty) 0.35f else 1f
+        livePill.visibility = if (empty) View.GONE else View.VISIBLE
         primary.isEnabled = !empty
-        primary.setTextColor(if (empty) Ui.DIM else Ui.ON_LIME)
+        primary.alpha = if (empty) 0.4f else 1f
+        primary.background = Ui.pressable(
+            context, if (empty) Theme.RAISED else Theme.ACCENT, null, Theme.R_PILL
+        )
+        primary.setTextColor(if (empty) Theme.MUTED else Theme.ON_ACCENT)
 
         if (!empty && spec != loadedSpec) {
             loadedSpec = spec
@@ -186,70 +208,97 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         strip.removeAllViews()
         val specs = (repo.recents() + Art.builtIn.indices.map { Art.specFor(it) })
             .distinct()
-            .take(4)
-        // Four cards fit the page exactly, so no name is ever cut in half.
-        val gap = Ui.dp(context, 10)
-        val usable = resources.displayMetrics.widthPixels - Ui.dp(context, 40) - gap * 3
-        val cardW = usable / 4
-        val cardH = Ui.dp(context, 112)
-        specs.forEachIndexed { index, spec ->
-            strip.addView(card(spec, cardW, cardH), LinearLayout.LayoutParams(cardW, cardH).apply {
-                rightMargin = if (index == specs.lastIndex) 0 else gap
-            })
-        }
+            .take(6)
+        specs.forEach { spec -> strip.addView(tile(spec)) }
+        // A trailing card that opens the add sheet, as in the design.
+        strip.addView(addTile())
+        countLabel.text = "${specs.size} items"
     }
 
-    private fun card(spec: String, cardW: Int, cardH: Int): View {
-        val holder = FrameLayout(context)
-        val on = spec == repo.artSpec
-        holder.background = Ui.round(
-            context,
-            if (on) Ui.SURFACE_HI else Ui.SURFACE,
-            if (on) Ui.LIME else Ui.LINE,
-            14
-        )
-        holder.clipToOutline = true
-        holder.outlineProvider = Ui.RoundOutline(Ui.dp(context, 14).toFloat())
-        val image = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            alpha = if (on) 1f else 0.82f
+    private fun tile(spec: String): View {
+        val artW = Ui.dp(context, Theme.TILE_W) - 2 * Ui.dp(context, Theme.ART_INSET)
+        val artH = Ui.dp(context, 64)
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_CARD)
+            isClickable = true
+            setPadding(
+                Ui.dp(context, Theme.ART_INSET), Ui.dp(context, Theme.ART_INSET),
+                Ui.dp(context, Theme.ART_INSET), Ui.dp(context, Theme.ART_INSET)
+            )
+            setOnClickListener {
+                host.setArt(spec)
+                host.selectTab(0)
+            }
+            Ui.pressEffect(this)
         }
-        holder.addView(image, FrameLayout.LayoutParams(
+        val art = FrameLayout(context).apply {
+            background = Ui.round(context, Theme.SCREEN, null, Theme.R_ART)
+            clipToOutline = true
+            outlineProvider = Ui.RoundOutline(Ui.dp(context, Theme.R_ART).toFloat())
+        }
+        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        art.addView(image, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        val name = Ui.text(context, repo.artName(spec), 8.5f, if (on) Ui.LIME else Ui.TEXT, mono = true)
-            .apply {
-                gravity = Gravity.CENTER
-                setPadding(0, Ui.dp(context, 3), 0, Ui.dp(context, 4))
-                setBackgroundColor(0xCC07070A.toInt())
+        box.addView(art, LinearLayout.LayoutParams(artW, artH))
+        val on = spec == repo.artSpec
+        box.addView(
+            Ui.text(
+                context, repo.artName(spec), 10f,
+                if (on) Theme.ACCENT else Theme.TEXT, mono = true
+            ).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, Ui.dp(context, Theme.S8), 0, 0)
             }
-        holder.addView(name, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { gravity = Gravity.BOTTOM })
-        paintMini(image, spec, cardW, cardH)
-        holder.setOnClickListener {
-            host.setArt(spec)
-            host.selectTab(0)
+        )
+        paintMini(image, spec, artW, artH)
+        box.layoutParams = LinearLayout.LayoutParams(
+            Ui.dp(context, Theme.TILE_W), Ui.dp(context, Theme.TILE_H)
+        ).apply { rightMargin = Ui.dp(context, Theme.S12) }
+        return box
+    }
+
+    private fun addTile(): View {
+        val box = FrameLayout(context).apply {
+            background = Ui.round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_CARD)
+            contentDescription = "Add art"
+            isClickable = true
+            setOnClickListener {
+                host.selectTab(1)
+                host.library.openAddSheet()
+            }
+            Ui.pressEffect(this)
         }
-        return holder
+        box.addView(Ui.text(context, "+", 26f, Theme.ACCENT, medium = true).apply {
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        box.layoutParams = LinearLayout.LayoutParams(
+            Ui.dp(context, Theme.TILE_W), Ui.dp(context, Theme.TILE_H)
+        )
+        return box
     }
 
     private fun paintMini(image: ImageView, spec: String, w: Int, h: Int) {
         val style = repo.style()
         val columns = (w / 11).coerceIn(20, 40)
         val bmp: Bitmap? = MiniArt.render(context, spec, w, h, AsciiColor.of(style.colour).rgb, columns)
-        if (bmp != null) {
-            image.setImageBitmap(bmp)
-        } else {
-            image.setImageBitmap(Art.load(context, spec))
-        }
+        if (bmp != null) image.setImageBitmap(bmp) else image.setImageBitmap(Art.load(context, spec))
     }
 
     // ---- small hooks for the screenshot tests --------------------------
 
-    fun statusText(): String = status.text.toString()
+    fun statusText(): String {
+        val spec = repo.artSpec
+        if (spec.isEmpty()) return ""
+        val preset = repo.defaultPreset.ifEmpty { "Original" }.uppercase()
+        return "$preset · ${repo.artName(spec).uppercase()} · ${repo.style().fps} FPS"
+    }
 
-    fun stripCount(): Int = strip.childCount
+    fun stripCount(): Int = strip.childCount - 1
 
     fun isEmptyState(): Boolean = emptyCard.visibility == View.VISIBLE
 

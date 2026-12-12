@@ -1,23 +1,25 @@
 package com.ash.asciiwall
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.net.Uri
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * The one screen the app has: four tabs in a frame, a bottom bar and a sheet
- * that slides over everything. The tab views stay attached, so each tab keeps
- * its scroll position and its state when the user switches.
+ * The frame the four screens live in: a floating nav bar, the tab cross-fade,
+ * and the sheet that slides over everything. The four tab views stay attached,
+ * so each keeps its scroll position and its state.
  */
 class AppShell(context: Context) : FrameLayout(context) {
 
@@ -28,61 +30,138 @@ class AppShell(context: Context) : FrameLayout(context) {
     var onExportBackup: (() -> Unit)? = null
     var onImportBackup: (() -> Unit)? = null
 
-    private val content = FrameLayout(context)
-    private val nav: BottomNav
-
-    /** Style history for the Studio undo and redo buttons. */
     private val undoStack = ArrayList<Style>()
     private val redoStack = ArrayList<Style>()
     private var undoLabel = ""
 
+    private lateinit var nav: BottomNav
     private var sheet: View? = null
     private var tabIndex = 0
 
     /**
      * True when the app was opened with "still": the previews draw one frame
-     * and stop. The emulator walkthrough uses this, because a screen that keeps
-     * animating never lets the view tree go idle for `uiautomator dump`.
+     * and stop, and nothing moves. The emulator walkthrough uses this, because
+     * a screen that keeps animating never lets the view tree go idle.
      */
     var still: Boolean = false
 
-    // Built after the history, because a screen reads it on creation.
+    /** The JVM screenshots draw the end state, so they turn the tab motion off. */
+    var animateTabs: Boolean = true
+
     val home = HomeScreen(context, this)
     val library = LibraryScreen(context, this)
     val studio = StudioScreen(context, this)
     val settings = SettingsScreen(context, this)
 
-    private val screens = listOf<Screen>(home, library, studio, settings)
+    private val screens = listOf(home, library, studio, settings)
 
     init {
-        setBackgroundColor(Ui.BG)
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        setBackgroundColor(Theme.SCREEN)
         screens.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
-        content.visibility = View.GONE
 
         nav = BottomNav(context) { index -> selectTab(index) }
         addView(
             nav,
-            LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 64)).apply {
+            LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.NAV_H)).apply {
                 gravity = Gravity.BOTTOM
+                val side = Ui.dp(context, Theme.MARGIN)
+                setMargins(side, 0, side, Ui.dp(context, Theme.NAV_GAP))
             }
         )
-        // Leave room for the bar at the bottom of each page.
-        screens.forEach { it.setPadding(0, 0, 0, Ui.dp(context, 64)) }
-        selectTab(0)
+        selectTab(0, animate = false)
     }
 
     // ------------------------------------------------------------------ tabs
 
     fun selectTab(index: Int) {
+        selectTab(index, animate = true)
+    }
+
+    fun selectTab(index: Int, animate: Boolean) {
         val target = index.coerceIn(0, screens.lastIndex)
-        tabIndex = target
         dismissSheet()
+        val previous = tabIndex
+        tabIndex = target
+        val motion = animate && animateTabs && !still && isLaidOut
+
         screens.forEachIndexed { i, screen ->
-            screen.visibility = if (i == target) View.VISIBLE else View.GONE
-            screen.onShow(i == target)
+            when {
+                i == target -> screen.visibility = View.VISIBLE
+                i == previous && motion -> fadeOut(screen)
+                else -> {
+                    screen.visibility = View.GONE
+                    screen.alpha = 1f
+                }
+            }
         }
-        nav.select(target)
+        val screen = screens[target]
+        screen.onShow(true)
+        if (motion) {
+            screen.alpha = 0f
+            screen.translationY = Ui.dp(context, Theme.RISE).toFloat()
+            screen.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(Theme.TAB_MS)
+                .start()
+        } else {
+            screen.alpha = 1f
+            screen.translationY = 0f
+        }
+        screens.forEachIndexed { i, other ->
+            if (i != target && i != previous) other.onShow(false)
+        }
+        if (previous != target) screens[previous].onShow(false)
+        nav.select(target, motion)
+        if (previous != target) morphPreview(previous, target, motion)
+    }
+
+    private fun fadeOut(screen: View) {
+        screen.animate().alpha(0f).setDuration(Theme.TAB_MS).withEndAction {
+            screen.visibility = View.GONE
+            screen.alpha = 1f
+        }.start()
+    }
+
+    /**
+     * The Home preview and the Studio preview are the same picture in two
+     * frames, so a copy of it travels from one card to the other and fades.
+     */
+    private fun morphPreview(from: Int, to: Int, motion: Boolean) {
+        if (!motion) return
+        val a = screens[from]
+        val b = screens[to]
+        val sourceCard = when (from) { 0 -> home.previewCard; 2 -> studio.previewCard; else -> null }
+        val targetCard = when (to) { 0 -> home.previewCard; 2 -> studio.previewCard; else -> null }
+        if (sourceCard == null || targetCard == null) return
+        if (sourceCard.width <= 0 || sourceCard.height <= 0) return
+
+        val bitmap = Bitmap.createBitmap(sourceCard.width, sourceCard.height, Bitmap.Config.ARGB_8888)
+        sourceCard.draw(Canvas(bitmap))
+
+        val overlay = ImageView(context).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        val startX = a.x + sourceCard.x
+        val startY = a.y + sourceCard.y
+        addView(overlay, LayoutParams(sourceCard.width, sourceCard.height).apply {
+            leftMargin = startX.toInt()
+            topMargin = startY.toInt()
+        })
+        // Where the card will be: both previews share the page margins, so the
+        // width matches and only the height and the position change.
+        val endX = b.x + targetCard.x
+        val endY = b.y + targetCard.y
+        overlay.animate()
+            .translationX(endX - startX)
+            .translationY(endY - startY)
+            .scaleX(targetCard.width.toFloat() / sourceCard.width)
+            .scaleY(targetCard.height.toFloat() / sourceCard.height)
+            .alpha(0f)
+            .setDuration(Theme.SHEET_MS)
+            .withEndAction { removeView(overlay) }
+            .start()
     }
 
     val currentTab: Int get() = tabIndex
@@ -91,7 +170,6 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     // -------------------------------------------------------------- the art
 
-    /** Applies a now-current art and tells every screen. */
     fun setArt(spec: String) {
         repo.artSpec = spec
         home.refresh()
@@ -106,7 +184,6 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------------- the look
 
-    /** Every Studio change goes through here, so undo has one history. */
     fun commitStyle(next: Style, label: String) {
         val current = repo.style()
         if (next == current) return
@@ -122,8 +199,6 @@ class AppShell(context: Context) : FrameLayout(context) {
     private fun applyStyle(style: Style) {
         repo.saveStyle(style)
         MiniArt.clear()
-        // No full rebuild here: the mini renders would be redone on every step
-        // of a slider drag. Both previews just take the new values.
         home.applyStyle(style)
         studio.applyStyle(style)
     }
@@ -156,7 +231,7 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     // ------------------------------------------------------------ the sheet
 
-    /** Bottom sheet over the whole app. The body is built by the caller. */
+    /** A bottom sheet over the whole app. The body is built by the caller. */
     fun showSheet(
         title: String,
         subtitle: String? = null,
@@ -164,64 +239,111 @@ class AppShell(context: Context) : FrameLayout(context) {
     ) {
         dismissSheet()
         val scrim = View(context).apply {
-            setBackgroundColor(0xB3000000.toInt())
+            setBackgroundColor(Theme.SCRIM)
             isClickable = true
             setOnClickListener { dismissSheet() }
         }
-        // The panel is as tall as its rows, with a 72 % ceiling so the preview
-        // above it always stays visible.
-        val panel = object : LinearLayout(context) {
-            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                val ceiling = (resources.displayMetrics.heightPixels * 0.72f).toInt()
-                super.onMeasure(
-                    widthSpec,
-                    MeasureSpec.makeMeasureSpec(ceiling, MeasureSpec.AT_MOST)
-                )
-            }
-        }.apply {
-            orientation = LinearLayout.VERTICAL
-            background = Ui.round(context, Ui.SURFACE_HI, null, 20)
-            setPadding(Ui.dp(context, 20), Ui.dp(context, 10), Ui.dp(context, 20), Ui.dp(context, 28))
+        val panel = SheetPanel(context)
+        panel.background = Ui.roundTop(context, Theme.CARD, Theme.R_SHEET)
+
+        // Grab handle: 40 x 4, 40 % muted, and the place a finger can drag.
+        val handleBar = View(context).apply { setBackgroundColor(Theme.HANDLE) }
+        val handle = FrameLayout(context).apply {
             isClickable = true
+            addView(handleBar, FrameLayout.LayoutParams(
+                Ui.dp(context, 40), Ui.dp(context, 4)
+            ).apply { gravity = Gravity.CENTER })
         }
-        panel.addView(View(context).apply {
-            background = Ui.round(context, Ui.LIME, null, 3)
-        }, LinearLayout.LayoutParams(Ui.dp(context, 40), Ui.dp(context, 4)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = Ui.dp(context, 4)
-            bottomMargin = Ui.dp(context, 14)
-        })
-        panel.addView(Ui.text(context, title, 18f, Ui.TEXT, medium = true))
+        panel.addView(handle, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 28)
+        ))
+        val titleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, Ui.dp(context, 2), 0, 0)
+        }
+        titleRow.addView(
+            Ui.text(context, title, Theme.H2, Theme.TEXT, medium = true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        val closeSize = Ui.dp(context, 36)
+        val close = FrameLayout(context).apply {
+            background = Ui.pressable(context, Theme.ACCENT, null, Theme.R_PILL)
+            contentDescription = "Close"
+            isClickable = true
+            setOnClickListener { dismissSheet() }
+            Ui.pressEffect(this)
+        }
+        close.addView(Ui.text(context, "✕", Theme.BODY, Theme.ON_ACCENT, medium = true).apply {
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(closeSize, closeSize).apply { gravity = Gravity.CENTER })
+        titleRow.addView(close, LinearLayout.LayoutParams(closeSize, closeSize))
+        panel.addView(titleRow)
         if (subtitle != null) {
-            panel.addView(Ui.text(context, subtitle, 12.5f, Ui.DIM).apply {
-                setPadding(0, Ui.dp(context, 4), 0, 0)
+            panel.addView(Ui.text(context, subtitle, Theme.BODY_S, Theme.MUTED).apply {
+                setPadding(0, Ui.dp(context, Theme.S8), 0, 0)
             })
         }
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, Ui.dp(context, 12), 0, 0)
+            setPadding(0, Ui.dp(context, Theme.S12), 0, Ui.dp(context, Theme.S24))
         }
         build(body)
-        val scroll = ScrollView(context).apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(body, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(
-            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT
+        // The scroll clips its content, so nothing can peek above the fold.
+        panel.addView(Ui.scroll(context, body), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
         val wrap = FrameLayout(context).apply {
             addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(
+                panel,
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.BOTTOM
+                }
+            )
         }
-        wrap.addView(
-            panel,
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.BOTTOM
-            }
-        )
         addView(wrap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         sheet = wrap
+
+        panel.setPadding(
+            Ui.dp(context, Theme.S20), 0, Ui.dp(context, Theme.S20), Ui.dp(context, Theme.S8)
+        )
+        panel.measure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        )
+        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
+
+        // Drag on the handle: the panel follows, and lets go of the page.
+        var startY = 0f
+        var startRaw = 0f
+        handle.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startY = event.rawY
+                    startRaw = panel.translationY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    panel.translationY = (startRaw + (event.rawY - startY)).coerceAtLeast(0f)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val gone = panel.translationY > panel.height * 0.25f
+                    if (gone) {
+                        panel.animate().translationY(panel.height.toFloat())
+                            .setDuration(Theme.SHEET_MS / 2)
+                            .withEndAction { dismissSheet() }
+                            .start()
+                    } else {
+                        panel.animate().translationY(0f).setDuration(Theme.SHEET_MS / 2).start()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     fun dismissSheet() {
@@ -233,12 +355,36 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     fun sheetBody(): LinearLayout? {
         val wrap = sheet as? FrameLayout ?: return null
-        val panel = wrap.getChildAt(1) as? LinearLayout ?: return null
+        val panel = wrap.getChildAt(1) as? SheetPanel ?: return null
         val scroll = panel.getChildAt(panel.childCount - 1) as? ScrollView ?: return null
         return scroll.getChildAt(0) as? LinearLayout
     }
 
-    // ------------------------------------------------------------ navigation
+    /** The panel of a sheet: rounds the top corners and clips what it holds. */
+    class SheetPanel(context: Context) : LinearLayout(context) {
+        init {
+            orientation = VERTICAL
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    val r = Ui.dp(context, Theme.R_SHEET).toFloat()
+                    val path = Path().apply {
+                        addRoundRect(
+                            RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()),
+                            floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f),
+                            Path.Direction.CW
+                        )
+                    }
+                    outline.setPath(path)
+                }
+            }
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val ceiling = (resources.displayMetrics.heightPixels * 0.72f).toInt()
+            super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(ceiling, MeasureSpec.AT_MOST))
+        }
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -255,57 +401,74 @@ class AppShell(context: Context) : FrameLayout(context) {
 abstract class Screen(context: Context, val host: AppShell) : LinearLayout(context) {
     init {
         orientation = VERTICAL
-        setBackgroundColor(Ui.BG)
+        setBackgroundColor(Theme.SCREEN)
     }
 
     open fun onShow(visible: Boolean) {}
     open fun refresh() {}
 }
 
-/** The four-item bar at the bottom. */
-class BottomNav(context: Context, private val onPick: (Int) -> Unit) : LinearLayout(context) {
+/**
+ * The floating bar: a rounded container with a tinted pill that slides under
+ * the selected item.
+ */
+class BottomNav(context: Context, private val onPick: (Int) -> Unit) : FrameLayout(context) {
 
     private val names = listOf("Home", "Library", "Studio", "Settings")
-    private val items = ArrayList<LinearLayout>()
     private val icons = ArrayList<NavIcon>()
     private val labels = ArrayList<TextView>()
+    private val pill = View(context).apply { background = Ui.round(context, Theme.ACCENT_WASH, null, Theme.R_PILL) }
+    private val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     private var selected = 0
 
     init {
-        orientation = HORIZONTAL
-        setBackgroundColor(Ui.BG)
-        setPadding(Ui.dp(context, 12), 0, Ui.dp(context, 12), Ui.dp(context, 4))
+        background = Ui.round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
+        addView(pill)
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         names.forEachIndexed { index, name ->
-            val icon = NavIcon(context, index).apply { tint = Ui.DIM }
-            val label = Ui.text(context, name, 10.5f, Ui.DIM, mono = false, medium = true)
-                .apply { setPadding(0, Ui.dp(context, 3), 0, 0) }
+            val icon = NavIcon(context, index).apply { tint = Theme.MUTED }
+            val label = Ui.text(context, name, Theme.CAPTION, Theme.MUTED, medium = true)
             val item = LinearLayout(context).apply {
-                orientation = VERTICAL
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
                 contentDescription = name
-                setOnClickListener {
-                    onPick(index)
-                }
+                setOnClickListener { onPick(index) }
             }
-            item.addView(icon, LinearLayout.LayoutParams(Ui.dp(context, 22), Ui.dp(context, 22)))
-            item.addView(label)
-            items.add(item)
+            item.addView(icon, LinearLayout.LayoutParams(
+                Ui.dp(context, Theme.ICON), Ui.dp(context, Theme.ICON)
+            ))
+            item.addView(label, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = Ui.dp(context, 3) })
             icons.add(icon)
             labels.add(label)
-            addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            row.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
     }
 
-    fun select(index: Int) {
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (width == 0) return
+        // The pill keeps its size here; only its slide is animated.
+        val itemW = width / names.size
+        val inset = Ui.dp(context, Theme.S4)
+        pill.layout(inset, inset, inset + itemW - 2 * inset, height - inset)
+    }
+
+    fun select(index: Int, motion: Boolean = true) {
         selected = index
-        items.forEachIndexed { i, item ->
-            val on = i == selected
-            icons[i].tint = if (on) Ui.LIME else Ui.DIM
-            labels[i].setTextColor(if (on) Ui.LIME else Ui.DIM)
-            item.isSelected = on
+        val itemW = (width / names.size).toFloat()
+        val shift = index * itemW
+        if (motion) {
+            pill.animate().translationX(shift).setDuration(Theme.NAV_PILL_MS).start()
+        } else {
+            pill.translationX = shift
         }
-        invalidate()
+        icons.forEachIndexed { i, icon -> icon.tint = if (i == selected) Theme.ACCENT else Theme.MUTED }
+        labels.forEachIndexed { i, label ->
+            label.setTextColor(if (i == selected) Theme.ACCENT else Theme.MUTED)
+        }
     }
 
     val index: Int get() = selected
@@ -314,7 +477,7 @@ class BottomNav(context: Context, private val onPick: (Int) -> Unit) : LinearLay
 /** Four small line icons, drawn with a path so the app needs no image files. */
 class NavIcon(context: Context, private val kind: Int) : View(context) {
 
-    var tint: Int = Ui.DIM
+    var tint: Int = Theme.MUTED
         set(value) {
             field = value
             invalidate()
@@ -338,7 +501,7 @@ class NavIcon(context: Context, private val kind: Int) : View(context) {
         val bottom = h - pad
         val path = Path()
         when (kind) {
-            0 -> { // home
+            0 -> {
                 path.moveTo(left, h * 0.48f)
                 path.lineTo(w / 2f, top)
                 path.lineTo(right, h * 0.48f)
@@ -347,16 +510,19 @@ class NavIcon(context: Context, private val kind: Int) : View(context) {
                 path.lineTo(right - w * 0.08f, bottom)
                 path.lineTo(right - w * 0.08f, h * 0.46f)
             }
-            1 -> { // library: a 2 x 2 grid
+            1 -> {
                 val gap = w * 0.1f
                 val cell = (right - left - gap) / 2f
-                for (row in 0..1) for (col in 0..1) {
+                for (rowX in 0..1) for (col in 0..1) {
                     val x = left + col * (cell + gap)
-                    val y = top + row * (cell + gap)
-                    path.addRoundRect(RectF(x, y, x + cell, y + cell), w * 0.06f, w * 0.06f, Path.Direction.CW)
+                    val y = top + rowX * (cell + gap)
+                    path.addRoundRect(
+                        RectF(x, y, x + cell, y + cell),
+                        w * 0.06f, w * 0.06f, Path.Direction.CW
+                    )
                 }
             }
-            2 -> { // studio: three sliders
+            2 -> {
                 val ys = floatArrayOf(h * 0.32f, h * 0.5f, h * 0.68f)
                 val knobs = floatArrayOf(w * 0.62f, w * 0.38f, w * 0.56f)
                 ys.forEachIndexed { i, y ->
@@ -365,7 +531,7 @@ class NavIcon(context: Context, private val kind: Int) : View(context) {
                     path.addCircle(knobs[i], y, w * 0.07f, Path.Direction.CW)
                 }
             }
-            else -> { // settings: a gear made of a circle and teeth
+            else -> {
                 path.addCircle(w / 2f, h / 2f, w * 0.22f, Path.Direction.CW)
                 for (i in 0 until 8) {
                     val a = Math.PI * 2 * i / 8
@@ -373,8 +539,14 @@ class NavIcon(context: Context, private val kind: Int) : View(context) {
                     val r2 = w * 0.38f
                     val cx = w / 2f
                     val cy = h / 2f
-                    path.moveTo(cx + (kotlin.math.cos(a) * r1).toFloat(), cy + (kotlin.math.sin(a) * r1).toFloat())
-                    path.lineTo(cx + (kotlin.math.cos(a) * r2).toFloat(), cy + (kotlin.math.sin(a) * r2).toFloat())
+                    path.moveTo(
+                        cx + (kotlin.math.cos(a) * r1).toFloat(),
+                        cy + (kotlin.math.sin(a) * r1).toFloat()
+                    )
+                    path.lineTo(
+                        cx + (kotlin.math.cos(a) * r2).toFloat(),
+                        cy + (kotlin.math.sin(a) * r2).toFloat()
+                    )
                 }
             }
         }
@@ -382,13 +554,25 @@ class NavIcon(context: Context, private val kind: Int) : View(context) {
     }
 }
 
-/** A menu row inside a sheet: label on the left, hint on the right. */
-fun menuRow(context: Context, label: String, hint: String? = null, onClick: () -> Unit): TextView =
-    Ui.text(context, label, 15f, Ui.TEXT).apply {
+/** A menu row inside a sheet: label, quiet hint, and a chevron. */
+fun menuRow(context: Context, label: String, hint: String? = null, onClick: () -> Unit): LinearLayout {
+    val row = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(Ui.dp(context, 4), Ui.dp(context, 16), Ui.dp(context, 4), Ui.dp(context, 16))
-        if (hint != null) text = "$label   ·   $hint"
+        setPadding(
+            Ui.dp(context, Theme.S4), Ui.dp(context, Theme.S16),
+            Ui.dp(context, Theme.S4), Ui.dp(context, Theme.S16)
+        )
         isClickable = true
-        background = Ui.pressable(context, 0x00000000, null, 12)
+        background = Ui.pressable(context, android.graphics.Color.TRANSPARENT, null, Theme.R_CARD)
         setOnClickListener { onClick() }
     }
+    row.addView(
+        Ui.text(context, label, Theme.BODY, Theme.TEXT),
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    )
+    if (hint != null) {
+        row.addView(Ui.text(context, hint, Theme.CAPTION, Theme.MUTED, mono = true))
+    }
+    return row
+}

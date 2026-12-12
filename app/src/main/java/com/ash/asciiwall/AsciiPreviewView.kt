@@ -103,7 +103,18 @@ class AsciiPreviewView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    /** How many frames this preview has drawn since the app started. */
+    var frameCount: Int = 0
+        private set
+
+    /** Told every so often, so a caption can follow the frame number. */
+    var onFrame: ((Int) -> Unit)? = null
+
+    fun frameLabel(): String = java.util.Locale.US.let { String.format(it, "%04d", frameCount) }
+
     override fun onDraw(canvas: Canvas) {
         renderer.render(canvas, width, height, SystemClock.uptimeMillis())
+        frameCount++
+        if (frameCount % 15 == 0) onFrame?.invoke(frameCount)
     }
 }

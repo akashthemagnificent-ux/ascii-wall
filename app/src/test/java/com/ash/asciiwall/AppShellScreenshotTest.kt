@@ -33,8 +33,12 @@ class AppShellScreenshotTest {
     private fun shot(name: String): String =
         java.io.File(System.getProperty("shot.dir") ?: "screenshots", name).absolutePath
 
-    private fun start(): MainActivity =
-        Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    private fun start(): MainActivity {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        // The JVM draws the end state of a tab change, not a frame of it.
+        activity.shell.animateTabs = false
+        return activity
+    }
 
     /** Runs the main queue until both previews have their art. */
     private fun settle(activity: MainActivity) {
@@ -164,7 +168,7 @@ class AppShellScreenshotTest {
         activity.shell.setArt("builtin:1")
         activity.shell.selectTab(2)
         render(activity, "app-studio.png")
-        assertEquals(4, activity.shell.studio.groupList().size)
+        assertEquals(3, activity.shell.studio.groupColumns().size)
         println(activity.shell.studio.debugSliders())
 
         // What a drag of the Density bar and a tap on a colour chip does.
@@ -179,6 +183,20 @@ class AppShellScreenshotTest {
         assertEquals("undo puts the colour back", 0, activity.shell.repo.style().colour)
         activity.shell.redo()
         assertEquals("redo puts it forward again", 2, activity.shell.repo.style().colour)
+    }
+
+    @Test
+    fun studioColourGroup() {
+        val activity = start()
+        activity.shell.setArt("builtin:1")
+        activity.shell.selectTab(2)
+        activity.shell.studio.showGroupForTest(1)
+        render(activity, "app-studio-colour.png")
+        assertEquals(
+            "only one group is open at a time",
+            1,
+            activity.shell.studio.groupColumns().count { it.visibility == View.VISIBLE }
+        )
     }
 
     @Test

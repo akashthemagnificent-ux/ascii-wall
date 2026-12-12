@@ -5,127 +5,84 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * The look of the app in one place: colours, type, spacing and the small set of
- * widgets every screen is built from. No XML, no UI library: plain views so the
- * whole shell stays light and the JVM screenshots can draw it.
+ * The parts every screen is built from. Plain views, so the shell stays light
+ * and the JVM screenshots draw the same thing the phone draws. Every colour,
+ * radius and size comes from [Theme].
  */
 object Ui {
 
-    // ---- colours ---------------------------------------------------------
-    const val BG = 0xFF07070A.toInt()
-    const val SURFACE = 0xFF101116.toInt()
-    const val SURFACE_HI = 0xFF181920.toInt()
-    const val LINE = 0xFF26272F.toInt()
-    const val TEXT = 0xFFF2F3F5.toInt()
-    const val DIM = 0xFF8A8D99.toInt()
-    const val FAINT = 0xFF55575F.toInt()
-    const val LIME = 0xFFB6FF3C.toInt()
-    const val ON_LIME = 0xFF0A0B0D.toInt()
-
-    // ---- metrics ---------------------------------------------------------
-    const val MARGIN = 20
-    const val RADIUS = 16
+    // ---- units -----------------------------------------------------------
 
     fun dp(context: Context, value: Float): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics
-    ).toInt()
+    ).roundToInt()
 
     fun dp(context: Context, value: Int): Int = dp(context, value.toFloat())
 
-    /** Clean sans for controls. */
+    // ---- type ------------------------------------------------------------
+
     val sans: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     val sansMedium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-
-    /** Mono for art names, numbers and labels. */
+    val sansBold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
     val mono: Typeface = Typeface.MONOSPACE
 
-    fun round(context: Context, fill: Int, stroke: Int? = null, radius: Int = RADIUS): GradientDrawable =
+    // ---- shapes ----------------------------------------------------------
+
+    fun round(
+        context: Context,
+        fill: Int,
+        stroke: Int? = null,
+        radius: Int = Theme.R_CARD,
+        strokeWidth: Int = 1
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(context, radius).toFloat()
+        setColor(fill)
+        if (stroke != null) setStroke(dp(context, strokeWidth), stroke)
+    }
+
+    /** Rounded on the top two corners only, for the Studio sheet. */
+    fun roundTop(context: Context, fill: Int, radius: Int): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(context, radius).toFloat()
             setColor(fill)
-            if (stroke != null) setStroke(dp(context, 1), stroke)
+            cornerRadii = floatArrayOf(
+                dp(context, radius).toFloat(), dp(context, radius).toFloat(),
+                dp(context, radius).toFloat(), dp(context, radius).toFloat(),
+                0f, 0f,
+                0f, 0f
+            )
         }
 
-    /** Rounded background that shows a ripple when tapped. */
-    fun pressable(context: Context, fill: Int, stroke: Int? = null, radius: Int = RADIUS): RippleDrawable =
-        RippleDrawable(
-            ColorStateList.valueOf(0x2EFFFFFF),
-            round(context, fill, stroke, radius),
-            null
-        )
-
-    fun screen(context: Context): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setBackgroundColor(BG)
-    }
-
-    /** A 20 dp page with the shared side margins. */
-    fun page(context: Context): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(context, MARGIN), dp(context, 16), dp(context, MARGIN), dp(context, 24))
-    }
-
-    // ---- text ------------------------------------------------------------
-
-    fun text(
+    fun pressable(
         context: Context,
-        value: String,
-        size: Float = 14f,
-        colour: Int = TEXT,
-        mono: Boolean = false,
-        medium: Boolean = false,
-        spacing: Float = 0f
-    ): TextView = TextView(context).apply {
-        text = value
-        textSize = size
-        setTextColor(colour)
-        typeface = when {
-            mono -> Ui.mono
-            medium -> sansMedium
-            else -> sans
-        }
-        letterSpacing = spacing
-        includeFontPadding = false
-    }
-
-    /** Small mono caption: ARTWORK, STYLE, 30 FPS. */
-    fun caption(context: Context, value: String, colour: Int = DIM): TextView =
-        text(context, value, 11f, colour, mono = true, spacing = 0.16f)
-
-    fun screenTitle(context: Context, value: String): TextView =
-        text(context, value, 26f, TEXT, medium = true).apply {
-            letterSpacing = -0.01f
-        }
-
-    fun screenSubtitle(context: Context, value: String): TextView =
-        text(context, value, 12.5f, DIM).apply { setPadding(0, dp(context, 4), 0, 0) }
-
-    // ---- building blocks --------------------------------------------------
-
-    /** Rounded card with the shared fill, hairline stroke and 16 dp corners. */
-    fun card(context: Context, fill: Int = SURFACE, radius: Int = RADIUS): FrameLayout =
-        FrameLayout(context).apply {
-            background = round(context, fill, LINE, radius)
-            clipToOutline = true
-            outlineProvider = RoundOutline(dp(context, radius).toFloat())
-        }
+        fill: Int,
+        stroke: Int? = null,
+        radius: Int = Theme.R_CARD
+    ): RippleDrawable = RippleDrawable(
+        ColorStateList.valueOf(0x33FFFFFF),
+        round(context, fill, stroke, radius),
+        null
+    )
 
     /** Clips a child to a rounded rect of a fixed radius. */
     class RoundOutline(private val radius: Float) : android.view.ViewOutlineProvider() {
@@ -134,172 +91,576 @@ object Ui {
         }
     }
 
-    fun hairline(context: Context): View = View(context).apply {
-        setBackgroundColor(LINE)
+    /** A card: fill, hairline and rounded corners, with its children clipped. */
+    fun card(
+        context: Context,
+        fill: Int = Theme.CARD,
+        radius: Int = Theme.R_CARD,
+        stroke: Int? = Theme.HAIRLINE
+    ): FrameLayout = FrameLayout(context).apply {
+        background = round(context, fill, stroke, radius)
+        clipToOutline = true
+        outlineProvider = RoundOutline(dp(context, radius).toFloat())
     }
 
-    /** Solid lime button, the one strong action on a screen. */
-    fun primaryButton(context: Context, value: String, onClick: () -> Unit): TextView =
-        text(context, value, 15f, ON_LIME, medium = true).apply {
-            gravity = Gravity.CENTER
-            background = pressable(context, LIME, null, 14)
-            isClickable = true
-            setOnClickListener { onClick() }
+    /** A picture inside a card: fixed inset, its own smaller radius. */
+    fun artFrame(context: Context, radius: Int = Theme.R_ART, inset: Int = Theme.ART_INSET): FrameLayout =
+        FrameLayout(context).apply {
+            background = round(context, Theme.SCREEN, null, radius)
+            clipToOutline = true
+            outlineProvider = RoundOutline(dp(context, radius).toFloat())
+            setPadding(dp(context, inset), dp(context, inset), dp(context, inset), dp(context, inset))
         }
 
-    /** Quiet button: surface fill, hairline stroke. */
-    fun ghostButton(context: Context, value: String, onClick: () -> Unit): TextView =
-        text(context, value, 14f, TEXT, medium = true).apply {
-            gravity = Gravity.CENTER
-            background = pressable(context, SURFACE, LINE, 14)
-            isClickable = true
-            setOnClickListener { onClick() }
+    fun hairline(context: Context): View = View(context).apply { setBackgroundColor(Theme.HAIRLINE) }
+
+    // ---- text ------------------------------------------------------------
+
+    fun text(
+        context: Context,
+        value: String,
+        size: Float = Theme.BODY_S,
+        colour: Int = Theme.TEXT,
+        mono: Boolean = false,
+        medium: Boolean = false,
+        bold: Boolean = false,
+        spacing: Float = 0f
+    ): TextView = TextView(context).apply {
+        text = value
+        textSize = size
+        setTextColor(colour)
+        typeface = when {
+            mono -> Ui.mono
+            bold -> sansBold
+            medium -> sansMedium
+            else -> sans
         }
-
-    fun smallButton(context: Context, value: String, onClick: () -> Unit): TextView =
-        text(context, value, 12f, TEXT, medium = true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(context, 12), dp(context, 7), dp(context, 12), dp(context, 7))
-            background = pressable(context, SURFACE_HI, LINE, 10)
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    /** Text button in the accent colour, for "Reset group" and the like. */
-    fun linkButton(context: Context, value: String, colour: Int = LIME, onClick: () -> Unit): TextView =
-        text(context, value, 11.5f, colour, mono = true, spacing = 0.06f).apply {
-            isClickable = true
-            setPadding(dp(context, 6), dp(context, 6), dp(context, 6), dp(context, 6))
-            setOnClickListener { onClick() }
-        }
-
-    fun lp(
-        width: Int,
-        height: Int,
-        weight: Float = 0f
-    ): LinearLayout.LayoutParams = LinearLayout.LayoutParams(width, height, weight)
-
-    fun margins(
-        params: ViewGroup.MarginLayoutParams,
-        left: Int = 0,
-        top: Int = 0,
-        right: Int = 0,
-        bottom: Int = 0
-    ): ViewGroup.MarginLayoutParams = params.apply {
-        setMargins(left, top, right, bottom)
+        letterSpacing = spacing
+        includeFontPadding = false
     }
 
-    fun add(parent: LinearLayout, child: View, params: LinearLayout.LayoutParams) {
-        parent.addView(child, params)
+    /** Mono caption in caps: YOUR ART, 30 FPS, PHOTO. */
+    fun caption(context: Context, value: String, colour: Int = Theme.MUTED): TextView =
+        text(context, value.uppercase(), Theme.CAPTION, colour, mono = true, spacing = Theme.TRACK)
+
+    /** The small line above every screen title. */
+    fun eyebrow(context: Context, value: String = "ASCII WALL"): TextView =
+        text(
+            context, value.uppercase(), Theme.CAPTION, Theme.MUTED,
+            mono = true, spacing = Theme.EYEBROW_TRACK
+        )
+
+    fun h1(context: Context, value: String): TextView =
+        text(context, value, Theme.H1, Theme.TEXT, bold = true).apply {
+            setPadding(0, dp(context, 2), 0, 0)
+        }
+
+    fun body(context: Context, value: String, colour: Int = Theme.TEXT): TextView =
+        text(context, value, Theme.BODY_S, colour)
+
+    fun muted(context: Context, value: String, size: Float = Theme.CAPTION): TextView =
+        text(context, value, size, Theme.MUTED)
+
+    /** Eyebrow plus title: the same header on all four screens. */
+    fun header(context: Context, title: String): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(eyebrow(context))
+            addView(h1(context, title))
+        }
+
+    // ---- layout helpers --------------------------------------------------
+
+    fun lp(width: Int, height: Int, weight: Float = 0f): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(width, height, weight)
+
+    fun screenPage(context: Context): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(Theme.SCREEN)
     }
+
+    /** A screen page: 20 dp side margins and room for the floating nav. */
+    fun page(context: Context, bottom: Int = Theme.SCROLL_END_PAD): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                dp(context, Theme.MARGIN), dp(context, Theme.S16),
+                dp(context, Theme.MARGIN), dp(context, bottom)
+            )
+        }
+
+    fun scroll(context: Context, content: View, endPad: Int = Theme.S24): ScrollView =
+        ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = true
+            // The room at the end goes on the content, not on the viewport, so
+            // the last row can be scrolled out of the way of the nav bar.
+            if (endPad > 0 && content is ViewGroup) {
+                content.setPadding(
+                    content.paddingLeft, content.paddingTop,
+                    content.paddingRight, dp(context, endPad)
+                )
+            }
+            addView(
+                content,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+    fun hScroll(context: Context, content: View): HorizontalScrollView =
+        HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = true
+            clipChildren = true
+            addView(
+                content,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
 
     fun spacer(context: Context, height: Int): View = View(context).apply {
         layoutParams = LinearLayout.LayoutParams(1, dp(context, height))
     }
 
-    fun scroll(context: Context, content: View): ScrollView = ScrollView(context).apply {
-        isFillViewport = true
-        isVerticalScrollBarEnabled = false
-        overScrollMode = View.OVER_SCROLL_NEVER
-        addView(
-            content,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-    }
+    // ---- press feel ------------------------------------------------------
 
     /**
-     * Segmented control: a row of options, one lit in lime. Used for tabs and
-     * for small lists of choices such as the frame rate cap.
+     * Scales a view to 0.97 while a finger is on it. The ripple comes from the
+     * view's own background, so this only adds the small squash.
+     */
+    fun pressEffect(view: View) {
+        view.isClickable = true
+        view.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(Theme.PRESS_SCALE).scaleY(Theme.PRESS_SCALE)
+                    .setDuration(Theme.PRESS_MS).start()
+                v.postDelayed({
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(Theme.PRESS_MS).start()
+                }, 140)
+            }
+            false
+        }
+    }
+
+    // ---- buttons ---------------------------------------------------------
+
+    /** The one strong action on a screen: accent fill, dark text. */
+    fun primaryButton(
+        context: Context,
+        label: String,
+        enabled: Boolean = true,
+        onClick: () -> Unit
+    ): TextView = text(
+        context, label, Theme.BODY, if (enabled) Theme.ON_ACCENT else Theme.MUTED,
+        medium = true
+    ).apply {
+        gravity = Gravity.CENTER
+        background = pressable(context, if (enabled) Theme.ACCENT else Theme.RAISED, null, Theme.R_PILL)
+        isEnabled = enabled
+        isClickable = enabled
+        setOnClickListener { if (enabled) onClick() }
+        pressEffect(this)
+    }
+
+    /** Quiet button: card fill, hairline. */
+    fun ghostButton(context: Context, label: String, onClick: () -> Unit): TextView =
+        text(context, label, Theme.BODY_S, Theme.TEXT, medium = true).apply {
+            gravity = Gravity.CENTER
+            background = pressable(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
+            setOnClickListener { onClick() }
+            pressEffect(this)
+        }
+
+    /** Text only, for "Reset group" and "Undo". */
+    fun textButton(
+        context: Context,
+        label: String,
+        colour: Int = Theme.ACCENT,
+        mono: Boolean = true,
+        size: Float = Theme.CAPTION,
+        enabled: Boolean = true,
+        desc: String? = null,
+        onClick: () -> Unit
+    ): TextView = text(context, label, size, colour, mono = mono, spacing = if (mono) Theme.TRACK else 0f)
+        .apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(context, Theme.S12), dp(context, Theme.S12), dp(context, Theme.S12), dp(context, Theme.S12))
+            if (desc != null) contentDescription = desc
+            isEnabled = enabled
+            setOnClickListener { if (enabled) onClick() }
+        }
+
+    /** The round accent "+" at the top right of the Library. */
+    fun fab(context: Context, desc: String, onClick: () -> Unit): FrameLayout {
+        val size = dp(context, Theme.ADD_BTN)
+        val box = FrameLayout(context).apply {
+            background = pressable(context, Theme.ACCENT, null, Theme.R_PILL)
+            contentDescription = desc
+            isClickable = true
+            setOnClickListener { onClick() }
+            pressEffect(this)
+        }
+        val plus = text(context, "+", 24f, Theme.ON_ACCENT, medium = true).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }
+        box.addView(plus, FrameLayout.LayoutParams(size, size).apply { gravity = Gravity.CENTER })
+        box.layoutParams = LinearLayout.LayoutParams(size, size)
+        return box
+    }
+
+    // ---- slider ----------------------------------------------------------
+
+    /**
+     * A thin slider: a 4 dp track, an accent run and a round knob. The knob
+     * grows to 1.15 while a finger is on it and the phone gives a small tick.
+     */
+    class Slider(
+        context: Context,
+        private val label: String,
+        private val from: Float,
+        private val to: Float,
+        private var value: Float,
+        private val step: Float,
+        private val format: (Float) -> String,
+        private val onChange: (Float) -> Unit
+    ) : View(context) {
+
+        private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = dp(context, 4).toFloat()
+        }
+        private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Theme.ACCENT
+        }
+        private var knobScale = 1f
+        private var defaultValue = value
+
+        /** True while a finger is on the bar, so a repaint does not fight it. */
+        var dragging: Boolean = false
+            private set
+
+        init {
+            isClickable = true
+            contentDescription = "$label slider"
+            setOnTouchListener { _, event -> touch(event) }
+        }
+
+        private fun radius(): Float = dp(context, 9).toFloat()
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(
+                MeasureSpec.getSize(widthMeasureSpec),
+                dp(context, 40)
+            )
+        }
+
+        private fun knobX(): Float {
+            val r = radius()
+            val usable = width - 2 * r
+            val fraction = if (to == from) 0f else (value - from) / (to - from)
+            return r + usable * fraction.coerceIn(0f, 1f)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val y = height / 2f
+            val x = knobX()
+            track.color = Theme.HAIRLINE
+            canvas.drawLine(radius(), y, width - radius(), y, track)
+            track.color = Theme.ACCENT
+            canvas.drawLine(radius(), y, x, y, track)
+            canvas.drawCircle(x, y, radius() * knobScale, knobPaint)
+        }
+
+        private fun touch(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    dragging = true
+                    knobScale = Theme.KNOB_SCALE
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    moveTo(event.x)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    moveTo(event.x)
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    dragging = false
+                    knobScale = 1f
+                    invalidate()
+                    return true
+                }
+            }
+            return false
+        }
+
+        private fun moveTo(x: Float) {
+            val r = radius()
+            val usable = (width - 2 * r).coerceAtLeast(1f)
+            val fraction = ((x - r) / usable).coerceIn(0f, 1f)
+            val raw = from + fraction * (to - from)
+            val snapped = ((raw / step).roundToInt() * step).coerceIn(from, to)
+            if (abs(snapped - value) < step / 100f) return
+            value = snapped
+            invalidate()
+            onChange(value)
+        }
+
+        /** Paints a value without telling anyone. */
+        fun set(newValue: Float) {
+            if (dragging) return
+            value = newValue.coerceIn(from, to)
+            invalidate()
+        }
+
+        fun setDefault(newValue: Float) {
+            defaultValue = newValue
+        }
+
+        fun isDefault(): Boolean = abs(value - defaultValue) < step / 2
+
+        fun formatValue(): String = format(value)
+
+        fun valueNow(): Float = value
+
+        fun debugState(): String = "$label value=$value width=$width"
+    }
+
+    /** One slider row: label, value in accent mono, the reset arrow, the bar. */
+    class SliderRow(
+        context: Context,
+        val name: String,
+        from: Float,
+        to: Float,
+        value: Float,
+        step: Float,
+        format: (Float) -> String,
+        onChange: (Float) -> Unit
+    ) : LinearLayout(context) {
+
+        private lateinit var valueText: TextView
+        private lateinit var reset: TextView
+        private val defaultValue = value
+        private val fmt: (Float) -> String = format
+        lateinit var slider: Slider
+            private set
+
+        init {
+            orientation = VERTICAL
+            slider = Slider(context, name, from, to, value, step, format) { v ->
+                valueText.text = format(v)
+                paintReset()
+                onChange(v)
+            }
+            valueText = text(context, format(value), Theme.BODY_S, Theme.ACCENT, mono = true)
+            reset = text(context, "↺", 15f, Theme.MUTED, mono = true).apply {
+                gravity = Gravity.CENTER
+                contentDescription = "Reset $name"
+                isClickable = true
+                setPadding(dp(context, Theme.S8), dp(context, Theme.S4), 0, dp(context, Theme.S4))
+                setOnClickListener {
+                    slider.set(defaultValue)
+                    valueText.text = fmt(slider.valueNow())
+                    paintReset()
+                    onChange(slider.valueNow())
+                }
+            }
+            val head = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            head.addView(text(context, name, Theme.BODY, Theme.TEXT), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            head.addView(valueText)
+            head.addView(reset)
+            addView(head, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(slider, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 40)))
+            paintReset()
+        }
+
+        fun set(value: Float) {
+            slider.set(value)
+            valueText.text = fmt(slider.valueNow())
+            paintReset()
+        }
+
+        fun setDefault(value: Float) = slider.setDefault(value)
+
+        fun debugState(): String = slider.debugState()
+
+        private fun paintReset() {
+            reset.setTextColor(if (slider.isDefault()) Theme.MUTED else Theme.ACCENT)
+        }
+    }
+
+    // ---- segmented control ----------------------------------------------
+
+    /**
+     * A row of equal pills. The selected one is an accent fill with dark text;
+     * the rest are muted text on the card fill. Two shapes are offered: the
+     * "well" used by the Library tabs, and separate pills.
      */
     class Segmented(
         context: Context,
         private val options: List<String>,
         private var selected: Int,
-        private val onPick: (Int) -> Unit
+        private val descPrefix: String = "",
+        private val separate: Boolean = false,
+        private val onPick: (Int) -> Unit = {}
     ) : LinearLayout(context) {
 
-        private val items = ArrayList<TextView>()
+        private val cells = ArrayList<TextView>()
 
         init {
             orientation = HORIZONTAL
-            background = round(context, SURFACE, LINE, 12)
-            setPadding(dp(context, 3), dp(context, 3), dp(context, 3), dp(context, 3))
+            gravity = Gravity.CENTER_VERTICAL
+            if (!separate) {
+                background = round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
+                setPadding(dp(context, Theme.S4), dp(context, Theme.S4), dp(context, Theme.S4), dp(context, Theme.S4))
+            }
             options.forEachIndexed { index, name ->
                 val cell = text(
-                    context, name, 12.5f, DIM, medium = true
+                    context, name, 13f,
+                    if (index == selected) Theme.ON_ACCENT else Theme.MUTED,
+                    medium = true
                 ).apply {
                     gravity = Gravity.CENTER
-                    setPadding(0, dp(context, 8), 0, dp(context, 8))
+                    contentDescription = if (descPrefix.isEmpty()) name else "$descPrefix $name"
                     isClickable = true
-                    background = round(context, Color.TRANSPARENT, null, 10)
-                    setOnClickListener {
-                        if (selected != index) {
-                            selected = index
-                            paintCells()
-                            onPick(index)
-                        }
+                    setPadding(
+                        dp(context, Theme.S8), dp(context, Theme.S4),
+                        dp(context, Theme.S8), dp(context, Theme.S4)
+                    )
+                    if (separate) {
+                        setPadding(
+                            dp(context, Theme.S16), dp(context, Theme.S8),
+                            dp(context, Theme.S16), dp(context, Theme.S8)
+                        )
                     }
+                    setOnClickListener { pick(index) }
                 }
-                items.add(cell)
-                addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                cells.add(cell)
+                if (separate) {
+                    addView(cell, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, Theme.SEG_H)).apply {
+                        rightMargin = dp(context, Theme.S8)
+                    })
+                } else {
+                    addView(cell, lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                }
             }
-            paintCells()
+            paint()
         }
 
         fun select(index: Int) {
             selected = index
-            paintCells()
+            paint()
+        }
+
+        fun pick(index: Int, notify: Boolean = true) {
+            selected = index
+            paint()
+            if (notify) onPick(index)
         }
 
         val chosen: Int get() = selected
 
-        private fun paintCells() {
-            items.forEachIndexed { index, cell ->
+        private fun paint() {
+            cells.forEachIndexed { index, cell ->
                 val on = index == selected
-                cell.setTextColor(if (on) ON_LIME else DIM)
-                cell.background = round(context, if (on) LIME else Color.TRANSPARENT, null, 10)
+                cell.setTextColor(if (on) Theme.ON_ACCENT else Theme.MUTED)
+                cell.background = when {
+                    separate && on -> round(context, Theme.ACCENT, null, Theme.R_PILL)
+                    separate -> round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
+                    on -> round(context, Theme.ACCENT, null, Theme.R_PILL)
+                    else -> round(context, Color.TRANSPARENT, null, Theme.R_PILL)
+                }
             }
         }
     }
 
-    /** Colour chip row for the four ink colours. */
+    // ---- colour chips ----------------------------------------------------
+
+    /**
+     * One ink colour: a 56 dp square with a 12 dp radius. The chosen chip gets
+     * a 2 dp accent ring with a 2 dp gap, and never changes size.
+     */
     class ColourChips(
         context: Context,
         private var selected: Int,
         private val onPick: (Int) -> Unit
     ) : LinearLayout(context) {
 
-        private val items = ArrayList<View>()
+        private val chips = ArrayList<Chip>()
+
+        private inner class Chip(
+            val index: Int,
+            val rgb: Int
+        ) : View(context) {
+            private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dp(context, 2).toFloat()
+            }
+
+            init {
+                contentDescription = "Colour ${AsciiColor.of(index).label}"
+                isClickable = true
+                setOnClickListener {
+                    selected = index
+                    paint()
+                    onPick(index)
+                }
+                pressEffect(this)
+            }
+
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val size = dp(context, Theme.CHIP)
+                setMeasuredDimension(size, size)
+            }
+
+            override fun onDraw(canvas: Canvas) {
+                val gap = dp(context, 2).toFloat()
+                val stroke = dp(context, 2).toFloat()
+                val inner = RectF(
+                    stroke + gap, stroke + gap,
+                    width - stroke - gap, height - stroke - gap
+                )
+                fill.color = rgb
+                canvas.drawRoundRect(inner, dp(context, Theme.R_CHIP).toFloat(), dp(context, Theme.R_CHIP).toFloat(), fill)
+                if (index == selected) {
+                    ring.color = Theme.ACCENT
+                    canvas.drawRoundRect(
+                        RectF(stroke / 2f, stroke / 2f, width - stroke / 2f, height - stroke / 2f),
+                        dp(context, Theme.R_CHIP + 4).toFloat(),
+                        dp(context, Theme.R_CHIP + 4).toFloat(),
+                        ring
+                    )
+                }
+            }
+        }
 
         init {
             orientation = HORIZONTAL
             AsciiColor.entries.forEachIndexed { index, colour ->
-                val dot = View(context).apply {
-                    background = round(context, colour.rgb, null, 12)
-                    isClickable = true
-                    setOnClickListener {
-                        selected = index
-                        paint()
-                        onPick(index)
-                    }
-                }
-                val wrap = FrameLayout(context).apply {
-                    background = round(context, Color.TRANSPARENT, null, 14)
-                    setPadding(dp(context, 5), dp(context, 5), dp(context, 5), dp(context, 5))
-                    contentDescription = "Colour ${colour.label}"
-                    isClickable = true
-                    setOnClickListener {
-                        selected = index
-                        paint()
-                        onPick(index)
-                    }
-                    addView(dot, FrameLayout.LayoutParams(dp(context, 46), dp(context, 46)))
-                }
-                items.add(wrap)
-                addView(wrap, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val chip = Chip(index, colour.rgb)
+                chips.add(chip)
+                addView(chip, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    rightMargin = dp(context, Theme.S12)
+                })
             }
             paint()
         }
@@ -310,165 +671,20 @@ object Ui {
         }
 
         private fun paint() {
-            items.forEachIndexed { index, wrap ->
-                wrap.background = round(
-                    context,
-                    if (index == selected) SURFACE_HI else Color.TRANSPARENT,
-                    if (index == selected) LIME else LINE,
-                    14
-                )
-            }
+            chips.forEach { it.invalidate() }
         }
     }
 
-    /**
-     * One control row: a mono label, its value in lime, a reset arrow, and a
-     * slider under it. The arrow only lights up when the value moved away from
-     * its default.
-     */
-    class SliderRow(
-        context: Context,
-        private val name: String,
-        private val from: Float,
-        private val to: Float,
-        private var value: Float,
-        private val step: Float,
-        private val format: (Float) -> String,
-        private val onChange: (Float) -> Unit
-    ) : LinearLayout(context) {
-
-        private val valueLabel = text(context, format(value), 12f, LIME, mono = true)
-        private val reset = text(context, "↺", 14f, FAINT, mono = true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(context, 6), 0, 0, dp(context, 6))
-            isClickable = true
-        }
-        private val bar = SeekBar(context).apply {
-            // The slider is only an index into the range; the value text above
-            // it always shows the real number.
-            val steps = ((to - from) / step).toInt().coerceAtLeast(1)
-            this.max = steps
-            progress = (((value - from) / step).toInt()).coerceIn(0, steps)
-            progressTintList = ColorStateList.valueOf(LIME)
-            thumbTintList = ColorStateList.valueOf(LIME)
-            progressBackgroundTintList = ColorStateList.valueOf(LINE)
-            setPadding(0, dp(context, 6), 0, dp(context, 6))
-        }
-        private var defaultValue = value
-
-        /** True while a finger is on the bar, so a refresh does not fight it. */
-        var dragging: Boolean = false
-
-        init {
-            orientation = VERTICAL
-            val head = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            head.addView(
-                text(context, name, 13.5f, TEXT),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            head.addView(valueLabel)
-            head.addView(reset)
-            addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 30)))
-            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 30)))
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    value = (from + progress * step).coerceIn(from, to)
-                    valueLabel.text = format(value)
-                    paintReset()
-                    if (fromUser) onChange(value)
-                }
-
-                override fun onStartTrackingTouch(sb: SeekBar?) {
-                    dragging = true
-                }
-
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    dragging = false
-                }
-            })
-            reset.setOnClickListener { set(value0 = defaultValue, notify = true) }
-            paintReset()
+    /** A label above a control: "Ink", "Glyph ramp". */
+    fun fieldLabel(context: Context, value: String): TextView =
+        text(context, value, Theme.BODY, Theme.TEXT).apply {
+            setPadding(0, dp(context, Theme.S4), 0, dp(context, Theme.S8))
         }
 
-        /** Paints the current value without calling back. */
-        fun set(value0: Float, notify: Boolean = false) {
-            if (dragging) return
-            value = value0.coerceIn(from, to)
-            bar.progress = ((value - from) / step).toInt().coerceIn(0, bar.max)
-            valueLabel.text = format(value)
-            paintReset()
-            if (notify) onChange(value)
-        }
-
-        fun setDefault(value0: Float) {
-            defaultValue = value0
-            paintReset()
-        }
-
-        fun debugState(): String =
-            "$name max=${bar.max} progress=${bar.progress} width=${bar.width}"
-
-        private fun paintReset() {
-            reset.setTextColor(if (kotlin.math.abs(value - defaultValue) < step / 2) FAINT else LIME)
-        }
-    }
-
-    /**
-     * An expandable group inside the Studio sheet: a header with a chevron and
-     * a "Reset group" link, and a body that folds away.
-     */
-    class Group(
-        context: Context,
-        private val title: String,
-        private val onResetGroup: () -> Unit
-    ) : LinearLayout(context) {
-
-        private val body = LinearLayout(context).apply { orientation = VERTICAL }
-        private val chevron = text(context, "▾", 13f, DIM, mono = true)
-        private val head = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(context, 4), dp(context, 14), dp(context, 4), dp(context, 10))
-            isClickable = true
-        }
-        private var open = true
-
-        init {
-            orientation = VERTICAL
-            head.addView(
-                text(context, title.uppercase(), 12f, TEXT, mono = true, spacing = 0.14f),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            head.addView(linkButton(context, "Reset group") { onResetGroup() })
-            head.addView(chevron)
-            addView(head)
-            addView(body)
-            head.setOnClickListener { open = !open; body.visibility = if (open) VISIBLE else GONE; chevron.text = if (open) "▾" else "▸" }
-        }
-
-        fun content(): LinearLayout = body
-
-        fun row(view: View) {
-            body.addView(view, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-        }
-
-        fun divider() {
-            body.addView(hairline(context), LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1)
-            ))
-        }
-
-        fun isOpen(): Boolean = open
-
-        fun setOpen(value: Boolean) {
-            open = value
-            body.visibility = if (value) VISIBLE else GONE
-            chevron.text = if (value) "▾" else "▸"
-        }
+    /** A quiet horizontal rule between rows. */
+    fun rule(context: Context): View = View(context).apply {
+        setBackgroundColor(Theme.HAIRLINE)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1))
+            .apply { topMargin = dp(context, Theme.S4); bottomMargin = dp(context, Theme.S4) }
     }
 }

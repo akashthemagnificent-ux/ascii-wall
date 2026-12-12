@@ -401,7 +401,7 @@ object MiniArt {
         r.skipIntro()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Ui.BG)
+        canvas.drawColor(Theme.SCREEN)
         r.drawFrame(canvas, width, height, 6f)
         cache[key] = bitmap
         return bitmap

@@ -146,9 +146,9 @@ def main():
     shot(out, "step3-studio.png")
 
     # ---- Studio: drag the density slider, then pick a colour
-    bar = wait_for(cls="android.widget.SeekBar", timeout=15)
+    bar = wait_for(desc="Density slider", timeout=15)
     if bar is None:
-        raise SystemExit("no SeekBar on the Studio screen")
+        raise SystemExit("no Density slider on the Studio screen")
     b = bounds_of(bar)
     width = b[2] - b[0]
     y = (b[1] + b[3]) // 2
@@ -158,12 +158,12 @@ def main():
     adb("shell input swipe %d %d %d %d 700" % (start_x, y, end_x, y))
     time.sleep(2)
 
-    # The colour chips are below the fold of the sheet.
+    # The colour chips can sit below the fold of the sheet.
     chip = find(desc="Colour MINT")
     for _ in range(3):
         if chip is not None:
             break
-        adb("shell input swipe 540 1900 540 1250 400")
+        adb("shell input swipe 540 2000 540 1300 400")
         time.sleep(1.5)
         chip = find(desc="Colour MINT")
     tap_node(chip, "Colour MINT")
@@ -175,7 +175,8 @@ def main():
     time.sleep(2)
     shot(out, "step5-settings.png")
 
-    # ---- Home again, live, with a video so the motion can be judged
+    # ---- Home again, live. The video shows a tab change, so the preview
+    # morph and the tab cross-fade are in the clip.
     start_app(still=False)
     time.sleep(4)
     adb("shell rm -f /sdcard/home.mp4")
@@ -183,7 +184,13 @@ def main():
         "timeout 60 adb shell screenrecord --time-limit 12 --bit-rate 6000000 /sdcard/home.mp4",
         shell=True,
     )
-    time.sleep(14)
+    time.sleep(3)
+    print("video: tap Studio")
+    tap_desc("Studio")
+    time.sleep(4)
+    print("video: tap Home")
+    tap_desc("Home")
+    time.sleep(6)
     rec.wait(timeout=45)
     time.sleep(1)
     adb("pull /sdcard/home.mp4 " + os.path.join(out, "home-motion.mp4"))
