@@ -34,6 +34,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else
-            git commit -m "Ship version 2.0.0 and fade the sheet fold"
+            git commit -m "Pin the group reset below the Studio sheet rows"
             git push
           fi
