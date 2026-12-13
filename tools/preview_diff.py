@@ -19,6 +19,10 @@ effect such as scanlines or glow works on the glyph strokes, so this is where
 it must show: at least LIT_SHARE of those pixels must change. On a dark
 picture the whole crop can barely move while every stroke does.
 
+With --vignette the crop is split into the outer ring and the middle box. A
+vignette darkens the edges and leaves the middle alone, so the ring must
+change and the middle must not.
+
 Only the standard library is used, like check_screenshot.py.
 """
 
@@ -32,6 +36,8 @@ TOLERANCE = 10        # a pixel counts as changed above this, of 255 levels
 MIN_SHARE = 0.01      # at least 1 % of the crop must change
 LIT_LEVEL = 18        # a pixel is lit above this level in the first picture
 LIT_SHARE = 0.10      # at least 10 % of the lit pixels must change
+RING_SHARE = 0.06     # at least 6 % of the lit ring must change
+MIDDLE_SHARE = 0.03   # at most 3 % of the lit middle may change
 
 
 def crop_brightness(path):
@@ -58,6 +64,9 @@ def main():
     lit_only = "--lit" in args
     if lit_only:
         args.remove("--lit")
+    vignette = "--vignette" in args
+    if vignette:
+        args.remove("--vignette")
     if "--tolerance" in args:
         at = args.index("--tolerance")
         try:
@@ -87,6 +96,33 @@ def main():
         total += 1
         if abs(a - b) > tolerance:
             changed += 1
+    if vignette:
+        ring = ringc = middle = middlec = 0
+        for i, (a, b) in enumerate(zip(before, after)):
+            if a <= LIT_LEVEL:
+                continue
+            x = i % CROP[2]
+            y = i // CROP[2]
+            inner = abs(x - CROP[2] / 2.0) < CROP[2] * 0.25 and \
+                abs(y - CROP[3] / 2.0) < CROP[3] * 0.25
+            if inner:
+                middle += 1
+                middlec += abs(a - b) > tolerance
+            else:
+                ring += 1
+                ringc += abs(a - b) > tolerance
+        ring_share = ringc / ring if ring else 0.0
+        middle_share = middlec / middle if middle else 0.0
+        print("preview crop %dx%d, lit ring %d changed %d share %.4f, lit middle %d changed %d share %.4f" % (
+            CROP[2], CROP[3], ring, ringc, ring_share, middle, middlec, middle_share))
+        if ring_share < RING_SHARE:
+            print("FAIL: the vignette did not darken the ring (need %.2f or more)" % RING_SHARE)
+            return 1
+        if middle_share > MIDDLE_SHARE:
+            print("FAIL: the vignette changed the middle, which it must not")
+            return 1
+        print("OK: the vignette darkened the ring and left the middle alone")
+        return 0
     if lit_only:
         share = changed / total if total else 0.0
         print("preview crop %dx%d, lit pixels %d, tolerance %d, changed %d, share %.4f" % (
