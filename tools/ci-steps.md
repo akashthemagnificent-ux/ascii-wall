@@ -1,27 +1,17 @@
 # Walkthrough steps
 
-The emulator walkthrough saves one picture per step, in this order. The
-long-press sheet is closed with its own Close button, so the app stays in front.
-The glyph row is swiped sideways for BRAILLE. The Studio sheet is scrolled from
-a label row, because a slider takes the swipe itself.
+The emulator walkthrough saves one picture per step and checks the preview
+pixels after every style step. It runs the style steps twice: once with the
+preview live, once with the app started with `still`, where nothing moves.
 
-| step | what it shows |
+| steps | what they show |
 | --- | --- |
-| step1-home | Home, with the art count |
-| step2-library | Library, with the built-in samples |
-| step3-sheet-builtin | Long press on a built-in sample |
-| step4-studio | Studio, Style group |
-| step5..7-fit-* | Fit FILL, FIT, TOP |
-| step8..12-ramp-* | ASCII, TECHNICAL, BLOCKS, DOTS, BRAILLE |
-| step13-effect-off | Effect group, all off |
-| step14..16 | Scanlines, Glow, Vignette on, strength dragged |
-| step17-name-preset | The save preset sheet with a name |
-| step18-library-presets | Library Presets with the saved look |
-| step19-preset-applied | The preset applied |
-| step20-undo, step21-redo | The undo and redo label |
-| step22-sheet-collapsed, step23-sheet-expanded | The folded and open sheet |
-| step24-settings | Settings, with chevrons |
-| step25-wallpaper | The wallpaper path, after the system sets it |
-| step26-home-after | Home, after the run |
+| 1-4 | Home, Library, the built-in long-press sheet, Studio |
+| 5-19 | Fit FILL/FIT/TOP, the five glyph sets, the three effects, live |
+| 20-34 | The same steps again with the preview still (the strict check) |
+| then | Save preset LOOK1, Library Presets, apply it, undo, redo |
+| then | Fold and open the sheet by its handle, Settings, the wallpaper |
+| last | Home again, and the 15 s clip with three frames |
 
-The run also saves a 15 s clip of the effects and the sheet, and three frames.
+Every style step prints the number of changed pixels in the preview crop, and
+the run fails when that number is too small.
