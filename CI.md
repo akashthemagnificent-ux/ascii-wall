@@ -7,6 +7,43 @@ The emulator check has run on a real Android emulator and passed: run
 with the ASCII portrait, the artwork row and the three sliders. The crash
 buffer was empty.
 
+## Piece 3b: the preview repaints by itself
+
+The Studio preview used to wait for the ticker. A style change now goes through
+`AsciiPreviewView.showStyle(style)`, which applies the style, restarts the
+animation and calls `invalidate()`. Studio and Home both call it.
+
+Pixel numbers from `StylePixelTest` (`./gradlew testDebugUnitTest`, 29 tests,
+0 failed), on a fixed 540x900 frame, share of pixels that changed by more than
+10 of 255:
+
+| Change | Share |
+| --- | --- |
+| Fit FILL to FIT | 0.2030 |
+| Fit FIT to TOP | 0.1187 |
+| Fit FILL to TOP | 0.1505 |
+| Glyph ramp, ASCII to BRAILLE | 0.0455 to 0.5540 |
+| Scanlines off to on (strength 90) | 0.0346 |
+| Glow off to on (strength 20) | 0.1247 |
+| Vignette off to on | 0.0492 |
+
+The vignette was too weak to see (0.02% of the frame). Its gradient now uses a
+radius of `max(w, h) * 0.62` and stops at 0.25, 0.55 and 1.0, so it reads 4.9%.
+
+On the emulator, `tools/preview_diff.py` compares the preview crop
+(70, 320, 940, 560) between steps and fails when it is under 1%. The same
+comparison on the old build (run 49044793285) read 0.0004 for FILL to FIT and
+0 for FIT to TOP, the other ramp and every effect: the preview never repainted.
+After the fix, still-mode runs read FILL to FIT 0.1562, FIT to TOP 0.0370 and
+the five ramps 0.0175, 0.0173, 0.0490, 0.0452 and 0.0167 (runs 49155618400,
+49157290469, 49158855679, 49160346227).
+
+The effect steps are the open item: scanlines at their default strength change
+only 0.16% of the crop, under the 1% gate. The walkthrough now drags each
+strength up before it takes the shot, and checks that every switch and pill
+shows as chosen after the tap. That change is in `tools/ci-walkthrough.py` but
+the emulator run that proves it has not finished yet.
+
 ## What each check does
 
 | Check | Where | What it proves |
