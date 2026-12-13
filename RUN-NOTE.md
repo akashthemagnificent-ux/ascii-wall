@@ -1,4 +1,3 @@
-Piece 3: the review fixes (A, B, C) and the Studio depth work are in this
-update. The walkthrough closes the long-press sheet with its own Close button,
-swipes the glyph row sideways for BRAILLE, and scrolls the Studio sheet from a
-label row, because a slider takes the swipe itself.
+Piece 3b. The preview now repaints on a style change even when the ticker is
+stopped, the vignette is strong enough to see, the save sheet stays above the
+keyboard, and the walkthrough checks the preview pixels after every style step.
