@@ -14,9 +14,10 @@ A group switch is a baseline, not a change, and scanlines and glow are turned
 off first so the effect baseline is plain. A control below the fold is scrolled
 into view before the tap.
 
-The style steps run twice: with the preview still (the strict crop diffs), then
-the same taps played back on a live preview, which first goes back to Studio,
-where the app's own frame-rate log is read.
+The style steps run twice: first with the app started still (the strict crop
+diffs), then live. The live run starts on Home and plays the recorded taps
+back, the Studio tab tap first, because a dump never returns on a moving
+preview. The app's own frame-rate log is read after that.
 
 | steps | what they show |
 | --- | --- |
