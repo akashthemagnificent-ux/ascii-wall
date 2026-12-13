@@ -362,8 +362,11 @@ def style_steps():
     scroll_sheet("down", 3)
     tap_desc("Show Effect")
     time.sleep(1.5)
-    # Switching the group does not change the picture, so this one is a
-    # baseline, not a change to check.
+    # Scanlines and glow are on by default, so both are turned off first: the
+    # baseline is a plain picture, and every effect after it is a real change.
+    tap_scrolled("Scanlines Off")
+    tap_scrolled("Glow Off")
+    time.sleep(1.2)
     path = shot(step("effect-off"))
     rec_mark("effect-off")
     taken.append((None, path))
@@ -507,6 +510,8 @@ def main():
     print("the save sheet closed")
 
     # Move the look away from the preset, so applying it must change pixels.
+    tap_desc("Show Style")
+    time.sleep(1.2)
     scroll_sheet("up")
     tap_scrolled("Fit FILL")
     time.sleep(1.2)
