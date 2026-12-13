@@ -103,17 +103,39 @@ def tap_desc(desc):
     tap_node(wait_for(desc=desc), desc)
 
 
+SHEET_LABELS = ("Scanlines", "Glow", "Vignette", "Density", "Dither",
+                "Detail", "Glyphs", "Ink ceiling")
+
+
+def sheet_anchor():
+    """A text row of the open group. A swipe must start on a label, because a
+    slider would take the gesture itself and nothing would scroll."""
+    for label in SHEET_LABELS:
+        node = find(text=label)
+        b = bounds_of(node) if node is not None else None
+        if b and b[3] - b[1] > 10 and b[1] > 1150 and b[3] < 2150:
+            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    for label in SHEET_LABELS:
+        node = find(text=label)
+        b = bounds_of(node) if node is not None else None
+        if b and b[3] - b[1] > 10:
+            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    return 540, 1500
+
+
 def scroll_sheet(direction="up", times=1):
     """Scrolls the Studio sheet, without leaving the sheet."""
     for _ in range(times):
+        x, y = sheet_anchor()
+        dy = 420 if y > 1400 else 300
         if direction == "up":
-            adb("shell input swipe 540 1950 540 1500 400")
+            adb("shell input swipe %d %d %d %d 400" % (x, y, x, max(y - dy, 1120)))
         else:
-            adb("shell input swipe 540 1500 540 1950 400")
-        time.sleep(1.5)
+            adb("shell input swipe %d %d %d %d 400" % (x, y, x, min(y + dy, 2120)))
+        time.sleep(1.8)
 
 
-def tap_scrolled(desc, tries=5):
+def tap_scrolled(desc, tries=8):
     """Taps a control that may sit below the fold of the sheet."""
     for _ in range(tries):
         node = find(desc=desc)
@@ -310,6 +332,9 @@ def main():
     time.sleep(1)
     shot(out, "step17-name-preset.png")
     tap_node(find(text="Save"), "Save")
+    # Put the keyboard away, so it cannot cover the grid on the next screen.
+    adb("shell input keyevent KEYCODE_ESCAPE")
+    time.sleep(1)
 
     tap_desc("Library")
     time.sleep(1.5)
