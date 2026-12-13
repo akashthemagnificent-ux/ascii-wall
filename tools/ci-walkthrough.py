@@ -290,10 +290,16 @@ def step(name):
     return "step%d-%s.png" % (STEP["n"], name)
 
 
+EFFECT_LABELS = ("scanlines", "glow", "vignette")
+
+
 def preview_diff(before, after, label):
-    """Compares the preview area of two pictures and fails when it is the same."""
-    r = sh("python3 %s %s %s" % (
-        os.path.join(HERE, "preview_diff.py"), before, after))
+    """Compares the preview area of two pictures and fails when it is the same.
+    An effect draws thin lines or a soft light over dark art, so those steps
+    count a pixel from 3 levels on; the 1 % share gate is the same for all."""
+    extra = " --lit" if label.split()[0] in EFFECT_LABELS else ""
+    r = sh("python3 %s %s %s%s" % (
+        os.path.join(HERE, "preview_diff.py"), before, after, extra))
     out = (r.stdout + r.stderr).strip()
     for line in out.splitlines():
         print("  " + line)

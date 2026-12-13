@@ -6,9 +6,18 @@ The Studio preview is a fixed rectangle, so the same crop of every walkthrough
 picture holds it. Two pictures of the preview must differ after a style change:
 the ticker may be stopped, but the style must still reach the screen.
 
-    python3 tools/preview_diff.py before.png after.png
+    python3 tools/preview_diff.py before.png after.png [--tolerance 3] [--lit]
 
 Exit code 0 when the pictures differ enough, 1 when they are the same.
+
+The tolerance defaults to 10 of 255 levels. A thin dark line over dark art
+moves a pixel by only a few levels, so a caller that checks an effect can ask
+for a lower tolerance.
+
+With --lit only the pixels that are lit in the first picture are counted. An
+effect such as scanlines or glow works on the glyph strokes, so this is where
+it must show: at least LIT_SHARE of those pixels must change. On a dark
+picture the whole crop can barely move while every stroke does.
 
 Only the standard library is used, like check_screenshot.py.
 """
@@ -21,6 +30,8 @@ from check_screenshot import load_png
 CROP = (70, 320, 940, 560)
 TOLERANCE = 10        # a pixel counts as changed above this, of 255 levels
 MIN_SHARE = 0.01      # at least 1 % of the crop must change
+LIT_LEVEL = 18        # a pixel is lit above this level in the first picture
+LIT_SHARE = 0.10      # at least 10 % of the lit pixels must change
 
 
 def crop_brightness(path):
@@ -42,9 +53,23 @@ def crop_brightness(path):
 
 
 def main():
-    if len(sys.argv) != 3:
-        print("usage: preview_diff.py <before.png> <after.png>")
+    args = [a for a in sys.argv[1:]]
+    tolerance = TOLERANCE
+    lit_only = "--lit" in args
+    if lit_only:
+        args.remove("--lit")
+    if "--tolerance" in args:
+        at = args.index("--tolerance")
+        try:
+            tolerance = int(args[at + 1])
+        except (IndexError, ValueError):
+            print("usage: preview_diff.py <before.png> <after.png> [--tolerance N]")
+            return 2
+        del args[at:at + 2]
+    if len(args) != 2:
+        print("usage: preview_diff.py <before.png> <after.png> [--tolerance N]")
         return 2
+    sys.argv = [sys.argv[0]] + args
     try:
         before = crop_brightness(sys.argv[1])
         after = crop_brightness(sys.argv[2])
@@ -55,12 +80,25 @@ def main():
         print("FAIL: the two crops have different sizes")
         return 1
     changed = 0
+    total = 0
     for a, b in zip(before, after):
-        if abs(a - b) > TOLERANCE:
+        if lit_only and a <= LIT_LEVEL:
+            continue
+        total += 1
+        if abs(a - b) > tolerance:
             changed += 1
-    share = changed / len(before) if before else 0.0
-    print("preview crop %dx%d, changed %d pixels, share %.4f" % (
-        CROP[2], CROP[3], changed, share))
+    if lit_only:
+        share = changed / total if total else 0.0
+        print("preview crop %dx%d, lit pixels %d, tolerance %d, changed %d, share %.4f" % (
+            CROP[2], CROP[3], total, tolerance, changed, share))
+        if share < LIT_SHARE:
+            print("FAIL: the effect did not reach the lit pixels (need %.2f or more)" % LIT_SHARE)
+            return 1
+        print("OK: the effect reached the lit pixels")
+        return 0
+    share = changed / total if total else 0.0
+    print("preview crop %dx%d, tolerance %d, changed %d pixels, share %.4f" % (
+        CROP[2], CROP[3], tolerance, changed, share))
     if share < MIN_SHARE:
         print("FAIL: the preview did not change (need a share of %.3f or more)" % MIN_SHARE)
         return 1
