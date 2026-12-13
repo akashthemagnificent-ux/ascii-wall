@@ -302,10 +302,13 @@ def drag_slider(desc, to=0.9, need_scroll=True):
     y = (b[1] + b[3]) // 2
     start_x = b[0] + width // 3
     end_x = b[0] + int(width * to)
-    print("drag %s from %d to %d" % (desc, start_x, end_x))
-    adb("shell input swipe %d %d %d %d 900" % (start_x, y, end_x, y))
-    rec_swipe(start_x, y, end_x, y, 900)
-    time.sleep(1.5)
+    # One swipe may stop short of the end, so the same left-to-right swipe is
+    # made three times: the value only ever goes up, and the end is reached.
+    for _ in range(3):
+        print("drag %s from %d to %d" % (desc, start_x, end_x))
+        adb("shell input swipe %d %d %d %d 900" % (start_x, y, end_x, y))
+        rec_swipe(start_x, y, end_x, y, 900)
+        time.sleep(1.5)
 
 
 def shot(name):
