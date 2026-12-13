@@ -242,9 +242,9 @@ def check_selected(desc):
 
 
 def tap_switch(desc):
-    """Taps an on/off cell and proves it is the chosen one afterwards."""
-    tap_node(expect(desc=desc), desc)
-    time.sleep(1.0)
+    """Taps an on/off cell and proves it is the chosen one afterwards. The
+    cell may sit below the fold, so the sheet scrolls to it first."""
+    tap_scrolled(desc)
     check_selected(desc)
 
 
@@ -538,7 +538,7 @@ def main():
     print("the save sheet closed")
 
     # Move the look away from the preset, so applying it must change pixels.
-    tap_desc("Show Style")
+    tap_scrolled("Show Style")
     time.sleep(1.2)
     scroll_sheet("up")
     tap_scrolled("Fit FILL")
