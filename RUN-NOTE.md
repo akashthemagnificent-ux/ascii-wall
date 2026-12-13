@@ -1,3 +1,3 @@
-Piece 3b. The video phase taps points that were found while the preview was
-still, because a dump never returns on a moving screen. On a live preview the
-vignette is checked by its ring only: the middle moves by itself.
+Piece 3b. After the live run the app comes back on Studio with the sheet
+where it was, so the screen title is the proof, not the pill row. The live
+style steps all passed and the preview logged 25.0 fps with a 30 fps cap.
