@@ -847,9 +847,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             0f, 0f, w.toFloat(), h.toFloat(),
             Paint().apply {
                 shader = RadialGradient(
-                    w * 0.5f, h * 0.5f, max(w, h) * 0.72f,
-                    intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(235, 0, 0, 0)),
-                    floatArrayOf(0.42f, 0.72f, 1f), Shader.TileMode.CLAMP
+                    w * 0.5f, h * 0.5f, max(w, h) * 0.62f,
+                    intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(255, 0, 0, 0)),
+                    floatArrayOf(0.25f, 0.55f, 1f), Shader.TileMode.CLAMP
                 )
             }
         )

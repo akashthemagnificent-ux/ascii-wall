@@ -5,10 +5,18 @@ Every tap is found by looking at the real view tree with `uiautomator dump`,
 so a moved or resized control is still found. Coordinates are never written
 down by hand.
 
-The app is opened with the extra `still`, which makes the two previews draw one
-frame and stop. A screen that keeps animating never lets `uiautomator dump`
-finish, and the walkthrough would hang. The video at the end is recorded from a
-normal start, so the motion is real.
+Two things are checked, not just photographed:
+
+* after every style step the preview area of the new picture is compared with
+  the one before it (`tools/preview_diff.py`), and the run fails when the
+  pixels did not change;
+* after every tap the control or screen that should appear is looked for, so a
+  stale selector fails on its own step instead of killing a later one.
+
+The style steps run twice: once with the preview live (the ticker is on), and
+once with the app started with `still`, where the preview draws one frame and
+stops. The still run is the strict one: nothing moves, so any change in the
+crop comes from the style alone.
 
 Usage: python3 tools/ci-walkthrough.py <output-dir>
 """
@@ -23,6 +31,15 @@ import xml.etree.ElementTree as ET
 PACKAGE = "com.ash.asciiwall"
 ACTIVITY = PACKAGE + "/.MainActivity"
 WALLPAPER = PACKAGE + "/.AsciiWallpaperService"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+STEP = {"name": "start", "n": 0}
+SHOTS = {"dir": "ci-output"}
+
+
+def fail(message):
+    print("FAIL at %s: %s" % (STEP["name"], message))
+    raise SystemExit(1)
 
 
 def sh(cmd):
@@ -88,19 +105,42 @@ def wait_for(text=None, desc=None, cls=None, contains=False, timeout=20):
     return None
 
 
+def expect(desc=None, text=None, contains=False, timeout=20, label=None):
+    node = wait_for(desc=desc, text=text, contains=contains, timeout=timeout)
+    if node is None:
+        fail("the control is not on the screen: " + (label or desc or text))
+    return node
+
+
 def tap_node(node, label=""):
     if node is None:
-        raise SystemExit("could not find the control to tap: " + label)
+        fail("could not find the control to tap: " + label)
     p = centre(node)
     if not p:
-        raise SystemExit("control has no bounds: " + label)
+        fail("control has no bounds: " + label)
     print("tap %s at %s" % (label or node.get("text") or node.get("content-desc"), p))
     adb("shell input tap %d %d" % p)
     time.sleep(1.2)
 
 
 def tap_desc(desc):
-    tap_node(wait_for(desc=desc), desc)
+    tap_node(expect(desc=desc), desc)
+
+
+def tap_expect(desc, then_desc=None, then_text=None, label=None):
+    """Taps a control, then proves the screen moved on."""
+    node = expect(desc=desc, label=label)
+    tap_node(node, label or desc)
+    if then_desc is not None or then_text is not None:
+        expect(desc=then_desc, text=then_text, label="after tapping " + (label or desc))
+
+
+def go(tab, marker_desc=None, marker_text=None):
+    """Moves to a tab and proves that tab is on the screen."""
+    tap_desc(tab)
+    time.sleep(1.5)
+    expect(desc=marker_desc, text=marker_text, label="the %s screen" % tab)
+    print("on the %s screen" % tab)
 
 
 SHEET_LABELS = ("Scanlines", "Glow", "Vignette", "Density", "Dither",
@@ -144,7 +184,7 @@ def tap_scrolled(desc, tries=8):
             tap_node(node, desc)
             return True
         scroll_sheet("up")
-    raise SystemExit("could not reach the control: " + desc)
+    fail("could not reach the control: " + desc)
 
 
 def tap_ramp(name, tries=4):
@@ -163,7 +203,7 @@ def tap_ramp(name, tries=4):
         print("swipe the glyph row at y=%d" % y)
         adb("shell input swipe 950 %d 260 %d 500" % (y, y))
         time.sleep(1.5)
-    raise SystemExit("could not reach the glyph pill: " + label)
+    fail("could not reach the glyph pill: " + label)
 
 
 def drag_slider(desc, to=0.9, need_scroll=True):
@@ -179,7 +219,7 @@ def drag_slider(desc, to=0.9, need_scroll=True):
         scroll_sheet("up")
     b = bounds_of(node) if node is not None else None
     if not b:
-        raise SystemExit("no slider: " + desc)
+        fail("no slider: " + desc)
     width = b[2] - b[0]
     y = (b[1] + b[3]) // 2
     start_x = b[0] + width // 3
@@ -189,22 +229,32 @@ def drag_slider(desc, to=0.9, need_scroll=True):
     time.sleep(1.5)
 
 
-def shot(out_dir, name):
-    path = os.path.join(out_dir, name)
+def shot(name):
+    path = os.path.join(SHOTS["dir"], name)
     adb("exec-out screencap -p > " + path)
     size = os.path.getsize(path) if os.path.exists(path) else 0
     print("saved " + path + " (" + str(size) + " bytes)")
     if size < 10000:
-        raise SystemExit("the screenshot is empty: " + path)
+        fail("the screenshot is empty: " + path)
+    return path
 
 
-def ensure_app(still=True):
-    """Brings the app back if a step left another window in front."""
-    if find(desc="Studio") is not None or find(text="Studio") is not None:
-        return True
-    print("the app is not in front, starting it again")
-    start_app(still)
-    return find(desc="Studio") is not None
+def step(name):
+    STEP["n"] += 1
+    STEP["name"] = name
+    return "step%d-%s.png" % (STEP["n"], name)
+
+
+def preview_diff(before, after, label):
+    """Compares the preview area of two pictures and fails when it is the same."""
+    r = sh("python3 %s %s %s" % (
+        os.path.join(HERE, "preview_diff.py"), before, after))
+    out = (r.stdout + r.stderr).strip()
+    for line in out.splitlines():
+        print("  " + line)
+    if r.returncode != 0:
+        fail("the preview did not change after " + label)
+    return out
 
 
 def start_app(still):
@@ -216,7 +266,43 @@ def start_app(still):
     time.sleep(7)
 
 
-def live_wallpaper_check(out):
+def ensure_app(still=True):
+    """Brings the app back if a step left another window in front."""
+    if find(desc="Show Style") is not None:
+        return True
+    print("the app is not in front, starting it again")
+    start_app(still)
+    return find(desc="Show Style") is not None
+
+
+def caption_top():
+    node = find(text="frame", contains=True)
+    b = bounds_of(node) if node is not None else None
+    return b[1] if b else None
+
+
+def measure_preview_fps():
+    """Reads the frame number in the caption twice, so the cap can be seen."""
+    def frames():
+        node = find(text="frame", contains=True)
+        if node is None:
+            return None, None
+        m = re.search(r"frame\s+(\d+)", node.get("text", ""))
+        return (int(m.group(1)) if m else None), time.time()
+
+    first, t0 = frames()
+    time.sleep(4)
+    second, t1 = frames()
+    if first is None or second is None or t1 is None or t1 <= t0:
+        print("fps: the caption could not be read")
+        return None
+    fps = (second - first) / (t1 - t0)
+    print("fps: %d frames in %.1f s = %.1f fps (the cap is 30)" % (
+        second - first, t1 - t0, fps))
+    return fps
+
+
+def live_wallpaper_check():
     """Asks the system to set our live wallpaper, then reads the style the
     service really applied. If the picker cannot be driven, it says so."""
     print("wallpaper: asking the system to show the live wallpaper")
@@ -233,9 +319,9 @@ def live_wallpaper_check(out):
         time.sleep(5)
     else:
         print("wallpaper: no confirm button found, the service may not have started")
-    shot(out, "step25-wallpaper.png")
+    shot(step("wallpaper"))
     log = adb("shell logcat -d -s AsciiWall:I")
-    with open(os.path.join(out, "wallpaper-log.txt"), "w") as f:
+    with open(os.path.join(SHOTS["dir"], "wallpaper-log.txt"), "w") as f:
         f.write(log)
     tail = [line for line in log.splitlines() if "applied" in line][-3:]
     if tail:
@@ -243,13 +329,57 @@ def live_wallpaper_check(out):
             print("wallpaper log: " + line.strip())
     else:
         print("WARNING: the wallpaper service logged no applied style")
+    return bool(tail)
+
+
+def style_run(live):
+    """Fit, the five glyph sets and the three effects, with a pixel check after
+    every step. Returns the last picture path."""
+    previous = None
+
+    def change(label, action, name):
+        nonlocal previous
+        action()
+        time.sleep(1.2)
+        path = shot(step(name))
+        if previous is not None:
+            preview_diff(previous, path, label)
+        previous = path
+
+    scroll_sheet("up")
+    for value in ("FILL", "FIT", "TOP"):
+        change("fit " + value, lambda v=value: tap_scrolled("Fit " + v), "fit-" + value.lower())
+
+    for name in ("ASCII", "TECHNICAL", "BLOCKS", "DOTS", "BRAILLE"):
+        change("glyphs " + name, lambda n=name: tap_ramp(n), "ramp-" + name.lower())
+
+    scroll_sheet("down", 3)
+    tap_desc("Show Effect")
+    time.sleep(1.5)
+    path = shot(step("effect-off"))
+    if previous is not None:
+        preview_diff(previous, path, "the effect group")
+    previous = path
+
+    change("scanlines on", lambda: tap_scrolled("Scanlines On"), "scanlines")
+    drag_slider("Scanlines strength slider", 0.95)
+    change("scanlines strength", lambda: None, "scanlines-strength")
+    change("glow on", lambda: tap_scrolled("Glow On"), "glow")
+    drag_slider("Glow strength slider", 0.9)
+    change("glow strength", lambda: None, "glow-strength")
+    change("vignette on", lambda: tap_scrolled("Vignette On"), "vignette")
+    drag_slider("Vignette strength slider", 0.95)
+    change("vignette strength", lambda: None, "vignette-strength")
+    return previous
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "ci-output"
     os.makedirs(out, exist_ok=True)
+    SHOTS["dir"] = out
 
     # ---- Home. A fresh phone shows the empty state first.
+    STEP["name"] = "home"
     start_app(still=True)
     sample = find(text="Start with a sample")
     if sample is not None:
@@ -258,119 +388,126 @@ def main():
         time.sleep(5)
     else:
         print("art is already chosen")
-    shot(out, "step1-home.png")
+    shot(step("home"))
 
     # ---- Library
-    tap_desc("Library")
-    time.sleep(2)
-    shot(out, "step2-library.png")
+    go("Library", marker_desc="Show Art")
+    shot(step("library"))
 
     # ---- Long press on a built-in sample: Duplicate and Set only.
-    cell = wait_for(desc="AFTER HOURS", timeout=10)
-    if cell is not None:
-        p = centre(cell)
-        print("long press on the built-in sample %s" % (p,))
-        adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
-        time.sleep(2)
-        shot(out, "step3-sheet-builtin.png")
-        # The accent Close button closes the sheet and keeps the app in front.
-        # Back would close the app itself, and end the walkthrough.
-        close = find(desc="Close")
-        if close is not None:
-            tap_node(close, "Close")
-        else:
-            adb("shell input tap 540 260")
-        time.sleep(1.5)
-        ensure_app()
-    else:
-        print("WARNING: no built-in sample tile to press")
-
-    # ---- Studio
-    tap_desc("Studio")
+    cell = expect(desc="AFTER HOURS", label="the built-in sample tile")
+    p = centre(cell)
+    print("long press on the built-in sample %s" % (p,))
+    adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
     time.sleep(2)
-    shot(out, "step4-studio.png")
+    expect(text="Duplicate", label="the built-in long-press sheet")
+    shot(step("sheet-builtin"))
+    # The accent Close button closes the sheet and keeps the app in front.
+    # Back would close the app itself, and end the walkthrough.
+    tap_expect("Close", then_desc="Show Art", label="Close")
+    time.sleep(1)
 
-    # ---- Fit, all three values. The Fit row sits below the fold at first.
-    scroll_sheet("up")
-    for i, value in ((5, "FILL"), (6, "FIT"), (7, "TOP")):
-        tap_scrolled("Fit " + value)
-        shot(out, "step%d-fit-%s.png" % (i, value.lower()))
+    # ---- Studio, still: the layout, then the strict pixel checks.
+    go("Studio", marker_desc="Show Style")
+    shot(step("studio"))
 
-    # ---- The five glyph sets, on the same picture.
-    for i, name in ((8, "ASCII"), (9, "TECHNICAL"), (10, "BLOCKS"), (11, "DOTS"), (12, "BRAILLE")):
-        tap_ramp(name)
-        shot(out, "step%d-ramp-%s.png" % (i, name.lower()))
+    print("--- style steps, preview live ---")
+    start_app(still=False)
+    go("Studio", marker_desc="Show Style")
+    style_run(live=True)
+    fps = measure_preview_fps()
+    if fps is not None and fps > 40:
+        fail("the preview ran at %.1f fps, above the 30 fps cap" % fps)
 
-    # ---- The Effect group.
-    scroll_sheet("down", 3)
-    tap_desc("Show Effect")
-    time.sleep(1.5)
-    shot(out, "step13-effect-off.png")
-
-    tap_scrolled("Scanlines On")
-    drag_slider("Scanlines strength slider", 0.95)
-    shot(out, "step14-scanlines.png")
-
-    tap_scrolled("Glow On")
-    drag_slider("Glow strength slider", 0.9)
-    shot(out, "step15-glow.png")
-
-    tap_scrolled("Vignette On")
-    drag_slider("Vignette strength slider", 0.95)
-    shot(out, "step16-vignette.png")
+    print("--- style steps, preview still: the strict check ---")
+    start_app(still=True)
+    go("Studio", marker_desc="Show Style")
+    style_run(live=False)
 
     # ---- Save the look as a preset, then apply it from the Library.
     scroll_sheet("down", 3)
-    tap_desc("Save preset")
-    time.sleep(2)
-    field = wait_for(desc="Preset name", timeout=10)
-    if field is None:
-        raise SystemExit("no name field in the save sheet")
+    tap_expect("Save preset", then_desc="Preset name", label="Save preset")
+    time.sleep(1)
+    field = expect(desc="Preset name")
     tap_node(field, "Preset name")
     adb("shell input keyevent KEYCODE_MOVE_END")
     adb("shell input text LOOK1")
     time.sleep(1)
-    shot(out, "step17-name-preset.png")
-    tap_node(find(text="Save"), "Save")
-    # Put the keyboard away, so it cannot cover the grid on the next screen.
+    shot(step("name-preset"))
+    # Put the keyboard away first: it used to cover the Save button.
     adb("shell input keyevent KEYCODE_ESCAPE")
-    time.sleep(1)
-
-    tap_desc("Library")
     time.sleep(1.5)
-    tap_desc("Show Presets")
+    save = expect(desc="Confirm save preset", label="the Save button")
+    tap_node(save, "Confirm save preset")
     time.sleep(2)
-    shot(out, "step18-library-presets.png")
-    tap_node(find(desc="LOOK1"), "LOOK1")
-    time.sleep(2)
-    shot(out, "step19-preset-applied.png")
+    if find(desc="Preset name") is not None:
+        fail("the save sheet is still open after Save")
+    print("the save sheet closed")
+
+    # Move the look away from the preset, so applying it must change pixels.
+    scroll_sheet("up")
+    tap_scrolled("Fit FILL")
+    time.sleep(1.2)
+    changed = shot(step("fit-away-from-preset"))
+
+    go("Library", marker_desc="Show Art")
+    tap_expect("Show Presets", then_desc="LOOK1", label="Show Presets")
+    time.sleep(1.5)
+    shot(step("library-presets"))
+    tap_node(expect(desc="LOOK1", label="the saved preset"), "LOOK1")
+    time.sleep(1.5)
+    go("Studio", marker_desc="Show Style")
+    time.sleep(1.5)
+    applied = shot(step("preset-applied"))
+    preview_diff(changed, applied, "applying the saved preset")
 
     # ---- Undo and redo, with the label of what moved.
-    tap_desc("Studio")
-    time.sleep(1.5)
-    tap_desc("Undo")
-    time.sleep(1)
-    shot(out, "step20-undo.png")
-    tap_desc("Redo")
-    time.sleep(1)
-    shot(out, "step21-redo.png")
+    undo = expect(desc="Undo")
+    if undo.get("enabled") != "true":
+        fail("Undo is not enabled after a style change")
+    tap_node(undo, "Undo")
+    time.sleep(1.2)
+    label = find(text="UNDO", contains=True)
+    if label is None:
+        fail("no undo label next to the buttons")
+    print("undo label: " + label.get("text", ""))
+    shot(step("undo"))
+    redo = expect(desc="Redo")
+    if redo.get("enabled") != "true":
+        fail("Redo is not enabled after an undo")
+    tap_node(redo, "Redo")
+    time.sleep(1.2)
+    label = find(text="REDO", contains=True)
+    if label is None:
+        fail("no redo label next to the buttons")
+    print("redo label: " + label.get("text", ""))
+    shot(step("redo"))
 
     # ---- Fold the sheet down and open it again with the handle.
-    handle = wait_for(desc="Sheet handle", timeout=10)
-    tap_node(handle, "Sheet handle")
-    time.sleep(1)
-    shot(out, "step22-sheet-collapsed.png")
-    tap_node(wait_for(desc="Sheet handle"), "Sheet handle")
-    time.sleep(1)
-    shot(out, "step23-sheet-expanded.png")
+    before = caption_top()
+    tap_expect("Sheet handle", label="Sheet handle")
+    time.sleep(1.5)
+    after = caption_top()
+    if before is None or after is None:
+        fail("the preview caption was not found")
+    if after <= before:
+        fail("the preview did not grow when the sheet folded (caption %s -> %s)" % (before, after))
+    print("preview caption moved from y=%d to y=%d when folded" % (before, after))
+    shot(step("sheet-collapsed"))
+    tap_expect("Sheet handle", label="Sheet handle")
+    time.sleep(1.5)
+    back = caption_top()
+    if back is None or back >= after:
+        fail("the preview did not shrink when the sheet opened again")
+    print("preview caption moved back to y=%d" % back)
+    shot(step("sheet-expanded"))
 
     # ---- Settings chevrons
-    tap_desc("Settings")
-    time.sleep(2)
-    shot(out, "step24-settings.png")
+    go("Settings", marker_text="Performance")
+    shot(step("settings"))
 
     # ---- The wallpaper path: set it, then read what the service applied.
-    live_wallpaper_check(out)
+    live_wallpaper_check()
 
     # ---- Home again, live. The clip shows the effects changing and the
     # sheet folding, so both are in the video.
@@ -410,8 +547,6 @@ def main():
     adb("pull /sdcard/home.mp4 " + os.path.join(out, "home-motion.mp4"))
     video = os.path.join(out, "home-motion.mp4")
     if os.path.exists(video) and os.path.getsize(video) > 10000:
-        # The clip is about fifteen seconds long, so the three stills come from
-        # the first, middle and late part of it.
         seconds = sh("ffprobe -v error -show_entries format=duration -of csv=p=0 " + video)
         print("video seconds: " + seconds.stdout.strip())
         for i, at in enumerate(("00:00:03", "00:00:07", "00:00:11"), start=1):
@@ -425,8 +560,8 @@ def main():
     else:
         print("WARNING: no screen video was recorded")
 
-    shot(out, "step26-home-after.png")
-    print("walkthrough done")
+    shot(step("home-after"))
+    print("walkthrough done, %d steps" % STEP["n"])
 
 
 if __name__ == "__main__":

@@ -502,17 +502,15 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         caption.text = "${repo.artName(spec).lowercase()} · frame ${preview.frameLabel()}"
     }
 
-    /** Style only: repaints the controls, does not reload the art. */
+    /** Style only: repaints the preview and the controls, does not reload the art. */
     fun applyStyle(style: Style) {
-        style.applyTo(preview.renderer)
-        preview.restartAnimation()
+        preview.showStyle(style)
         syncControls()
     }
 
     override fun refresh() {
         val style = repo.style()
-        style.applyTo(preview.renderer)
-        preview.restartAnimation()
+        preview.showStyle(style)
         syncControls()
         val spec = repo.artSpec.ifEmpty { Art.specFor(0) }
         if (spec != loadedSpec) {
@@ -558,16 +556,24 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
             body.addView(field, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
-            body.addView(Ui.primaryButton(context, "Save") {
+            val save = Ui.primaryButton(context, "Save") {
                 val name = field.text.toString().trim().ifEmpty { suggestion }
                 repo.savePreset(name, repo.style())
+                hideKeyboard(field)
                 host.dismissSheet()
                 host.library.refresh()
                 sheetHint.text = "SAVED $name".uppercase()
-            }, LinearLayout.LayoutParams(
+            }.apply { contentDescription = "Confirm save preset" }
+            body.addView(save, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
             ).apply { topMargin = Ui.dp(context, Theme.S16) })
         }
+    }
+
+    private fun hideKeyboard(view: View) {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE)
+            as? android.view.inputmethod.InputMethodManager ?: return
+        imm.hideSoftInputFromWindow(view.windowToken, 0)
     }
 
     override fun onShow(visible: Boolean) {

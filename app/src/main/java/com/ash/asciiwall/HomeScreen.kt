@@ -161,8 +161,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     /** Style only: no strip rebuild, so a slider drag stays smooth. */
     fun applyStyle(style: Style) {
-        style.applyTo(preview.renderer)
-        preview.restartAnimation()
+        preview.showStyle(style)
         refreshStatus(style)
     }
 
@@ -181,9 +180,8 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
     override fun refresh() {
         val spec = repo.artSpec
         val style = repo.style()
-        style.applyTo(preview.renderer)
+        preview.showStyle(style)
         preview.renderer.showClock = style.clock
-        preview.restartAnimation()
 
         val empty = spec.isEmpty()
         emptyCard.visibility = if (empty) View.VISIBLE else View.GONE

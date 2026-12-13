@@ -591,6 +591,8 @@ object Ui {
         private fun paint() {
             cells.forEachIndexed { index, cell ->
                 val on = index == selected
+                // isSelected is what a screen reader and the CI walkthrough read.
+                cell.isSelected = on
                 cell.setTextColor(if (on) Theme.ON_ACCENT else Theme.MUTED)
                 cell.background = when {
                     separate && on -> round(context, Theme.ACCENT, null, Theme.R_PILL)

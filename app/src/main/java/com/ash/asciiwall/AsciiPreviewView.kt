@@ -47,6 +47,20 @@ class AsciiPreviewView @JvmOverloads constructor(
         renderer.skipIntro()
     }
 
+    /**
+     * Applies a whole saved style and paints it at once. The ticker may be
+     * stopped (the CI walkthrough stops it), so this must not rely on it: the
+     * invalidate() below asks for a frame there and then.
+     */
+    fun showStyle(style: Style) {
+        style.applyTo(renderer)
+        restartAnimation()
+        invalidate()
+        // A view that is not attached yet gets its frame after the layout pass.
+        post { invalidate() }
+        onFrame?.invoke(frameCount)
+    }
+
     fun loadArt(spec: String, focusX: Float, focusY: Float) {
         loading = true
         Thread {
@@ -106,6 +120,9 @@ class AsciiPreviewView @JvmOverloads constructor(
     /** How many frames this preview has drawn since the app started. */
     var frameCount: Int = 0
         private set
+
+    /** True while the ticker is posting frames. */
+    fun isRunning(): Boolean = running
 
     /** Told every so often, so a caption can follow the frame number. */
     var onFrame: ((Int) -> Unit)? = null

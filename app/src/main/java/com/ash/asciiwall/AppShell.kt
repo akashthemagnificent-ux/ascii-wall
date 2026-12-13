@@ -326,7 +326,22 @@ class AppShell(context: Context) : FrameLayout(context) {
                 }
             )
         }
+        // Keep the sheet clear of the keyboard: the panel sits at the bottom,
+        // so it gets the height of the keyboard as padding while it is up.
+        wrap.setOnApplyWindowInsetsListener { view, insets ->
+            val ime = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+            } else {
+                0
+            }
+            if (view.paddingBottom != ime) {
+                view.setPadding(0, 0, 0, ime)
+                view.requestLayout()
+            }
+            insets
+        }
         addView(wrap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        wrap.requestApplyInsets()
         sheet = wrap
 
         panel.setPadding(
