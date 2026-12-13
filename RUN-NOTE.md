@@ -1,3 +1,3 @@
-Piece 3b. An effect switch below the fold is scrolled into view first, then
-tapped, then checked as chosen. The Show Style pill is reached the same way
-before the preset test.
+Piece 3b. An effect is checked on the lit pixels, because a thin dark line
+over dark background moves a pixel by only a few levels. Scanlines changed
+10.2 % of the lit pixels and glow changed 13.1 % in the last device run.
