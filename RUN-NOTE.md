@@ -1,3 +1,3 @@
-Piece 3b. The glyph pills are reached with the sideways swipe again, so
-BRAILLE is found. The live replay first goes to Studio, because a fresh start
-opens Home. The walkthrough gets 900 s.
+Piece 3b. An effect switch below the fold is scrolled into view first, then
+tapped, then checked as chosen. The Show Style pill is reached the same way
+before the preset test.
