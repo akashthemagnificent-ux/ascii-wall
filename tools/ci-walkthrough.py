@@ -234,10 +234,12 @@ def tap_ramp(name, tries=4):
 def drag_slider(desc, to=0.9, need_scroll=True):
     """Drags a slider to a share of its track, after finding it."""
     node = None
-    for _ in range(4):
+    for _ in range(5):
         node = find(desc=desc)
         b = bounds_of(node) if node is not None else None
-        if b and b[1] > 1080 and b[3] < 2360:
+        # The slider must be whole and inside the sheet, not under the pills
+        # or the footer, or the swipe would land on another row.
+        if b and b[1] > 1180 and b[3] < 2080:
             break
         if not need_scroll:
             break
@@ -360,9 +362,11 @@ def style_steps():
     scroll_sheet("down", 3)
     tap_desc("Show Effect")
     time.sleep(1.5)
+    # Switching the group does not change the picture, so this one is a
+    # baseline, not a change to check.
     path = shot(step("effect-off"))
     rec_mark("effect-off")
-    taken.append(("the effect group", path))
+    taken.append((None, path))
 
     change("scanlines on", lambda: tap_scrolled("Scanlines On"), "scanlines")
     drag_slider("Scanlines strength slider", 0.95)
@@ -380,6 +384,8 @@ def check_changes(taken):
     """Every picture after the first must differ from the one before it."""
     for i in range(1, len(taken)):
         label, path = taken[i]
+        if label is None:
+            continue
         print("preview check: %s" % label)
         preview_diff(taken[i - 1][1], path, label)
 
@@ -401,7 +407,7 @@ def replay_live(marks):
         name = mark_at.get(index + 1)
         if name is not None:
             path = shot(step(name))
-            if previous is not None:
+            if previous is not None and name != "effect-off":
                 preview_diff(previous, path, name)
             previous = path
             taken.append((name, path))
