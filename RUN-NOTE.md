@@ -1,2 +1,3 @@
-Piece 3b. Sheet swipes take 900 ms, so the sheet does not fling past the
-row the recorded tap expects. The live replay waits 2 s after a swipe.
+Piece 3b. The video phase taps points that were found while the preview was
+still, because a dump never returns on a moving screen. On a live preview the
+vignette is checked by its ring only: the middle moves by itself.
