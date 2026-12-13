@@ -1,7 +1,7 @@
 # Walkthrough steps
 
 The emulator walkthrough saves one picture per step and checks the preview
-pixels after every style step.
+pixels after every style step. A group switch is a baseline, not a change.
 
 The style steps run twice. First with the app started with `still`, where the
 preview draws one frame and stops: the taps are recorded there, and the crop
