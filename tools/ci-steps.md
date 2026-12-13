@@ -6,8 +6,8 @@ pixels after every style step. A group switch is a baseline, not a change, and
 scanlines and glow are turned off first so the effect baseline is plain.
 
 The style steps run twice: with the preview still (the strict crop diffs), then
-the same taps played back on a live preview, where the app's own frame-rate log
-is read.
+the same taps played back on a live preview, which first goes back to Studio,
+where the app's own frame-rate log is read.
 
 | steps | what they show |
 | --- | --- |
