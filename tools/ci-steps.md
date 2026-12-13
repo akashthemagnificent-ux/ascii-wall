@@ -7,8 +7,9 @@ pixels after every style step.
 * Fit and glyph steps must change 1 % of the preview crop.
 * Scanlines and glow must change 10 % of the lit pixels, because they draw
   thin lines or a soft light on the glyph strokes.
-* The vignette must change 6 % of the lit ring and at most 3 % of the lit
-  middle, because it darkens the edges only.
+* The vignette must change 6 % of the lit ring. On a still preview it must
+  leave the middle alone; a live preview moves by itself, so there only the
+  ring is the proof.
 
 A group switch is a baseline, not a change, and scanlines and glow are turned
 off first so the effect baseline is plain. A control below the fold is scrolled
@@ -18,6 +19,9 @@ The style steps run twice: first with the app started still (the strict crop
 diffs), then live. The live run starts on Home and plays the recorded taps
 back, the Studio tab tap first, because a dump never returns on a moving
 preview. The app's own frame-rate log is read after that.
+
+The 15 s clip taps points that were looked up while the preview was still, for
+the same reason: no dump runs on a moving screen.
 
 | steps | what they show |
 | --- | --- |
