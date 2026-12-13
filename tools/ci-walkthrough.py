@@ -581,7 +581,15 @@ def main():
     print("on the Studio screen")
 
     # ---- Save the look as a preset, then apply it from the Library.
+    # The sheet may come back folded, so open it before the footer is used.
+    if find(text="Save preset") is None:
+        handle = find(desc="Sheet handle")
+        if handle is not None:
+            tap_node(handle, "Sheet handle")
+            time.sleep(1.5)
     scroll_sheet("down", 3)
+    if find(text="Save preset") is None:
+        fail("the Save preset button is not on the sheet")
     tap_expect("Save preset", then_desc="Preset name", label="Save preset")
     time.sleep(1)
     field = expect(desc="Preset name")
@@ -595,8 +603,13 @@ def main():
     time.sleep(1.5)
     save = expect(desc="Confirm save preset", label="the Save button")
     tap_node(save, "Confirm save preset")
-    time.sleep(2)
-    if find(desc="Preset name") is not None:
+    closed = False
+    for _ in range(8):
+        time.sleep(1.5)
+        if find(desc="Preset name") is None:
+            closed = True
+            break
+    if not closed:
         fail("the save sheet is still open after Save")
     print("the save sheet closed")
 
