@@ -3,7 +3,8 @@
 The emulator walkthrough saves one picture per step. After every style tap it
 checks that the switch or pill really took the tap, and it checks the preview
 pixels after every style step. A group switch is a baseline, not a change, and
-scanlines and glow are turned off first so the effect baseline is plain.
+scanlines and glow are turned off first so the effect baseline is plain. A
+control below the fold is scrolled into view before the tap.
 
 The style steps run twice: with the preview still (the strict crop diffs), then
 the same taps played back on a live preview, which first goes back to Studio,
