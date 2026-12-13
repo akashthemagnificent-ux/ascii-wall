@@ -369,16 +369,21 @@ def style_steps():
         rec_mark(name)
         taken.append((label, path))
 
-    def pick(desc):
+    def pick_fit(value):
+        desc = "Fit " + value
         tap_scrolled(desc)
         check_selected(desc)
 
+    def pick_ramp(name):
+        tap_ramp(name)
+        check_selected("Glyphs " + name)
+
     scroll_sheet("up")
     for value in ("FILL", "FIT", "TOP"):
-        change("fit " + value, lambda v=value: pick("Fit " + v), "fit-" + value.lower())
+        change("fit " + value, lambda v=value: pick_fit(v), "fit-" + value.lower())
 
     for name in ("ASCII", "TECHNICAL", "BLOCKS", "DOTS", "BRAILLE"):
-        change("glyphs " + name, lambda n=name: pick("Glyphs " + n), "ramp-" + name.lower())
+        change("glyphs " + name, lambda n=name: pick_ramp(n), "ramp-" + name.lower())
 
     scroll_sheet("down", 3)
     tap_desc("Show Effect")
@@ -503,6 +508,8 @@ def main():
 
     print("--- the same steps with the preview live ---")
     start_app(still=False)
+    go("Studio", marker_desc="Show Style")
+    time.sleep(1.5)
     replay_live(REC["marks"])
     measure_live_fps()
 

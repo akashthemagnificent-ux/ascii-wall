@@ -64,7 +64,7 @@ python3 tools/check_screenshot.py ci-output/screen.png
 
 # ---- Walk the four tabs with real taps, and record the motion ------------
 echo "--- walkthrough ---"
-timeout 600 python3 tools/ci-walkthrough.py ci-output
+timeout 900 python3 tools/ci-walkthrough.py ci-output
 
 # Every step picture the walkthrough saved must show the app, and there must
 # be enough of them: the four tabs, the built-in sheet, the fits, the five
