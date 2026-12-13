@@ -206,8 +206,8 @@ def scroll_sheet(direction="up", times=1):
             y2 = max(y - dy, 1120)
         else:
             y2 = min(y + dy, 2120)
-        adb("shell input swipe %d %d %d %d 400" % (x, y, x, y2))
-        rec_swipe(x, y, x, y2, 400)
+        adb("shell input swipe %d %d %d %d 900" % (x, y, x, y2))
+        rec_swipe(x, y, x, y2, 900)
         time.sleep(1.8)
 
 
@@ -237,8 +237,8 @@ def tap_ramp(name, tries=4):
         fb = bounds_of(first) if first is not None else None
         y = (fb[1] + fb[3]) // 2 if fb else 1690
         print("swipe the glyph row at y=%d" % y)
-        adb("shell input swipe 950 %d 260 %d 500" % (y, y))
-        rec_swipe(950, y, 260, y, 500)
+        adb("shell input swipe 950 %d 260 %d 900" % (y, y))
+        rec_swipe(950, y, 260, y, 900)
         time.sleep(1.5)
     fail("could not reach the glyph pill: " + label)
 
@@ -281,8 +281,8 @@ def drag_slider(desc, to=0.9, need_scroll=True):
     start_x = b[0] + width // 3
     end_x = b[0] + int(width * to)
     print("drag %s from %d to %d" % (desc, start_x, end_x))
-    adb("shell input swipe %d %d %d %d 600" % (start_x, y, end_x, y))
-    rec_swipe(start_x, y, end_x, y, 600)
+    adb("shell input swipe %d %d %d %d 900" % (start_x, y, end_x, y))
+    rec_swipe(start_x, y, end_x, y, 900)
     time.sleep(1.5)
 
 
@@ -456,7 +456,7 @@ def replay_live(marks):
         else:
             adb("shell input swipe %d %d %d %d %d" % (
                 action[1], action[2], action[3], action[4], action[5]))
-            time.sleep(1.6)
+            time.sleep(2.0)
         name = mark_at.get(index + 1)
         if name is not None:
             path = shot(step(name))
