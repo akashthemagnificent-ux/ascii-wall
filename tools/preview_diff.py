@@ -21,7 +21,8 @@ picture the whole crop can barely move while every stroke does.
 
 With --vignette the crop is split into the outer ring and the middle box. A
 vignette darkens the edges and leaves the middle alone, so the ring must
-change and the middle must not.
+change and the middle must not. With --vignette-ring only the ring is checked:
+a live preview moves by itself, so the middle is not a proof there.
 
 Only the standard library is used, like check_screenshot.py.
 """
@@ -67,6 +68,10 @@ def main():
     vignette = "--vignette" in args
     if vignette:
         args.remove("--vignette")
+    ring_only = "--vignette-ring" in args
+    if ring_only:
+        args.remove("--vignette-ring")
+        vignette = True
     if "--tolerance" in args:
         at = args.index("--tolerance")
         try:
@@ -118,6 +123,11 @@ def main():
         if ring_share < RING_SHARE:
             print("FAIL: the vignette did not darken the ring (need %.2f or more)" % RING_SHARE)
             return 1
+        if ring_only:
+            # A live preview moves by itself, so only the ring is the proof:
+            # the middle changes with or without the vignette.
+            print("OK: the vignette darkened the ring")
+            return 0
         if middle_share > MIDDLE_SHARE:
             print("FAIL: the vignette changed the middle, which it must not")
             return 1

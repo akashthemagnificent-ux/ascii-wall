@@ -44,6 +44,12 @@ SHOTS = {"dir": "ci-output"}
 # recorded positions instead of being searched for again.
 REC = {"on": False, "actions": [], "marks": []}
 
+# Points found while the preview is still. The video phase cannot read the
+# screen: uiautomator waits for an animation to stop, and a live preview never
+# stops. So every point the video needs is looked up once, with the preview
+# still, and kept here.
+VIDEO = {}
+
 
 def rec_tap(x, y):
     if REC["on"]:
@@ -53,6 +59,22 @@ def rec_tap(x, y):
 def rec_swipe(x1, y1, x2, y2, ms):
     if REC["on"]:
         REC["actions"].append(("swipe", x1, y1, x2, y2, ms))
+
+
+def remember(key, desc):
+    """Keeps the centre of a control for the video phase."""
+    node = find(desc=desc)
+    if node is not None:
+        VIDEO[key] = centre(node)
+
+
+def video_tap(key, label=None):
+    p = VIDEO.get(key)
+    if p is None:
+        print("video: no point for " + (label or key) + ", skipping it")
+        return
+    print("video: tap " + (label or key) + " at %s" % (p,))
+    adb("shell input tap %d %d" % p)
 
 
 def rec_mark(name):
@@ -305,13 +327,14 @@ def step(name):
 EFFECT_LABELS = ("scanlines", "glow")
 
 
-def preview_diff(before, after, label):
+def preview_diff(before, after, label, live=False):
     """Compares the preview area of two pictures and fails when it is the same.
-    A line or glow effect must show on the lit glyph strokes, and a vignette
-    must darken the ring and leave the middle alone."""
+    A line or glow effect must show on the lit glyph strokes. A vignette must
+    darken the ring, and on a still preview it must leave the middle alone; a
+    live preview moves by itself, so there only the ring is the proof."""
     step = label.split()[0]
     if step == "vignette":
-        extra = " --vignette"
+        extra = " --vignette-ring" if live else " --vignette"
     elif step in EFFECT_LABELS:
         extra = " --lit"
     else:
@@ -415,6 +438,7 @@ def style_steps():
     # Scanlines and glow are on by default, so both are turned off first: the
     # baseline is a plain picture, and every effect after it is a real change.
     tap_switch("Scanlines Off")
+    remember("scan", "Scanlines Off")
     tap_switch("Glow Off")
     time.sleep(1.2)
     path = shot(step("effect-off"))
@@ -461,7 +485,7 @@ def replay_live(marks):
         if name is not None:
             path = shot(step(name))
             if previous is not None and name != "effect-off":
-                preview_diff(previous, path, name)
+                preview_diff(previous, path, name, live=True)
             previous = path
             taken.append((name, path))
     return taken
@@ -522,7 +546,11 @@ def main():
     # ---- Studio, still: the layout, then the strict pixel checks. The taps
     # are recorded here, so the live run can play the same steps back.
     REC.update({"on": True, "actions": [], "marks": []})
+    remember("home", "Home")
+    remember("studio", "Studio")
     go("Studio", marker_desc="Show Style")
+    remember("effect", "Show Effect")
+    remember("handle", "Sheet handle")
     shot(step("studio"))
 
     print("--- style steps, preview still: the strict check ---")
@@ -640,27 +668,21 @@ def main():
     )
     time.sleep(2)
     print("video: to the Studio")
-    tap_desc("Studio")
+    video_tap("studio", "the Studio tab")
     time.sleep(2)
     print("video: effect group")
-    tap_desc("Show Effect")
-    time.sleep(1)
+    video_tap("effect", "the Show Effect pill")
+    time.sleep(1.5)
     print("video: scanlines off and on")
     for _ in range(2):
-        node = find(desc="Scanlines Off") or find(desc="Scanlines On")
-        if node is not None:
-            tap_node(node, "Scanlines")
-        time.sleep(1.5)
+        video_tap("scan", "the Scanlines switch")
+        time.sleep(2)
     print("video: fold the sheet, then open it")
     for _ in range(2):
-        node = find(desc="Sheet handle")
-        if node is not None:
-            tap_node(node, "Sheet handle")
-        else:
-            adb("shell input tap 540 1560")
+        video_tap("handle", "the sheet handle")
         time.sleep(2)
     print("video: back Home")
-    tap_desc("Home")
+    video_tap("home", "the Home tab")
     time.sleep(3)
     rec.wait(timeout=45)
     time.sleep(1)
