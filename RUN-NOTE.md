@@ -1,3 +1,3 @@
-Piece 3b. An effect is checked on the lit pixels, because a thin dark line
-over dark background moves a pixel by only a few levels. Scanlines changed
-10.2 % of the lit pixels and glow changed 13.1 % in the last device run.
+Piece 3b. The vignette is checked by its shape: the ring must change and the
+middle must not. In the last device run the ring changed 11.3 % and the middle
+0.7 %.
