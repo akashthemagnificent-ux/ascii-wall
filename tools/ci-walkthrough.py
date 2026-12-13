@@ -231,6 +231,23 @@ def tap_ramp(name, tries=4):
     fail("could not reach the glyph pill: " + label)
 
 
+def check_selected(desc):
+    """A segmented cell must show as chosen after it is tapped."""
+    node = find(desc=desc)
+    if node is None:
+        fail("the control vanished after the tap: " + desc)
+    if node.get("selected") != "true":
+        fail("the control did not take the tap: " + desc)
+    print("selected: " + desc)
+
+
+def tap_switch(desc):
+    """Taps an on/off cell and proves it is the chosen one afterwards."""
+    tap_node(expect(desc=desc), desc)
+    time.sleep(1.0)
+    check_selected(desc)
+
+
 def drag_slider(desc, to=0.9, need_scroll=True):
     """Drags a slider to a share of its track, after finding it."""
     node = None
@@ -352,34 +369,38 @@ def style_steps():
         rec_mark(name)
         taken.append((label, path))
 
+    def pick(desc):
+        tap_scrolled(desc)
+        check_selected(desc)
+
     scroll_sheet("up")
     for value in ("FILL", "FIT", "TOP"):
-        change("fit " + value, lambda v=value: tap_scrolled("Fit " + v), "fit-" + value.lower())
+        change("fit " + value, lambda v=value: pick("Fit " + v), "fit-" + value.lower())
 
     for name in ("ASCII", "TECHNICAL", "BLOCKS", "DOTS", "BRAILLE"):
-        change("glyphs " + name, lambda n=name: tap_ramp(n), "ramp-" + name.lower())
+        change("glyphs " + name, lambda n=name: pick("Glyphs " + n), "ramp-" + name.lower())
 
     scroll_sheet("down", 3)
     tap_desc("Show Effect")
     time.sleep(1.5)
     # Scanlines and glow are on by default, so both are turned off first: the
     # baseline is a plain picture, and every effect after it is a real change.
-    tap_scrolled("Scanlines Off")
-    tap_scrolled("Glow Off")
+    tap_switch("Scanlines Off")
+    tap_switch("Glow Off")
     time.sleep(1.2)
     path = shot(step("effect-off"))
     rec_mark("effect-off")
     taken.append((None, path))
 
-    change("scanlines on", lambda: tap_scrolled("Scanlines On"), "scanlines")
-    drag_slider("Scanlines strength slider", 0.95)
-    change("scanlines strength", lambda: None, "scanlines-strength")
-    change("glow on", lambda: tap_scrolled("Glow On"), "glow")
-    drag_slider("Glow strength slider", 0.9)
-    change("glow strength", lambda: None, "glow-strength")
-    change("vignette on", lambda: tap_scrolled("Vignette On"), "vignette")
-    drag_slider("Vignette strength slider", 0.95)
-    change("vignette strength", lambda: None, "vignette-strength")
+    def effect(name, on_desc, slider):
+        def act():
+            tap_switch(on_desc)
+            drag_slider(slider, 0.95)
+        change(name, act, name)
+
+    effect("scanlines", "Scanlines On", "Scanlines strength slider")
+    effect("glow", "Glow On", "Glow strength slider")
+    effect("vignette", "Vignette On", "Vignette strength slider")
     return taken
 
 
