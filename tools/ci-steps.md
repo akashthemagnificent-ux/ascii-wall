@@ -12,7 +12,7 @@ pixels after every style step.
 
 A group switch is a baseline, not a change, and scanlines and glow are turned
 off first so the effect baseline is plain. A control below the fold is scrolled
-into view before the tap.
+into view before the tap. A swipe takes 900 ms so the sheet does not fling.
 
 The style steps run twice: first with the app started still (the strict crop
 diffs), then live. The live run starts on Home and plays the recorded taps
