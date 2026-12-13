@@ -568,7 +568,14 @@ def main():
 
     print("--- back to a still preview for the rest ---")
     start_app(still=True)
-    go("Studio", marker_desc="Show Style")
+    time.sleep(2)
+    # The app comes back on the tab it was on, and the sheet keeps its place,
+    # so the pill row may be off the sheet. The screen title is the proof.
+    if find(text="Studio") is None:
+        video_tap("studio", "the Studio tab")
+        time.sleep(2)
+    expect(text="Studio", label="the Studio screen title")
+    print("on the Studio screen")
 
     # ---- Save the look as a preset, then apply it from the Library.
     scroll_sheet("down", 3)
@@ -591,6 +598,8 @@ def main():
     print("the save sheet closed")
 
     # Move the look away from the preset, so applying it must change pixels.
+    if find(desc="Show Style") is None:
+        scroll_sheet("up")
     tap_scrolled("Show Style")
     time.sleep(1.2)
     scroll_sheet("up")
