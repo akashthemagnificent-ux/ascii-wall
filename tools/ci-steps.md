@@ -1,7 +1,8 @@
 # Walkthrough steps
 
 The emulator walkthrough saves one picture per step, in this order. The
-long-press sheet is closed with its own Close button, so the app stays in front.
+long-press sheet is closed with its own Close button, so the app stays in front,
+and the glyph row is swiped sideways to reach BRAILLE.
 
 | step | what it shows |
 | --- | --- |
