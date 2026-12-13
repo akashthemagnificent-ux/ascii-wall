@@ -129,9 +129,27 @@ class AsciiPreviewView @JvmOverloads constructor(
 
     fun frameLabel(): String = java.util.Locale.US.let { String.format(it, "%04d", frameCount) }
 
+    private var fpsStart = 0L
+    private var fpsFrames = 0
+
     override fun onDraw(canvas: Canvas) {
-        renderer.render(canvas, width, height, SystemClock.uptimeMillis())
+        val now = SystemClock.uptimeMillis()
+        renderer.render(canvas, width, height, now)
         frameCount++
         if (frameCount % 15 == 0) onFrame?.invoke(frameCount)
+        // One line every three seconds, so the frame rate can be measured on a
+        // phone without guessing.
+        if (fpsStart == 0L) fpsStart = now
+        fpsFrames++
+        val span = now - fpsStart
+        if (span >= 3000) {
+            val fps = fpsFrames * 1000f / span
+            android.util.Log.i(
+                "AsciiWall",
+                String.format(java.util.Locale.US, "preview fps=%.1f cap=%d", fps, renderer.fpsCap)
+            )
+            fpsStart = now
+            fpsFrames = 0
+        }
     }
 }

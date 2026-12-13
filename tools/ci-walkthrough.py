@@ -36,6 +36,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STEP = {"name": "start", "n": 0}
 SHOTS = {"dir": "ci-output"}
 
+# The style steps are recorded once, with the preview still, and then played
+# back with the preview live. A live screen cannot be read with uiautomator
+# (the dump waits for the animation to stop), so the taps are replayed from the
+# recorded positions instead of being searched for again.
+REC = {"on": False, "actions": [], "marks": []}
+
+
+def rec_tap(x, y):
+    if REC["on"]:
+        REC["actions"].append(("tap", x, y))
+
+
+def rec_swipe(x1, y1, x2, y2, ms):
+    if REC["on"]:
+        REC["actions"].append(("swipe", x1, y1, x2, y2, ms))
+
+
+def rec_mark(name):
+    if REC["on"]:
+        REC["marks"].append((len(REC["actions"]), name))
+
 
 def fail(message):
     print("FAIL at %s: %s" % (STEP["name"], message))
@@ -120,6 +141,7 @@ def tap_node(node, label=""):
         fail("control has no bounds: " + label)
     print("tap %s at %s" % (label or node.get("text") or node.get("content-desc"), p))
     adb("shell input tap %d %d" % p)
+    rec_tap(p[0], p[1])
     time.sleep(1.2)
 
 
@@ -169,9 +191,11 @@ def scroll_sheet(direction="up", times=1):
         x, y = sheet_anchor()
         dy = 420 if y > 1400 else 300
         if direction == "up":
-            adb("shell input swipe %d %d %d %d 400" % (x, y, x, max(y - dy, 1120)))
+            y2 = max(y - dy, 1120)
         else:
-            adb("shell input swipe %d %d %d %d 400" % (x, y, x, min(y + dy, 2120)))
+            y2 = min(y + dy, 2120)
+        adb("shell input swipe %d %d %d %d 400" % (x, y, x, y2))
+        rec_swipe(x, y, x, y2, 400)
         time.sleep(1.8)
 
 
@@ -202,6 +226,7 @@ def tap_ramp(name, tries=4):
         y = (fb[1] + fb[3]) // 2 if fb else 1690
         print("swipe the glyph row at y=%d" % y)
         adb("shell input swipe 950 %d 260 %d 500" % (y, y))
+        rec_swipe(950, y, 260, y, 500)
         time.sleep(1.5)
     fail("could not reach the glyph pill: " + label)
 
@@ -226,6 +251,7 @@ def drag_slider(desc, to=0.9, need_scroll=True):
     end_x = b[0] + int(width * to)
     print("drag %s from %d to %d" % (desc, start_x, end_x))
     adb("shell input swipe %d %d %d %d 600" % (start_x, y, end_x, y))
+    rec_swipe(start_x, y, end_x, y, 600)
     time.sleep(1.5)
 
 
@@ -281,27 +307,6 @@ def caption_top():
     return b[1] if b else None
 
 
-def measure_preview_fps():
-    """Reads the frame number in the caption twice, so the cap can be seen."""
-    def frames():
-        node = find(text="frame", contains=True)
-        if node is None:
-            return None, None
-        m = re.search(r"frame\s+(\d+)", node.get("text", ""))
-        return (int(m.group(1)) if m else None), time.time()
-
-    first, t0 = frames()
-    time.sleep(4)
-    second, t1 = frames()
-    if first is None or second is None or t1 is None or t1 <= t0:
-        print("fps: the caption could not be read")
-        return None
-    fps = (second - first) / (t1 - t0)
-    print("fps: %d frames in %.1f s = %.1f fps (the cap is 30)" % (
-        second - first, t1 - t0, fps))
-    return fps
-
-
 def live_wallpaper_check():
     """Asks the system to set our live wallpaper, then reads the style the
     service really applied. If the picker cannot be driven, it says so."""
@@ -332,19 +337,18 @@ def live_wallpaper_check():
     return bool(tail)
 
 
-def style_run(live):
-    """Fit, the five glyph sets and the three effects, with a pixel check after
-    every step. Returns the last picture path."""
-    previous = None
+def style_steps():
+    """Fit, the five glyph sets and the three effects. The taps are recorded
+    while this runs, so the same steps can be played back on a live screen.
+    Returns the list of (label, picture) pairs, in order."""
+    taken = []
 
     def change(label, action, name):
-        nonlocal previous
         action()
         time.sleep(1.2)
         path = shot(step(name))
-        if previous is not None:
-            preview_diff(previous, path, label)
-        previous = path
+        rec_mark(name)
+        taken.append((label, path))
 
     scroll_sheet("up")
     for value in ("FILL", "FIT", "TOP"):
@@ -357,9 +361,8 @@ def style_run(live):
     tap_desc("Show Effect")
     time.sleep(1.5)
     path = shot(step("effect-off"))
-    if previous is not None:
-        preview_diff(previous, path, "the effect group")
-    previous = path
+    rec_mark("effect-off")
+    taken.append(("the effect group", path))
 
     change("scanlines on", lambda: tap_scrolled("Scanlines On"), "scanlines")
     drag_slider("Scanlines strength slider", 0.95)
@@ -370,7 +373,57 @@ def style_run(live):
     change("vignette on", lambda: tap_scrolled("Vignette On"), "vignette")
     drag_slider("Vignette strength slider", 0.95)
     change("vignette strength", lambda: None, "vignette-strength")
-    return previous
+    return taken
+
+
+def check_changes(taken):
+    """Every picture after the first must differ from the one before it."""
+    for i in range(1, len(taken)):
+        label, path = taken[i]
+        print("preview check: %s" % label)
+        preview_diff(taken[i - 1][1], path, label)
+
+
+def replay_live(marks):
+    """Plays the recorded taps with the preview live, and checks the pixels
+    after each step, exactly as the still run did."""
+    taken = []
+    previous = None
+    mark_at = dict((index, name) for index, name in marks)
+    for index, action in enumerate(REC["actions"]):
+        if action[0] == "tap":
+            adb("shell input tap %d %d" % (action[1], action[2]))
+            time.sleep(1.2)
+        else:
+            adb("shell input swipe %d %d %d %d %d" % (
+                action[1], action[2], action[3], action[4], action[5]))
+            time.sleep(1.6)
+        name = mark_at.get(index + 1)
+        if name is not None:
+            path = shot(step(name))
+            if previous is not None:
+                preview_diff(previous, path, name)
+            previous = path
+            taken.append((name, path))
+    return taken
+
+
+def measure_live_fps():
+    """Reads the frame rate the preview logged while it was live."""
+    log = adb("shell logcat -d -s AsciiWall:I")
+    rates = [float(m) for m in re.findall(r"preview fps=([0-9.]+)", log)]
+    caps = [int(m) for m in re.findall(r"cap=(\d+)", log)]
+    if not rates:
+        fail("the preview logged no frame rate while it was live")
+    last = rates[-1]
+    cap = caps[-1] if caps else 0
+    print("preview frame rate on the emulator: %.1f fps (cap %d), %d samples" % (
+        last, cap, len(rates)))
+    with open(os.path.join(SHOTS["dir"], "fps.txt"), "w") as f:
+        f.write("last=%.1f cap=%d samples=%d\n" % (last, cap, len(rates)))
+    if last > 40:
+        fail("the preview ran at %.1f fps, above the 30 fps cap" % last)
+    return last
 
 
 def main():
@@ -407,22 +460,25 @@ def main():
     tap_expect("Close", then_desc="Show Art", label="Close")
     time.sleep(1)
 
-    # ---- Studio, still: the layout, then the strict pixel checks.
+    # ---- Studio, still: the layout, then the strict pixel checks. The taps
+    # are recorded here, so the live run can play the same steps back.
+    REC.update({"on": True, "actions": [], "marks": []})
     go("Studio", marker_desc="Show Style")
     shot(step("studio"))
 
-    print("--- style steps, preview live ---")
-    start_app(still=False)
-    go("Studio", marker_desc="Show Style")
-    style_run(live=True)
-    fps = measure_preview_fps()
-    if fps is not None and fps > 40:
-        fail("the preview ran at %.1f fps, above the 30 fps cap" % fps)
-
     print("--- style steps, preview still: the strict check ---")
+    still_taken = style_steps()
+    REC["on"] = False
+    check_changes(still_taken)
+
+    print("--- the same steps with the preview live ---")
+    start_app(still=False)
+    replay_live(REC["marks"])
+    measure_live_fps()
+
+    print("--- back to a still preview for the rest ---")
     start_app(still=True)
     go("Studio", marker_desc="Show Style")
-    style_run(live=False)
 
     # ---- Save the look as a preset, then apply it from the Library.
     scroll_sheet("down", 3)
