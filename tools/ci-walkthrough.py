@@ -13,10 +13,12 @@ Two things are checked, not just photographed:
 * after every tap the control or screen that should appear is looked for, so a
   stale selector fails on its own step instead of killing a later one.
 
-The style steps run twice: once with the preview live (the ticker is on), and
-once with the app started with `still`, where the preview draws one frame and
-stops. The still run is the strict one: nothing moves, so any change in the
-crop comes from the style alone.
+The style steps run twice: first with the app started with `still`, where the
+preview draws one frame and stops, then with the preview live (the ticker is
+on). The still run is the strict one: nothing moves, so any change in the crop
+comes from the style alone. The live run plays the recorded taps back from a
+fresh start, because `uiautomator dump` waits for an animation to stop and
+never returns on a moving preview.
 
 Usage: python3 tools/ci-walkthrough.py <output-dir>
 """
@@ -157,12 +159,22 @@ def tap_expect(desc, then_desc=None, then_text=None, label=None):
         expect(desc=then_desc, text=then_text, label="after tapping " + (label or desc))
 
 
-def go(tab, marker_desc=None, marker_text=None):
-    """Moves to a tab and proves that tab is on the screen."""
-    tap_desc(tab)
-    time.sleep(1.5)
-    expect(desc=marker_desc, text=marker_text, label="the %s screen" % tab)
-    print("on the %s screen" % tab)
+def go(tab, marker_desc=None, marker_text=None, tries=3):
+    """Moves to a tab and proves that tab is on the screen. A tap that lands
+    while the screen is still being laid out does nothing, so it is retried."""
+    for attempt in range(tries):
+        node = find(desc=tab)
+        if node is None:
+            time.sleep(2)
+            node = find(desc=tab)
+        tap_node(node, tab)
+        time.sleep(2)
+        if wait_for(desc=marker_desc, text=marker_text, timeout=10) is not None:
+            print("on the %s screen" % tab)
+            return
+        print("the %s tab did not open, tapping it again" % tab)
+    adb("exec-out screencap -p > " + os.path.join(SHOTS["dir"], "fail-tab.png"))
+    fail("the control is not on the screen: the %s screen" % tab)
 
 
 SHEET_LABELS = ("Scanlines", "Glow", "Vignette", "Density", "Dither",
@@ -519,9 +531,10 @@ def main():
     check_changes(still_taken)
 
     print("--- the same steps with the preview live ---")
+    # The first recorded action is the tap on the Studio tab, so a fresh live
+    # start on Home replays the same path. No dump runs on the live screen.
     start_app(still=False)
-    go("Studio", marker_desc="Show Style")
-    time.sleep(1.5)
+    time.sleep(2)
     replay_live(REC["marks"])
     measure_live_fps()
 
