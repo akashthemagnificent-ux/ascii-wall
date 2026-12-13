@@ -1,5 +1,4 @@
-Piece 3b. The preview repaints on a style change even when the ticker is
-stopped. The vignette is strong enough to see. The save sheet stays above the
-keyboard. The walkthrough turns scanlines and glow off first, checks that every
-switch and pill really took the tap, checks the preview pixels after every
-style step, then plays the same taps back on a live preview.
+Piece 3b. The preview repaints without the ticker (showStyle + invalidate).
+CI.md now carries the pixel numbers from StylePixelTest and from the emulator
+crops, and names the one open item: the effect strength had to be dragged up
+before the shot for the crop to clear the 1% gate.
