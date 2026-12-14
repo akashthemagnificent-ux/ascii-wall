@@ -17,7 +17,10 @@ for a lower tolerance.
 With --lit only the pixels that are lit in the first picture are counted. An
 effect such as scanlines or glow works on the glyph strokes, so this is where
 it must show: at least LIT_SHARE of those pixels must change. On a dark
-picture the whole crop can barely move while every stroke does.
+picture the whole crop can barely move while every stroke does. A lit check
+therefore reads with LIT_TOLERANCE, because one scanline over a lit pixel
+lowers it by only 5 to 9 levels: with the whole-crop tolerance of 10 that real
+change was not counted at all. The bar itself does not move.
 
 With --vignette the crop is split into the outer ring and the middle box. A
 vignette darkens the edges and leaves the middle almost alone, so the lit ring
@@ -39,6 +42,7 @@ TOLERANCE = 10        # a pixel counts as changed above this, of 255 levels
 MIN_SHARE = 0.01      # at least 1 % of the crop must change
 LIT_LEVEL = 18        # a pixel is lit above this level in the first picture
 LIT_SHARE = 0.10      # at least 10 % of the lit pixels must change
+LIT_TOLERANCE = 5     # a lit check counts a change above this many levels
 RING_DROP = 1.0       # the lit ring must get at least this much darker on average
 MIDDLE_RATIO = 2.0    # and at least this much more than the lit middle
 
@@ -63,10 +67,11 @@ def crop_brightness(path):
 
 def main():
     args = [a for a in sys.argv[1:]]
-    tolerance = TOLERANCE
     lit_only = "--lit" in args
     if lit_only:
         args.remove("--lit")
+    # The lit check watches the strokes, where the effect is faint per pixel.
+    tolerance = LIT_TOLERANCE if lit_only else TOLERANCE
     vignette = "--vignette" in args
     if vignette:
         args.remove("--vignette")
