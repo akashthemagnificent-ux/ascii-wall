@@ -134,6 +134,61 @@ jobs:
           done
           ls -l screenshots/emulator-*.png || echo "no emulator pictures"
 
+  wallpaper:
+    name: Prove the live wallpaper on API 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Boot API 30 and prove the wallpaper
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save
+          script: |
+            bash tools/ci-wallpaper-check.sh
+
+      - name: Keep the wallpaper pictures
+        if: always()
+        run: |
+          mkdir -p screenshots
+          for f in ci-output/wallpaper*.png ci-output/wallpaper-log.txt ci-output/ui-*.xml; do
+            [ -f "$f" ] || continue
+            cp "$f" "screenshots/wallpaper-$(basename "$f")"
+          done
+          ls -l screenshots/wallpaper-* || echo "no wallpaper pictures"
+
+      - name: Upload the wallpaper result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ascii-wall-wallpaper-check
+          path: |
+            ci-output/wallpaper*
+            ci-output/ui-*.xml
+          if-no-files-found: warn
+
   collect:
     name: Save the result and the run log on ci-artifacts
     needs: emulator
