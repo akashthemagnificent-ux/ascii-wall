@@ -151,22 +151,35 @@ old_tap = '''def tap_scrolled(desc, tries=8):
     fail("could not reach the control: " + desc)
 '''
 
-new_tap = '''def tap_scrolled(desc, tries=8):
+new_tap = '''# The sheet grows taller when a preset is saved, so a pill row that sat at
+# y=985 became "too high" for the old y>1080 test and the tap retried forever.
+# A control is reachable when it is fully inside the sheet, wherever the sheet
+# top is now.
+SHEET_TOP_MIN = 640
+SHEET_BOTTOM_MAX = 2140
+
+
+def reachable(b):
+    return bool(b) and b[1] >= SHEET_TOP_MIN and b[3] <= SHEET_BOTTOM_MAX and b[3] - b[1] > 10
+
+
+def tap_scrolled(desc, tries=8):
     """Taps a control that may sit above or below the open group."""
     last = "up"
     for i in range(tries):
         node = find(desc=desc)
         b = bounds_of(node) if node is not None else None
-        if b and b[1] > 1080 and b[3] < 2360 and b[3] - b[1] > 10:
+        if reachable(b):
             tap_node(node, desc)
             return True
-        if b and b[3] <= 1080:
+        if b and b[1] < SHEET_TOP_MIN:
+            # Too high: bring the content down.
             last = "down"
-        elif b is None:
+        elif b and b[3] > SHEET_BOTTOM_MAX:
+            last = "up"
+        else:
             # Not on the screen at all: try one way, then the other.
             last = "up" if i % 2 == 0 else "down"
-        else:
-            last = "up"
         scroll_sheet(last)
     fail("could not reach the control: " + desc)
 '''
@@ -211,8 +224,28 @@ pairs = [
      '    still_taken, start_state = style_steps()\n'),
     # The live replay, last of all. It starts on Home and plays the recorded
     # taps back. Nothing after it may read the screen.
-    ('''    live_wallpaper_check()\n''',
-     '''    live_wallpaper_check()\n\n    # Leave Studio with the sheet open at its top, so the live replay starts\n    # where the still pass did.\n    print("--- open the sheet at its top for the live replay ---")\n    go("Studio", marker_desc="Show Style")\n    scroll_sheet("down", 3)\n    time.sleep(1)\n\n    # ---- Now the preview moves: the same style taps are played back with the\n    # preview live, and the pixels are checked after each one.\n    print("--- the same steps with the preview live ---")\n    start_app(still=False)\n    time.sleep(3)\n    # No dump may run here, so Home is reached with a tap on its tab.\n    video_tap("home", "the Home tab")\n    time.sleep(2)\n    replay_live(REC["marks"])\n    measure_live_fps()\n'''),
+    ('''    live_wallpaper_check()
+''',
+     '''    live_wallpaper_check()
+
+    # Leave Studio with the sheet open at its top, so the live replay starts
+    # where the still pass did.
+    print("--- open the sheet at its top for the live replay ---")
+    go("Studio", marker_desc="Show Style")
+    scroll_sheet("down", 3)
+    time.sleep(1)
+
+    # ---- Now the preview moves: the same style taps are played back with the
+    # preview live, and the pixels are checked after each one.
+    print("--- the same steps with the preview live ---")
+    start_app(still=False)
+    time.sleep(3)
+    # No dump may run here, so Home is reached with a tap on its tab.
+    video_tap("home", "the Home tab")
+    time.sleep(2)
+    replay_live(REC["marks"])
+    measure_live_fps()
+'''),
     ('    print("video: to the Studio")\n',
      '    print("video: to Home")\n    video_tap("home", "the Home tab")\n    time.sleep(1.5)\n    print("video: to the Studio")\n'),
 ]
