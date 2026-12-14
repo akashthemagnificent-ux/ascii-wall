@@ -1,2 +1,2 @@
-Piece 3b. The sheet is opened again after the live run before Save preset is
-used, and the save sheet is given time to close.
+Piece 3b. The emulator script opens the Sheet dynamics handle before the
+run, so the run starts on an open sheet and Save preset is reachable.
