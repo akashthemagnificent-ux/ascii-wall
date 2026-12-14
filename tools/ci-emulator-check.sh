@@ -92,7 +92,18 @@ python3 tools/check_screenshot.py ci-output/screen.png
 
 # ---- Walk the four tabs with real taps, and record the motion ------------
 echo "--- walkthrough ---"
+set +e
 timeout 900 python3 tools/ci-walkthrough.py ci-output
+walk=$?
+set -e
+if [ "$walk" -ne 0 ]; then
+  echo "walkthrough failed with code $walk"
+  timeout 60 adb shell uiautomator dump /sdcard/ui.xml || true
+  timeout 60 adb pull /sdcard/ui.xml ci-output/ui-at-fail.txt || true
+  timeout 40 adb exec-out screencap -p > ci-output/screen-at-fail.png || true
+  timeout 40 adb logcat -d > ci-output/logcat-at-fail.txt || true
+  exit 1
+fi
 
 steps=$(ls ci-output/step*.png 2>/dev/null | wc -l)
 echo "step pictures: $steps"
