@@ -4,9 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The run uses tools/ci-walkthrough.py exactly as it is in the repo. Nothing is
-# restored and nothing is patched at run time.
-if [ "$(wc -l < tools/ci-walkthrough.py)" -lt 700 ]; then
-  echo "tools/ci-walkthrough.py is a stub ($(wc -l < tools/ci-walkthrough.py) lines), so the run cannot go ahead"
+# restored and nothing is patched at run time. The file is about 20 KB and
+# imports its driver, so a cut copy is caught here. A stub was 558 bytes.
+if [ "$(wc -c < tools/ci-walkthrough.py)" -lt 15000 ] || ! grep -q "ci_screen" tools/ci-walkthrough.py; then
+  echo "tools/ci-walkthrough.py is a stub ($(wc -c < tools/ci-walkthrough.py) bytes), so the run cannot go ahead"
   exit 1
 fi
 
