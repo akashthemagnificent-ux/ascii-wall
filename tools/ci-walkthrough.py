@@ -148,7 +148,9 @@ def live_wallpaper_check():
 
     # Some builds then ask where the wallpaper goes, in a small menu.
     time.sleep(6)
-    shot(step("wallpaper"))
+    # A named picture, not a numbered step: the wallpaper attempt runs after
+    # the last step and must not change the step count.
+    shot("wallpaper-api35.png")
     log = ""
     tail = []
     for _ in range(10):
@@ -461,8 +463,8 @@ def main():
     go("Settings", marker_text="PERFORMANCE")
     shot(step("settings"))
 
-    # ---- The wallpaper path: set it, then read what the service applied.
-    live_wallpaper_check()
+    # The wallpaper line runs last of all, after home-after, so a picker that
+    # refuses cannot take the live steps, the fps line or the video with it.
 
     # Leave Studio with the sheet open at its top, so the live replay starts
     # where the still pass did.
@@ -532,6 +534,16 @@ def main():
 
     shot(step("home-after"))
     print("walkthrough done, %d steps" % STEP["n"])
+
+    # ---- The wallpaper line, last of all and not fatal here. API 35 has no
+    # working AOSP live wallpaper picker, so the style cannot be applied on
+    # this image; the wallpaper job proves it on API 30. Everything above is
+    # already done, and this step only reports what it saw.
+    print("--- the wallpaper line: reported, not fatal on this image ---")
+    if live_wallpaper_check():
+        print("wallpaper proven on this device")
+    else:
+        print("WARNING: wallpaper not proven on API 35 (see the wallpaper job)")
 
 
 if __name__ == "__main__":
