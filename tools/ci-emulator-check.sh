@@ -115,9 +115,14 @@ for shot in ci-output/step*.png; do
   python3 tools/check_screenshot.py "$shot"
 done
 
-if grep -q "AsciiWall.*applied fit=" ci-output/logcat.txt; then
+# The service writes the style during the walkthrough, so the logcat taken at
+# the start of the run is too old to hold it.
+adb logcat -d > ci-output/logcat-after.txt || true
+wallpaper_ok=0
+if grep -qh "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt 2>/dev/null; then
   echo "--- wallpaper style ---"
-  grep "AsciiWall.*applied fit=" ci-output/logcat.txt | tail -3
+  grep -h "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt | tail -3
+  wallpaper_ok=1
 else
   echo "WARNING: the wallpaper service logged no applied style"
   [ -s ci-output/wallpaper-log.txt ] && cat ci-output/wallpaper-log.txt
@@ -147,3 +152,10 @@ if find app/src/androidTest -name '*.kt' -o -name '*.java' 2>/dev/null | grep -q
 else
   echo "No instrumented tests in app/src/androidTest, skipping."
 fi
+
+# The wallpaper line is part of the check, so a run without it is not green.
+if [ "${wallpaper_ok:-0}" -ne 1 ]; then
+  echo "FAIL: the wallpaper service never logged an applied style, so the wallpaper line is not proven"
+  exit 1
+fi
+echo "the wallpaper service applied a style"
