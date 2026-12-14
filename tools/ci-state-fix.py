@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Patches the restored walkthrough, so the sheet scrolls both ways.
+"""Patches the restored walkthrough.
+
+Three things it fixes:
+  * the sheet scrolls both ways, so a control above or below the open group
+    can be reached;
+  * the effect switches are put back before the live replay, so both passes
+    measure the same change;
+  * every check that reads the screen runs while the preview is still, and the
+    live replay comes last. uiautomator waits for a screen to go idle, and a
+    live preview never does, so a dump taken after the live replay fails and
+    the check goes blind.
 
 Run: python3 tools/ci-state-fix.py tools/ci-walkthrough.py
 """
@@ -62,8 +72,73 @@ def restore_effects(state):
 
 '''
 
-# The old tap_scrolled only ever scrolled one way, so a control that sat above
-# the open group could never be reached.
+# The live replay, and the restart that followed it, move to the end of the
+# run. In their place the still pass carries on with the checks that read the
+# screen, starting with the Studio tab.
+old_middle = '''    print("--- the same steps with the preview live ---")
+    # The first recorded action is the tap on the Studio tab, so a fresh live
+    # start on Home replays the same path. No dump runs on the live screen.
+    start_app(still=False)
+    time.sleep(2)
+    replay_live(REC["marks"])
+    measure_live_fps()
+
+    print("--- back to a still preview for the rest ---")
+    start_app(still=True)
+    time.sleep(2)
+    # The app comes back on the tab it was on, and the sheet keeps its place,
+    # so the pill row may be off the sheet. The screen title is the proof.
+    if find(text="Studio") is None:
+        video_tap("studio", "the Studio tab")
+        time.sleep(2)
+    expect(text="Studio", label="the Studio screen title")
+    print("on the Studio screen")
+'''
+
+new_middle = '''    print("--- put the effects back to the start state ---")
+    restore_effects(start_state)
+    print("effects before the live replay: " + describe(effect_state()))
+
+    # ---- The Studio tab, while the preview is still. The nav bar always
+    # shows the word "Studio", so the pill row of the open sheet is the proof
+    # that the tab really opened.
+    print("--- the Studio tab: to Library and back ---")
+    go("Library", marker_desc="Show Art")
+    go("Studio", marker_desc="Show Style")
+    time.sleep(2)
+    print("the Studio tab opened the sheet with its pill row")
+'''
+
+# uiautomator keeps the old file when it cannot reach an idle screen, so a
+# failed dump showed the previous screen and lied about where the app was.
+old_dump = '''def dump():
+    for _ in range(2):
+        adb("shell uiautomator dump /sdcard/ui.xml")
+        adb("pull /sdcard/ui.xml /tmp/ui.xml")
+        try:
+            return ET.parse("/tmp/ui.xml").getroot()
+        except Exception:
+            time.sleep(1)
+    return ET.Element("hierarchy")
+'''
+
+new_dump = '''def dump():
+    """Each try deletes both copies first, so an old dump can never pass."""
+    for _ in range(3):
+        adb("shell rm -f /sdcard/ui.xml")
+        adb("shell rm -f /tmp/ui.xml")
+        adb("shell uiautomator dump /sdcard/ui.xml")
+        adb("pull /sdcard/ui.xml /tmp/ui.xml")
+        try:
+            root = ET.parse("/tmp/ui.xml").getroot()
+            if len(list(root.iter("node"))) > 3:
+                return root
+        except Exception:
+            pass
+        time.sleep(1.5)
+    return ET.Element("hierarchy")
+'''
+
 old_tap = '''def tap_scrolled(desc, tries=8):
     """Taps a control that may sit below the fold of the sheet."""
     for _ in range(tries):
@@ -96,36 +171,6 @@ new_tap = '''def tap_scrolled(desc, tries=8):
     fail("could not reach the control: " + desc)
 '''
 
-# The nav bar always shows the word "Studio", so the title text proved nothing.
-# The pill row of the open sheet is the real proof that Studio is showing.
-old_tab = '''    if find(text="Studio") is None:
-        video_tap("studio", "the Studio tab")
-        time.sleep(2)
-    expect(text="Studio", label="the Studio screen title")
-'''
-
-new_tab = '''    for _ in range(4):
-        if find(desc="Show Style") is not None:
-            break
-        # A sleeping screen eats the first tap.
-        adb("shell input keyevent KEYCODE_WAKEUP")
-        time.sleep(0.5)
-        node = find(desc="Studio")
-        if node is not None:
-            tap_node(node, "the Studio tab")
-        else:
-            video_tap("studio", "the Studio tab")
-        time.sleep(3)
-    if find(desc="Show Style") is None:
-        # The sheet may be folded, so the pill row is below the fold.
-        handle = find(desc="Sheet handle")
-        if handle is not None:
-            tap_node(handle, "Sheet handle")
-            time.sleep(2)
-        scroll_sheet("down", 2)
-    expect(desc="Show Style", label="the Studio pill row")
-'''
-
 # The sheet footer can be folded away, and one tap on the handle folds it as
 # well as opening it. Try both, up to three times, before giving up.
 old_footer = '''    if find(text="Save preset") is None:
@@ -151,40 +196,10 @@ new_footer = '''    for _ in range(3):
         fail("the Save preset button is not on the sheet")
 '''
 
-# uiautomator keeps the old file when it cannot reach an idle screen, so a
-# failed dump showed the previous screen and lied about where the app was.
-old_dump = '''def dump():
-    for _ in range(2):
-        adb("shell uiautomator dump /sdcard/ui.xml")
-        adb("pull /sdcard/ui.xml /tmp/ui.xml")
-        try:
-            return ET.parse("/tmp/ui.xml").getroot()
-        except Exception:
-            time.sleep(1)
-    return ET.Element("hierarchy")
-'''
-
-new_dump = '''def dump():
-    """Each try deletes both copies first, so an old dump can never pass."""
-    for _ in range(6):
-        adb("shell rm -f /sdcard/ui.xml")
-        adb("shell rm -f /tmp/ui.xml")
-        adb("shell uiautomator dump /sdcard/ui.xml")
-        adb("pull /sdcard/ui.xml /tmp/ui.xml")
-        try:
-            root = ET.parse("/tmp/ui.xml").getroot()
-            if len(list(root.iter("node"))) > 3:
-                return root
-        except Exception:
-            pass
-        time.sleep(1.5)
-    return ET.Element("hierarchy")
-'''
-
 pairs = [
+    (old_middle, new_middle),
     (old_dump, new_dump),
     (old_tap, new_tap),
-    (old_tab, new_tab),
     (old_footer, new_footer),
     ('EFFECT_LABELS = ("scanlines", "glow")\n',
      'EFFECT_LABELS = ("scanlines", "glow")\n' + helpers),
@@ -194,8 +209,12 @@ pairs = [
      '    effect("vignette", "Vignette On", "Vignette strength slider")\n    print("effects at end: " + describe(effect_state()))\n    return taken, start_state\n'),
     ('    still_taken = style_steps()\n',
      '    still_taken, start_state = style_steps()\n'),
-    ('    print("--- the same steps with the preview live ---")\n',
-     '    print("--- put the effects back to the start state ---")\n    restore_effects(start_state)\n    print("effects before the live replay: " + describe(effect_state()))\n\n    print("--- the same steps with the preview live ---")\n'),
+    # The live replay, last of all. It starts on Home and plays the recorded
+    # taps back. Nothing after it may read the screen.
+    ('''    live_wallpaper_check()\n''',
+     '''    live_wallpaper_check()\n\n    # Leave Studio with the sheet open at its top, so the live replay starts\n    # where the still pass did.\n    print("--- open the sheet at its top for the live replay ---")\n    go("Studio", marker_desc="Show Style")\n    scroll_sheet("down", 3)\n    time.sleep(1)\n\n    # ---- Now the preview moves: the same style taps are played back with the\n    # preview live, and the pixels are checked after each one.\n    print("--- the same steps with the preview live ---")\n    start_app(still=False)\n    time.sleep(3)\n    # No dump may run here, so Home is reached with a tap on its tab.\n    video_tap("home", "the Home tab")\n    time.sleep(2)\n    replay_live(REC["marks"])\n    measure_live_fps()\n'''),
+    ('    print("video: to the Studio")\n',
+     '    print("video: to Home")\n    video_tap("home", "the Home tab")\n    time.sleep(1.5)\n    print("video: to the Studio")\n'),
 ]
 
 for old, new in pairs:
