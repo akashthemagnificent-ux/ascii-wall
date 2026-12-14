@@ -296,7 +296,9 @@ object Ui {
             setPadding(dp(context, Theme.S12), dp(context, Theme.S12), dp(context, Theme.S12), dp(context, Theme.S12))
             if (desc != null) contentDescription = desc
             isEnabled = enabled
-            setOnClickListener { if (enabled) onClick() }
+            // The view's own isEnabled blocks touches, so the listener must not
+            // keep the value it was built with: Undo and Redo start disabled.
+            setOnClickListener { onClick() }
         }
 
     /** The round accent "+" at the top right of the Library. */
