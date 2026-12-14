@@ -453,7 +453,10 @@ def caption_top():
 def live_wallpaper_check():
     """Asks the system to show our live wallpaper, taps its confirm button,
     then reads the style the service really applied. It tries three ways, so
-    a picker that ignores one intent is not read as a broken app."""
+    a picker that ignores one intent is not read as a broken app. On the
+    emulator only the chooser comes to the front, and its list fills late, so
+    the card of the wallpaper is tapped before the confirm button is looked
+    for."""
     print("wallpaper: asking the system to show the live wallpaper")
     tries = [
         (
@@ -477,71 +480,93 @@ def live_wallpaper_check():
         out = adb("shell dumpsys window | grep -E 'mCurrentFocus' | head -1")
         return " ".join(out.split())
 
+    def wait_front(seconds=12):
+        """Waits for a wallpaper window to take the focus."""
+        where = ""
+        for _ in range(max(1, seconds // 3)):
+            time.sleep(3)
+            where = front()
+            if "wallpaper" in where.lower():
+                return where
+        return ""
+
     shown = False
     for name, cmd in tries:
         print("wallpaper: opening " + name)
         said = " ".join(adb(cmd).split())
         print("wallpaper: am said: " + said[:160])
-        where = ""
-        for _ in range(6):
-            time.sleep(3)
-            where = front()
-            if "wallpaper" in where.lower():
-                print("wallpaper: the picker is in front: " + where)
-                shown = True
-                break
-        if shown:
+        where = wait_front()
+        if where:
+            print("wallpaper: the picker is in front: " + where)
+            shown = True
             break
         print("wallpaper: the picker is not in front: " + where)
 
-    if shown:
-        confirm = None
-        for _ in range(6):
-            confirm = find(text="Set wallpaper", contains=True)
-            if confirm is not None:
-                break
-            time.sleep(3)
-        if confirm is not None:
-            tap_node(confirm, "Set wallpaper")
-            print("wallpaper: tapped Set wallpaper")
-        else:
-            print("wallpaper: the picker shows no confirm button")
-    else:
+    if not shown:
         # Last way: the app's own button on Home.
         print("wallpaper: opening the picker from the app's own button")
         go("Home", marker_desc="Set as wallpaper")
         node = find(desc="Set as wallpaper", contains=True)
         if node is not None:
             tap_node(node, "Set as wallpaper")
-            shown = True
-            time.sleep(6)
-            confirm = find(text="Set wallpaper", contains=True)
-            if confirm is not None:
-                tap_node(confirm, "Set wallpaper")
-                print("wallpaper: tapped Set wallpaper")
+            where = wait_front()
+            shown = bool(where)
+            if shown:
+                print("wallpaper: the picker is in front: " + where)
         else:
             print("wallpaper: the app has no Set as wallpaper button")
 
-    # Give the service time to start and say what it drew.
-    time.sleep(6)
+    if shown:
+        confirm = find(text="Set wallpaper", contains=True)
+        if confirm is None:
+            # The chooser opens empty and fills a few seconds later, so wait
+            # for our card and open it before the confirm button is looked for.
+            card = wait_for(text="ASCII Wall", contains=True, timeout=24)
+            if card is not None:
+                tap_node(card, "the ASCII Wall card")
+                time.sleep(4)
+            else:
+                print("wallpaper: the chooser shows no card for this app")
+        confirm = wait_for(text="Set wallpaper", contains=True, timeout=20)
+        if confirm is not None:
+            tap_node(confirm, "Set wallpaper")
+            print("wallpaper: tapped Set wallpaper")
+            time.sleep(5)
+        else:
+            print("wallpaper: the wallpaper screen shows no confirm button")
+            where = " ".join(adb("shell dumpsys window | grep -E 'mCurrentFocus' | head -1").split())
+            print("wallpaper: the screen in front is: " + where)
+
     shot(step("wallpaper"))
+
+    # Give the service up to 30 s to start and say what it drew.
     log = adb("shell logcat -d -s AsciiWall:I")
-    tail = []
-    for _ in range(10):
-        tail = [line for line in log.splitlines() if "applied" in line][-3:]
+    tail = [line for line in log.splitlines() if "applied" in line][-3:]
+    for _ in range(9):
         if tail:
             break
         time.sleep(3)
         log = adb("shell logcat -d -s AsciiWall:I")
+        tail = [line for line in log.splitlines() if "applied" in line][-3:]
+
+    print("wallpaper: dumpsys wallpaper: " + " ".join(
+        adb("shell dumpsys wallpaper | grep -i asciiwall | head -3").split())[:240])
     with open(os.path.join(SHOTS["dir"], "wallpaper-log.txt"), "w") as f:
         f.write(log)
     if tail:
         for line in tail:
             print("wallpaper log: " + line.strip())
     else:
-        current = " ".join(adb("shell dumpsys wallpaper | grep -i asciiwall | head -3").split())
         print("WARNING: the wallpaper service logged no applied style")
-        print("wallpaper: dumpsys said: " + current[:240])
+
+    # The picker may still hold the screen, and the next step needs the app.
+    for _ in range(3):
+        if find(desc="Show Style") is not None:
+            return bool(tail)
+        print("wallpaper: the app is not in front, pressing Back")
+        adb("shell input keyevent 4")
+        time.sleep(2)
+    ensure_app(still=True)
     return bool(tail)
 
 
@@ -825,6 +850,7 @@ def main():
     shot(step("settings"))
 
     # ---- The wallpaper path: set it, then read what the service applied.
+    # The step brings the app back to the front when it is done.
     live_wallpaper_check()
 
     # Leave Studio with the sheet open at its top, so the live replay starts
