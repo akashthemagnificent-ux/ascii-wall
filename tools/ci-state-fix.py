@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Adds the effect-state reset to the walkthrough, so the live replay starts
-where the still pass started."""
+"""Patches the restored walkthrough, so the sheet scrolls both ways.
+
+Run: python3 tools/ci-state-fix.py tools/ci-walkthrough.py
+"""
 import io
 import sys
 
@@ -32,6 +34,9 @@ def effect_state():
             node = find_scrolled("%s %s" % (name, opt))
             if node is not None and node.get("selected") == "true":
                 state[name] = opt
+    # Reading the state scrolls the group to its end. Go back to the top, so
+    # the first switch of the group can be tapped.
+    scroll_sheet("down", 3)
     return state
 
 
@@ -55,7 +60,42 @@ def restore_effects(state):
 
 '''
 
+# The old tap_scrolled only ever scrolled one way, so a control that sat above
+# the open group could never be reached.
+old_tap = '''def tap_scrolled(desc, tries=8):
+    """Taps a control that may sit below the fold of the sheet."""
+    for _ in range(tries):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] > 1080 and b[3] < 2360 and b[3] - b[1] > 10:
+            tap_node(node, desc)
+            return True
+        scroll_sheet("up")
+    fail("could not reach the control: " + desc)
+'''
+
+new_tap = '''def tap_scrolled(desc, tries=8):
+    """Taps a control that may sit above or below the open group."""
+    last = "up"
+    for i in range(tries):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] > 1080 and b[3] < 2360 and b[3] - b[1] > 10:
+            tap_node(node, desc)
+            return True
+        if b and b[3] <= 1080:
+            last = "down"
+        elif b is None:
+            # Not on the screen at all: try one way, then the other.
+            last = "up" if i % 2 == 0 else "down"
+        else:
+            last = "up"
+        scroll_sheet(last)
+    fail("could not reach the control: " + desc)
+'''
+
 pairs = [
+    (old_tap, new_tap),
     ('EFFECT_LABELS = ("scanlines", "glow")\n',
      'EFFECT_LABELS = ("scanlines", "glow")\n' + helpers),
     ('    tap_desc("Show Effect")\n    time.sleep(1.5)\n',
@@ -70,7 +110,7 @@ pairs = [
 
 for old, new in pairs:
     if old not in s:
-        print("MISSING anchor: " + old.strip()[:50])
+        print("MISSING anchor: " + old.strip()[:60])
         raise SystemExit(1)
     s = s.replace(old, new, 1)
 
