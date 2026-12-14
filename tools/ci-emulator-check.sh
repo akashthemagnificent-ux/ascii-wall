@@ -3,14 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The walkthrough was cut down to a stub by mistake, so put the last full copy
-# back and apply the small effect-state fix.
+# The run uses tools/ci-walkthrough.py exactly as it is in the repo. Nothing is
+# restored and nothing is patched at run time.
 if [ "$(wc -l < tools/ci-walkthrough.py)" -lt 700 ]; then
-  echo "--- restoring tools/ci-walkthrough.py from ce80ff7 ---"
-  git fetch -q --unshallow 2>/dev/null || git fetch -q --depth=200 origin main
-  git show ce80ff7:tools/ci-walkthrough.py > tools/ci-walkthrough.py
-  python3 tools/ci-state-fix.py tools/ci-walkthrough.py
-  wc -l tools/ci-walkthrough.py
+  echo "tools/ci-walkthrough.py is a stub ($(wc -l < tools/ci-walkthrough.py) lines), so the run cannot go ahead"
+  exit 1
 fi
 
 mkdir -p ci-output
