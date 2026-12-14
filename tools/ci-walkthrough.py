@@ -3,22 +3,13 @@
 
 Every tap is found by looking at the real view tree with `uiautomator dump`,
 so a moved or resized control is still found. Coordinates are never written
-down by hand.
+down by hand. After every style step the preview area of the new picture is
+compared with the one before it (`tools/preview_diff.py`), and the run fails
+when the pixels did not change.
 
-Two things are checked, not just photographed:
-
-* after every style step the preview area of the new picture is compared with
-  the one before it (`tools/preview_diff.py`), and the run fails when the
-  pixels did not change;
-* after every tap the control or screen that should appear is looked for, so a
-  stale selector fails on its own step instead of killing a later one.
-
-The style steps run twice: first with the app started with `still`, where the
-preview draws one frame and stops, then with the preview live (the ticker is
-on). The still run is the strict one: nothing moves, so any change in the crop
-comes from the style alone. The live run plays the recorded taps back from a
-fresh start, because `uiautomator dump` waits for an animation to stop and
-never returns on a moving preview.
+The style steps run twice: once with the app started still, then with the
+preview live. The live run plays the recorded taps back, because a dump waits
+for an animation to stop and never returns on a moving preview.
 
 Usage: python3 tools/ci-walkthrough.py <output-dir>
 """
@@ -39,15 +30,10 @@ STEP = {"name": "start", "n": 0}
 SHOTS = {"dir": "ci-output"}
 
 # The style steps are recorded once, with the preview still, and then played
-# back with the preview live. A live screen cannot be read with uiautomator
-# (the dump waits for the animation to stop), so the taps are replayed from the
-# recorded positions instead of being searched for again.
+# back with the preview live, from the recorded positions.
 REC = {"on": False, "actions": [], "marks": []}
 
-# Points found while the preview is still. The video phase cannot read the
-# screen: uiautomator waits for an animation to stop, and a live preview never
-# stops. So every point the video needs is looked up once, with the preview
-# still, and kept here.
+# Points found while the preview is still, for the video phase.
 VIDEO = {}
 
 
@@ -188,8 +174,7 @@ def tap_expect(desc, then_desc=None, then_text=None, label=None):
 
 
 def go(tab, marker_desc=None, marker_text=None, tries=3):
-    """Moves to a tab and proves that tab is on the screen. A tap that lands
-    while the screen is still being laid out does nothing, so it is retried."""
+    """Moves to a tab and proves that tab is on the screen, with a retry."""
     for attempt in range(tries):
         node = find(desc=tab)
         if node is None:
@@ -239,10 +224,8 @@ def scroll_sheet(direction="up", times=1):
         time.sleep(1.8)
 
 
-# The sheet grows taller when a preset is saved, so a pill row that sat at
-# y=985 became "too high" for the old y>1080 test and the tap retried forever.
-# A control is reachable when it is fully inside the sheet, wherever the sheet
-# top is now.
+# The sheet grows taller when a preset is saved, so a control is reachable
+# only when it sits fully inside the sheet where the sheet top is now.
 SHEET_TOP_MIN = 640
 SHEET_BOTTOM_MAX = 2140
 
@@ -406,9 +389,7 @@ def restore_effects(state):
 
 def preview_diff(before, after, label, live=False):
     """Compares the preview area of two pictures and fails when it is the same.
-    A line or glow effect must show on the lit glyph strokes. A vignette must
-    darken the ring, and on a still preview it must leave the middle alone; a
-    live preview moves by itself, so there only the ring is the proof."""
+    A vignette must darken the ring and leave the middle alone."""
     step = label.split()[0]
     if step == "vignette":
         extra = " --vignette-ring" if live else " --vignette"
@@ -450,119 +431,103 @@ def caption_top():
     return b[1] if b else None
 
 
+def dump_once():
+    """One try, no retry, so a screen that never goes idle cannot cost three
+    timeouts."""
+    adb("shell rm -f /sdcard/ui.xml")
+    adb("shell uiautomator dump /sdcard/ui.xml")
+    adb("pull /sdcard/ui.xml /tmp/ui.xml")
+    try:
+        return ET.parse("/tmp/ui.xml").getroot()
+    except Exception:
+        return ET.Element("hierarchy")
+
+
+def tap_confirm(label, seconds=24):
+    """Waits for the confirm button of a wallpaper screen and taps it. The
+    button is the proof that a wallpaper screen is in front."""
+    end = time.time() + seconds
+    while time.time() < end:
+        for node in dump_once().iter("node"):
+            words = ((node.get("text") or "") + " " + (node.get("content-desc") or "")).lower()
+            b = bounds_of(node)
+            if "set" in words and "wallpaper" in words and b and b[3] - b[1] > 10:
+                print("wallpaper: the confirm button is on " + label)
+                tap_node(node, "Set wallpaper")
+                return True
+        time.sleep(2)
+    return False
+
+
 def live_wallpaper_check():
-    """Asks the system to show our live wallpaper, taps its confirm button,
-    then reads the style the service really applied. It tries three ways, so
-    a picker that ignores one intent is not read as a broken app. On the
-    emulator only the chooser comes to the front, and its list fills late, so
-    the card of the wallpaper is tapped before the confirm button is looked
-    for."""
+    """Shows our live wallpaper, taps its confirm button, then reads the style
+    the service really applied. The confirm button proves the screen, not
+    `dumpsys window`: on this emulator that command outran its limit and
+    printed nothing, so the run moved on while a picker was open. Only the
+    chooser comes up here, and its one row is drawn under the action bar.
+    """
     print("wallpaper: asking the system to show the live wallpaper")
+    intent = "shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER "
+    extra = "--es android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT " + WALLPAPER
     tries = [
-        (
-            "the picker for our service",
-            "shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER "
-            "--es android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT " + WALLPAPER,
-        ),
-        (
-            "the live picker screen",
-            "shell am start -n com.android.wallpaper.livepicker/.LiveWallpaperPreview "
-            "-a android.service.wallpaper.CHANGE_LIVE_WALLPAPER "
-            "--es android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT " + WALLPAPER,
-        ),
-        (
-            "the live wallpaper chooser",
-            "shell am start -a android.service.wallpaper.LIVE_WALLPAPER_CHOOSER",
-        ),
+        ("the picker for our service", intent + extra),
+        ("the live picker screen",
+         "shell am start -n com.android.wallpaper.livepicker/.LiveWallpaperPreview "
+         "-a android.service.wallpaper.CHANGE_LIVE_WALLPAPER " + extra),
+        ("the live wallpaper chooser",
+         "shell am start -a android.service.wallpaper.LIVE_WALLPAPER_CHOOSER"),
     ]
 
-    def front():
-        out = adb("shell dumpsys window | grep -E 'mCurrentFocus' | head -1")
-        return " ".join(out.split())
-
-    def wait_front(seconds=12):
-        """Waits for a wallpaper window to take the focus."""
-        where = ""
-        for _ in range(max(1, seconds // 3)):
-            time.sleep(3)
-            where = front()
-            if "wallpaper" in where.lower():
-                return where
-        return ""
-
-    shown = False
+    done = False
     for name, cmd in tries:
         print("wallpaper: opening " + name)
-        said = " ".join(adb(cmd).split())
-        print("wallpaper: am said: " + said[:160])
-        where = wait_front()
-        if where:
-            print("wallpaper: the picker is in front: " + where)
-            shown = True
+        print("wallpaper: am said: " + " ".join(adb(cmd).split())[:160])
+        if tap_confirm(name):
+            done = True
             break
-        print("wallpaper: the picker is not in front: " + where)
+        shot("wallpaper-%s.png" % name.replace(" ", "-"))
+        print("wallpaper: no confirm button on " + name)
 
-    if not shown:
+    if not done:
         # Last way: the app's own button on Home.
         print("wallpaper: opening the picker from the app's own button")
         go("Home", marker_desc="Set as wallpaper")
         node = find(desc="Set as wallpaper", contains=True)
         if node is not None:
             tap_node(node, "Set as wallpaper")
-            where = wait_front()
-            shown = bool(where)
-            if shown:
-                print("wallpaper: the picker is in front: " + where)
+            done = tap_confirm("the app's own button")
         else:
             print("wallpaper: the app has no Set as wallpaper button")
 
-    if shown:
-        confirm = find(text="Set wallpaper", contains=True)
-        if confirm is None:
-            # The chooser opens empty and fills a few seconds later, so wait
-            # for our card and open it before the confirm button is looked for.
-            card = wait_for(text="ASCII Wall", contains=True, timeout=24)
-            if card is not None:
-                tap_node(card, "the ASCII Wall card")
-                time.sleep(4)
-            else:
-                print("wallpaper: the chooser shows no card for this app")
-        confirm = wait_for(text="Set wallpaper", contains=True, timeout=20)
-        if confirm is not None:
-            tap_node(confirm, "Set wallpaper")
-            print("wallpaper: tapped Set wallpaper")
-            time.sleep(5)
-        else:
-            print("wallpaper: the wallpaper screen shows no confirm button")
-            where = " ".join(adb("shell dumpsys window | grep -E 'mCurrentFocus' | head -1").split())
-            print("wallpaper: the screen in front is: " + where)
-
+    time.sleep(6)
     shot(step("wallpaper"))
-
-    # Give the service up to 30 s to start and say what it drew.
-    log = adb("shell logcat -d -s AsciiWall:I")
-    tail = [line for line in log.splitlines() if "applied" in line][-3:]
-    for _ in range(9):
+    log = ""
+    tail = []
+    for _ in range(10):
+        log = adb("shell logcat -d -s AsciiWall:I")
+        tail = [line for line in log.splitlines() if "applied" in line][-3:]
         if tail:
             break
         time.sleep(3)
-        log = adb("shell logcat -d -s AsciiWall:I")
-        tail = [line for line in log.splitlines() if "applied" in line][-3:]
 
     print("wallpaper: dumpsys wallpaper: " + " ".join(
         adb("shell dumpsys wallpaper | grep -i asciiwall | head -3").split())[:240])
     with open(os.path.join(SHOTS["dir"], "wallpaper-log.txt"), "w") as f:
         f.write(log)
+    # The checks after the walkthrough grep the full log for the style, and it
+    # is only written now, so keep that copy current too.
+    with open(os.path.join(SHOTS["dir"], "logcat.txt"), "w") as f:
+        f.write(adb("shell logcat -d"))
     if tail:
         for line in tail:
             print("wallpaper log: " + line.strip())
     else:
         print("WARNING: the wallpaper service logged no applied style")
 
-    # The picker may still hold the screen, and the next step needs the app.
     for _ in range(3):
-        if find(desc="Show Style") is not None:
-            return bool(tail)
+        here = any(n.get("content-desc") == "Show Style" for n in dump_once().iter("node"))
+        if here:
+            break
         print("wallpaper: the app is not in front, pressing Back")
         adb("shell input keyevent 4")
         time.sleep(2)
@@ -604,8 +569,8 @@ def style_steps():
     time.sleep(1.5)
     start_state = effect_state()
     print("effects at start: " + describe(start_state))
-    # Scanlines and glow are on by default, so both are turned off first: the
-    # baseline is a plain picture, and every effect after it is a real change.
+    # Scanlines and glow are on by default, so both go off first: every effect
+    # after the baseline is then a real change.
     tap_switch("Scanlines Off")
     remember("scan", "Scanlines Off")
     tap_switch("Glow Off")
@@ -708,8 +673,7 @@ def main():
     time.sleep(2)
     expect(text="Duplicate", label="the built-in long-press sheet")
     shot(step("sheet-builtin"))
-    # The accent Close button closes the sheet and keeps the app in front.
-    # Back would close the app itself, and end the walkthrough.
+    # The accent Close button keeps the app in front. Back would close the app.
     tap_expect("Close", then_desc="Show Art", label="Close")
     time.sleep(1)
 
@@ -850,7 +814,6 @@ def main():
     shot(step("settings"))
 
     # ---- The wallpaper path: set it, then read what the service applied.
-    # The step brings the app back to the front when it is done.
     live_wallpaper_check()
 
     # Leave Studio with the sheet open at its top, so the live replay starts
