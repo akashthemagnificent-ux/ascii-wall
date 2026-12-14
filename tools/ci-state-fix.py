@@ -268,6 +268,8 @@ pairs = [
 '''),
     ('    print("video: to the Studio")\n',
      '    print("video: to Home")\n    video_tap("home", "the Home tab")\n    time.sleep(1.5)\n    print("video: to the Studio")\n'),
+    ('    go("Settings", marker_text="Performance")\n',
+     '    go("Settings", marker_text="PERFORMANCE")\n'),
 ]
 
 for old, new in pairs:
