@@ -18,43 +18,57 @@ mkdir -p ci-output
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 # Keep the screen awake and past the lock screen.
-adb shell wm dismiss-keyguard || true
-adb shell input keyevent 82 || true
-adb shell svc power stayon true || true
+timeout 30 adb shell wm dismiss-keyguard || true
+timeout 30 adb shell input keyevent 82 || true
+timeout 30 adb shell svc power stayon true || true
 
 # Close anything another app left open. The launcher sometimes shows an ANR
 # dialog, and that dialog would sit on top of our picture.
-adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-adb shell input keyevent 4 || true
+timeout 30 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+timeout 30 adb shell input keyevent 4 || true
 
-adb logcat -c || true
+timeout 30 adb logcat -c || true
 
 # Drop the Sheet peek state: the app starts with the sheet collapsed.
 # Open it, then every step of the run works on an open sheet.
-adb shell run-as com.ash.asciiwall sh -c "cat /sdcard/peek.txt" 2>/dev/null | head -1 | cut -c1-3 | grep -q yes || true
-adb shell input tap 540 1560 || true
+timeout 30 adb shell run-as com.ash.asciiwall sh -c "cat /sdcard/peek.txt" 2>/dev/null | head -1 | cut -c1-3 | grep -q yes || true
+timeout 30 adb shell input tap 540 1560 || true
 sleep 2
-adb shell am start -W -n com.ash.asciiwall/.MainActivity
 
-# Wait until our own window is the focused one. Press Back on any ANR dialog.
+# Plain start, never "am start -W": -W waits for the first frame for ever when
+# the app stops drawing, and that hung the whole check for 40 minutes.
+echo "--- starting the app ---"
+timeout 90 adb shell am start -n com.ash.asciiwall/.MainActivity || true
+
+# Wait until our own window is the focused one. Every adb call has its own
+# timeout, because "dumpsys window" can take a minute on a slow emulator.
 focus=""
-for i in $(seq 1 30); do
-  focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 || true)
+for i in $(seq 1 12); do
+  focus=$(timeout 25 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1 || true)
   case "$focus" in
     *com.ash.asciiwall*) break ;;
   esac
   if echo "$focus" | grep -qiE 'not responding|Application Not Responding'; then
     echo "Dialog in front, pressing Back: $focus"
-    adb shell input keyevent 4 || true
+    timeout 30 adb shell input keyevent 4 || true
   fi
-  sleep 2
+  sleep 3
 done
 echo "focus after start: $focus"
+if ! echo "$focus" | grep -q com.ash.asciiwall; then
+  echo "The app window never came to the front."
+  timeout 30 adb shell pidof com.ash.asciiwall || echo "the app process is not running"
+  timeout 40 adb logcat -d > ci-output/logcat-start.txt || true
+  timeout 40 adb logcat -d -b crash > ci-output/crash-start.txt || true
+  grep -A 20 "FATAL EXCEPTION" ci-output/logcat-start.txt || true
+  timeout 40 adb exec-out screencap -p > ci-output/screen-not-our-app.png || true
+  exit 1
+fi
 
 # Give the preview time to build and draw.
 sleep 10
 
-focus=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 || true)
+focus=$(timeout 25 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1 || true)
 echo "focus before screenshot: $focus"
 case "$focus" in
   *com.ash.asciiwall*)
@@ -62,7 +76,7 @@ case "$focus" in
     ;;
   *)
     echo "The app window is not in front, so the screenshot would not show it."
-    adb exec-out screencap -p > ci-output/screen-not-our-app.png || true
+    timeout 40 adb exec-out screencap -p > ci-output/screen-not-our-app.png || true
     exit 1
     ;;
 esac
