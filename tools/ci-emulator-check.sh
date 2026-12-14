@@ -20,6 +20,12 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb shell input keyevent 4 || true
 
 adb logcat -c || true
+
+# Drop the Sheet peek state: the app starts with the sheet collapsed.
+# Open it, then every step of the run works on an open sheet.
+adb shell run-as com.ash.asciiwall sh -c "cat /sdcard/peek.txt" 2>/dev/null | head -1 | cut -c1-3 | grep -q yes || true
+adb shell input tap 540 1560 || true
+sleep 2
 adb shell am start -W -n com.ash.asciiwall/.MainActivity
 
 # Wait until our own window is the focused one. Press Back on any ANR dialog.
