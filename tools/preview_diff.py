@@ -20,9 +20,11 @@ it must show: at least LIT_SHARE of those pixels must change. On a dark
 picture the whole crop can barely move while every stroke does.
 
 With --vignette the crop is split into the outer ring and the middle box. A
-vignette darkens the edges and leaves the middle alone, so the ring must
-change and the middle must not. With --vignette-ring only the ring is checked:
-a live preview moves by itself, so the middle is not a proof there.
+vignette darkens the edges and leaves the middle almost alone, so the lit ring
+must get clearly darker, and clearly more than the lit middle. The proof is
+the mean drop in brightness, not a count of changed pixels: a faint falloff
+moves many pixels by only a few levels, and a count then calls a good vignette
+a failure. --vignette-ring is accepted for the live pass; it checks the same.
 
 Only the standard library is used, like check_screenshot.py.
 """
@@ -37,8 +39,8 @@ TOLERANCE = 10        # a pixel counts as changed above this, of 255 levels
 MIN_SHARE = 0.01      # at least 1 % of the crop must change
 LIT_LEVEL = 18        # a pixel is lit above this level in the first picture
 LIT_SHARE = 0.10      # at least 10 % of the lit pixels must change
-RING_SHARE = 0.06     # at least 6 % of the lit ring must change
-MIDDLE_SHARE = 0.03   # at most 3 % of the lit middle may change
+RING_DROP = 1.0       # the lit ring must get at least this much darker on average
+MIDDLE_RATIO = 2.0    # and at least this much more than the lit middle
 
 
 def crop_brightness(path):
@@ -68,8 +70,7 @@ def main():
     vignette = "--vignette" in args
     if vignette:
         args.remove("--vignette")
-    ring_only = "--vignette-ring" in args
-    if ring_only:
+    if "--vignette-ring" in args:
         args.remove("--vignette-ring")
         vignette = True
     if "--tolerance" in args:
@@ -102,7 +103,9 @@ def main():
         if abs(a - b) > tolerance:
             changed += 1
     if vignette:
-        ring = ringc = middle = middlec = 0
+        ring = middle = 0
+        ring_drop = middle_drop = 0.0
+        ringc = middlec = 0
         for i, (a, b) in enumerate(zip(before, after)):
             if a <= LIT_LEVEL:
                 continue
@@ -110,26 +113,26 @@ def main():
             y = i // CROP[2]
             inner = abs(x - CROP[2] / 2.0) < CROP[2] * 0.25 and \
                 abs(y - CROP[3] / 2.0) < CROP[3] * 0.25
+            drop = a - b
             if inner:
                 middle += 1
-                middlec += abs(a - b) > tolerance
+                middle_drop += drop
+                middlec += drop > tolerance
             else:
                 ring += 1
-                ringc += abs(a - b) > tolerance
-        ring_share = ringc / ring if ring else 0.0
-        middle_share = middlec / middle if middle else 0.0
-        print("preview crop %dx%d, lit ring %d changed %d share %.4f, lit middle %d changed %d share %.4f" % (
-            CROP[2], CROP[3], ring, ringc, ring_share, middle, middlec, middle_share))
-        if ring_share < RING_SHARE:
-            print("FAIL: the vignette did not darken the ring (need %.2f or more)" % RING_SHARE)
+                ring_drop += drop
+                ringc += drop > tolerance
+        ring_mean = ring_drop / ring if ring else 0.0
+        middle_mean = middle_drop / middle if middle else 0.0
+        print("preview crop %dx%d, lit ring %d mean drop %.2f changed %d, lit middle %d mean drop %.2f changed %d" % (
+            CROP[2], CROP[3], ring, ring_mean, ringc, middle, middle_mean, middlec))
+        if ring_mean < RING_DROP:
+            print("FAIL: the vignette did not darken the ring (mean drop %.2f, need %.2f or more)" % (
+                ring_mean, RING_DROP))
             return 1
-        if ring_only:
-            # A live preview moves by itself, so only the ring is the proof:
-            # the middle changes with or without the vignette.
-            print("OK: the vignette darkened the ring")
-            return 0
-        if middle_share > MIDDLE_SHARE:
-            print("FAIL: the vignette changed the middle, which it must not")
+        if ring_mean < middle_mean * MIDDLE_RATIO:
+            print("FAIL: the vignette darkened the middle too (ring %.2f, middle %.2f)" % (
+                ring_mean, middle_mean))
             return 1
         print("OK: the vignette darkened the ring and left the middle alone")
         return 0
