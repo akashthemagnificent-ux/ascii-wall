@@ -196,13 +196,12 @@ class AppShell(context: Context) : FrameLayout(context) {
     fun commitStyle(next: Style, label: String) {
         val current = repo.style()
         if (next == current) return
-        if (undoLabel.isNotEmpty()) {
-            undoStack.add(current)
-            undoLabels.add(undoLabel)
-            if (undoStack.size > historyLimit) {
-                undoStack.removeAt(0)
-                undoLabels.removeAt(0)
-            }
+        // Every change is undoable, including the first one and a preset.
+        undoStack.add(current)
+        undoLabels.add(if (undoLabel.isEmpty()) label else undoLabel)
+        if (undoStack.size > historyLimit) {
+            undoStack.removeAt(0)
+            undoLabels.removeAt(0)
         }
         undoLabel = label
         redoStack.clear()
@@ -242,10 +241,9 @@ class AppShell(context: Context) : FrameLayout(context) {
     val canRedo: Boolean get() = redoStack.isNotEmpty()
 
     fun applyPreset(preset: Preset) {
-        undoStack.clear()
-        redoStack.clear()
-        applyStyle(preset.style)
         repo.defaultPreset = preset.name
+        // A preset is a change like any other, so it can be undone.
+        commitStyle(preset.style, "preset " + preset.name)
     }
 
     fun resetAll() {
