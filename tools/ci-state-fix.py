@@ -104,11 +104,25 @@ old_tab = '''    if find(text="Studio") is None:
     expect(text="Studio", label="the Studio screen title")
 '''
 
-new_tab = '''    for _ in range(3):
+new_tab = '''    for _ in range(4):
         if find(desc="Show Style") is not None:
             break
-        video_tap("studio", "the Studio tab")
-        time.sleep(2)
+        # A sleeping screen eats the first tap.
+        adb("shell input keyevent KEYCODE_WAKEUP")
+        time.sleep(0.5)
+        node = find(desc="Studio")
+        if node is not None:
+            tap_node(node, "the Studio tab")
+        else:
+            video_tap("studio", "the Studio tab")
+        time.sleep(3)
+    if find(desc="Show Style") is None:
+        # The sheet may be folded, so the pill row is below the fold.
+        handle = find(desc="Sheet handle")
+        if handle is not None:
+            tap_node(handle, "Sheet handle")
+            time.sleep(2)
+        scroll_sheet("down", 2)
     expect(desc="Show Style", label="the Studio pill row")
 '''
 
@@ -137,7 +151,38 @@ new_footer = '''    for _ in range(3):
         fail("the Save preset button is not on the sheet")
 '''
 
+# uiautomator keeps the old file when it cannot reach an idle screen, so a
+# failed dump showed the previous screen and lied about where the app was.
+old_dump = '''def dump():
+    for _ in range(2):
+        adb("shell uiautomator dump /sdcard/ui.xml")
+        adb("pull /sdcard/ui.xml /tmp/ui.xml")
+        try:
+            return ET.parse("/tmp/ui.xml").getroot()
+        except Exception:
+            time.sleep(1)
+    return ET.Element("hierarchy")
+'''
+
+new_dump = '''def dump():
+    """Each try deletes both copies first, so an old dump can never pass."""
+    for _ in range(6):
+        adb("shell rm -f /sdcard/ui.xml")
+        adb("shell rm -f /tmp/ui.xml")
+        adb("shell uiautomator dump /sdcard/ui.xml")
+        adb("pull /sdcard/ui.xml /tmp/ui.xml")
+        try:
+            root = ET.parse("/tmp/ui.xml").getroot()
+            if len(list(root.iter("node"))) > 3:
+                return root
+        except Exception:
+            pass
+        time.sleep(1.5)
+    return ET.Element("hierarchy")
+'''
+
 pairs = [
+    (old_dump, new_dump),
     (old_tap, new_tap),
     (old_tab, new_tab),
     (old_footer, new_footer),
