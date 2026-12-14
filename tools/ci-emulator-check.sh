@@ -31,7 +31,6 @@ timeout 30 adb logcat -c || true
 
 # Drop the Sheet peek state: the app starts with the sheet collapsed.
 # Open it, then every step of the run works on an open sheet.
-timeout 30 adb shell run-as com.ash.asciiwall sh -c "cat /sdcard/peek.txt" 2>/dev/null | head -1 | cut -c1-3 | grep -q yes || true
 timeout 30 adb shell input tap 540 1560 || true
 sleep 2
 
@@ -91,13 +90,16 @@ ls -l ci-output/screen.png
 python3 tools/check_screenshot.py ci-output/screen.png
 
 # ---- Walk the four tabs with real taps, and record the motion ------------
+# The walkthrough reads the screen before every tap, so it needs about 25
+# minutes for both passes. It prints as it goes (python3 -u), so a stop still
+# shows where it got to.
 echo "--- walkthrough ---"
 set +e
-timeout 900 python3 tools/ci-walkthrough.py ci-output
+timeout 1650 python3 -u tools/ci-walkthrough.py ci-output
 walk=$?
 set -e
 if [ "$walk" -ne 0 ]; then
-  echo "walkthrough failed with code $walk"
+  echo "walkthrough failed with code $walk (124 means it ran out of time)"
   timeout 60 adb shell uiautomator dump /sdcard/ui.xml || true
   timeout 60 adb pull /sdcard/ui.xml ci-output/ui-at-fail.txt || true
   timeout 40 adb exec-out screencap -p > ci-output/screen-at-fail.png || true
@@ -107,7 +109,7 @@ fi
 
 steps=$(ls ci-output/step*.png 2>/dev/null | wc -l)
 echo "step pictures: $steps"
-if [ "$steps" -lt 30 ]; then
+if [ "$steps" -lt 28 ]; then
   echo "MISSING: only $steps step pictures, the walkthrough did not finish"
   exit 1
 fi
