@@ -579,6 +579,19 @@ def main():
         time.sleep(2)
     expect(text="Studio", label="the Studio screen title")
     print("on the Studio screen")
+    if find(text="Save preset") is None:
+        # The sheet may be collapsed (the dynamics handle area). Tilt it open.
+        h = find(desc="Sheet handle")
+        if h is not None:
+            tap_node(h, "Sheet handle")
+            time.sleep(1.5)
+        # If it still isn't there, scroll the sheet up and try once more.
+        if find(text="Save preset") is None:
+            scroll_sheet("up")
+            time.sleep(1.0)
+        if find(text="Save preset") is None:
+            fail("the Save preset button is not on the sheet")
+    scroll_sheet("down", 3)
 
     # ---- Save the look as a preset, then apply it from the Library.
     # The sheet may come back folded, so open it before the footer is used.
