@@ -37,11 +37,12 @@ def effect_state():
     # Reading the state scrolls the group to its end. Go back to the top, so
     # the first switch of the group can be tapped.
     scroll_sheet("down", 3)
+    state["_top"] = "yes"
     return state
 
 
 def describe(state):
-    return ", ".join("%s %s" % (k.lower(), v.lower()) for k, v in state.items())
+    return ", ".join("%s %s" % (k.lower(), v.lower()) for k, v in state.items() if k != "_top")
 
 
 def restore_effects(state):
@@ -57,6 +58,7 @@ def restore_effects(state):
             continue
         tap_switch(desc)
         print("restored " + desc)
+    scroll_sheet("down", 3)
 
 '''
 
@@ -94,8 +96,51 @@ new_tap = '''def tap_scrolled(desc, tries=8):
     fail("could not reach the control: " + desc)
 '''
 
+# The nav bar always shows the word "Studio", so the title text proved nothing.
+# The pill row of the open sheet is the real proof that Studio is showing.
+old_tab = '''    if find(text="Studio") is None:
+        video_tap("studio", "the Studio tab")
+        time.sleep(2)
+    expect(text="Studio", label="the Studio screen title")
+'''
+
+new_tab = '''    for _ in range(3):
+        if find(desc="Show Style") is not None:
+            break
+        video_tap("studio", "the Studio tab")
+        time.sleep(2)
+    expect(desc="Show Style", label="the Studio pill row")
+'''
+
+# The sheet footer can be folded away, and one tap on the handle folds it as
+# well as opening it. Try both, up to three times, before giving up.
+old_footer = '''    if find(text="Save preset") is None:
+        handle = find(desc="Sheet handle")
+        if handle is not None:
+            tap_node(handle, "Sheet handle")
+            time.sleep(1.5)
+    scroll_sheet("down", 3)
+    if find(text="Save preset") is None:
+        fail("the Save preset button is not on the sheet")
+'''
+
+new_footer = '''    for _ in range(3):
+        if find(text="Save preset") is not None or find(desc="Save preset") is not None:
+            break
+        handle = find(desc="Sheet handle")
+        if handle is None:
+            break
+        tap_node(handle, "Sheet handle")
+        time.sleep(1.5)
+    scroll_sheet("down", 3)
+    if find(text="Save preset") is None and find(desc="Save preset") is None:
+        fail("the Save preset button is not on the sheet")
+'''
+
 pairs = [
     (old_tap, new_tap),
+    (old_tab, new_tab),
+    (old_footer, new_footer),
     ('EFFECT_LABELS = ("scanlines", "glow")\n',
      'EFFECT_LABELS = ("scanlines", "glow")\n' + helpers),
     ('    tap_desc("Show Effect")\n    time.sleep(1.5)\n',
