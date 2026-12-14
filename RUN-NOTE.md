@@ -1,2 +1,3 @@
-Piece 3b. The emulator script opens the Sheet dynamics handle before the
-run, so the run starts on an open sheet and Save preset is reachable.
+Piece 3b. After the live run the sheet may open in the dynamics-peek
+state, so Save preset is looked for and the handle is tapped to open it
+before the save flow.
