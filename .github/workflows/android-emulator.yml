@@ -57,6 +57,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      - name: Install ffmpeg, so the motion frames can be cut
+        id: ffmpeg
+        run: |
+          # The walkthrough cuts three frames out of the recorded video, and
+          # ffmpeg is not on every runner image.
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          command -v ffmpeg
+          ffmpeg -version | head -1 || true
+          ffprobe -version | head -1 || true
+
       - name: Boot the emulator, install, screenshot
         id: emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -84,6 +97,7 @@ jobs:
             echo "kvm: ${{ steps.kvm.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
             echo "emulator: ${{ steps.emulator.outcome }}"
+            echo "ffmpeg: ${{ steps.ffmpeg.outcome }}"
             echo "--- runner ---"
             uname -a
             ls -l /dev/kvm || echo "no /dev/kvm here"
