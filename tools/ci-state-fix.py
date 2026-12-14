@@ -209,8 +209,28 @@ new_footer = '''    for _ in range(3):
         fail("the Save preset button is not on the sheet")
 '''
 
+# The name field opens with a default name ("Look 1"). Typing after it made
+# "Look 1LOOK1", so the saved preset was never found by its name. Clear the
+# field first, then type, then read it back.
+old_name = '''    adb("shell input keyevent KEYCODE_MOVE_END")
+    adb("shell input text LOOK1")
+    time.sleep(1)
+'''
+
+new_name = '''    adb("shell input keyevent KEYCODE_MOVE_END")
+    for _ in range(16):
+        adb("shell input keyevent KEYCODE_DEL")
+    adb("shell input text LOOK1")
+    time.sleep(1)
+    field = find(desc="Preset name")
+    if field is None or field.get("text") != "LOOK1":
+        fail("the preset name field does not read LOOK1")
+    print("the preset name field reads LOOK1")
+'''
+
 pairs = [
     (old_middle, new_middle),
+    (old_name, new_name),
     (old_dump, new_dump),
     (old_tap, new_tap),
     (old_footer, new_footer),
