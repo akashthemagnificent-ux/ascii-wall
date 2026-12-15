@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * Settings: four sections, each row a real control. The values sit on the
@@ -14,6 +15,9 @@ import android.widget.LinearLayout
 class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
 
     private val body = LinearLayout(context).apply { orientation = VERTICAL }
+
+    private var playlistLive: TextView? = null
+    private var scheduleLive: TextView? = null
 
     private val repo get() = host.repo
 
@@ -40,6 +44,23 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
         perf.row("Quality", qualityName()) { qualitySheet() }
         perf.note("Draft is lighter on the battery. Fine uses the most cells.")
 
+        // ---- Playback
+        val play = section("Playback")
+        play.row(
+            "Playlist",
+            if (repo.playlistOn) {
+                "${Playlist.label(repo.playlistEvery)} · " +
+                    if (repo.playlistMode == "order") "In order" else "Shuffle"
+            } else "Off"
+        ) { playlistSheet() }
+        playlistLive = play.liveLine("Playlist live")
+        play.row(
+            "Schedule",
+            if (repo.schedOn) Schedule.range(repo.schedDayStart, repo.schedDayEnd) else "Off"
+        ) { scheduleSheet() }
+        scheduleLive = play.liveLine("Schedule live")
+        play.note("The playlist and the schedule change which art the wallpaper shows.")
+
         // ---- Defaults
         val defaults = section("Defaults")
         defaults.row(
@@ -62,6 +83,30 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
         about.info("Version", versionName())
         about.row("Sample pack", "${Art.builtIn.size} samples") { restoreSamples() }
         about.row("Reset app", "Erase all") { resetSheet() }
+        refreshLive()
+    }
+
+    /** The small live line under the Playlist and Schedule rows. Text only. */
+    fun refreshLive() {
+        playlistLive?.let { line ->
+            if (repo.playlistOn) {
+                val last = repo.entryById(repo.playlistLast)
+                line.text = "PLAYLIST · STEP ${repo.playlistStep} · ${last?.name ?: "READY"}"
+                line.visibility = View.VISIBLE
+            } else {
+                line.visibility = View.GONE
+            }
+        }
+        scheduleLive?.let { line ->
+            if (repo.schedOn) {
+                val hour = Schedule.hourNow(repo)
+                val art = Schedule.artFor(repo, hour)
+                line.text = "SCHEDULE · HOUR $hour · ${art?.name ?: "NONE"}"
+                line.visibility = View.VISIBLE
+            } else {
+                line.visibility = View.GONE
+            }
+        }
     }
 
     private fun qualityName(): String = when {
@@ -134,6 +179,21 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
         ))
     }
 
+    /** A small accent line inside a section, hidden until it has something to say. */
+    private fun Section.liveLine(desc: String): TextView {
+        val line = Ui.text(context, "", Theme.CAPTION, Theme.ACCENT, mono = true, spacing = Theme.TRACK).apply {
+            contentDescription = desc
+            visibility = View.GONE
+            setPadding(
+                Ui.dp(context, Theme.S16), 0, Ui.dp(context, Theme.S16), Ui.dp(context, Theme.S12)
+            )
+        }
+        column.addView(line, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        return line
+    }
+
     private fun Section.note(text: String) {
         column.addView(Ui.muted(context, text).apply {
             setPadding(
@@ -144,6 +204,141 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
     }
 
     // ---------------------------------------------------------------- sheets
+
+    /** One tappable choice row with a check on the chosen one. */
+    private fun choiceRow(label: String, chosen: Boolean, desc: String, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(
+                Ui.dp(context, Theme.S4), 0, Ui.dp(context, Theme.S8), 0
+            )
+            isClickable = true
+            contentDescription = desc
+            background = Ui.pressable(context, android.graphics.Color.TRANSPARENT, null, Theme.R_CARD)
+            setOnClickListener { onClick() }
+        }
+        row.addView(
+            Ui.text(context, label, Theme.BODY, if (chosen) Theme.ACCENT else Theme.TEXT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        if (chosen) row.addView(Ui.text(context, "✓", Theme.BODY, Theme.ACCENT, medium = true))
+        return row
+    }
+
+    private fun playlistSheet() {
+        host.showSheet("Playlist", "Change the wallpaper art on a timer.") { body ->
+            body.addView(Ui.caption(context, "Playlist").apply {
+                setPadding(0, Ui.dp(context, Theme.S8), 0, Ui.dp(context, Theme.S8))
+            })
+            body.addView(
+                Ui.Segmented(
+                    context, listOf("Off", "On"), if (repo.playlistOn) 1 else 0, "Playlist"
+                ) { index ->
+                    repo.playlistOn = index == 1
+                    if (repo.playlistOn) {
+                        repo.playlistLast = ""
+                        host.startPlaylistTicker()
+                    } else {
+                        host.stopPlaylistTicker()
+                    }
+                    rebuild()
+                    host.home.refresh()
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.SEG_H)
+                )
+            )
+            body.addView(Ui.caption(context, "Every").apply {
+                setPadding(0, Ui.dp(context, Theme.S16), 0, Ui.dp(context, Theme.S4))
+            })
+            Prefs.PLAYLIST_EVERY.forEach { seconds ->
+                body.addView(choiceRow(
+                    Playlist.label(seconds), repo.playlistEvery == seconds, "Every ${Playlist.label(seconds)}"
+                ) {
+                    repo.playlistEvery = seconds
+                    host.startPlaylistTicker()
+                    rebuild()
+                    playlistSheet()
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.TOUCH)
+                ))
+            }
+            body.addView(Ui.caption(context, "Order").apply {
+                setPadding(0, Ui.dp(context, Theme.S16), 0, Ui.dp(context, Theme.S8))
+            })
+            body.addView(
+                Ui.Segmented(
+                    context, listOf("Shuffle", "In order"),
+                    if (repo.playlistMode == "order") 1 else 0, "Mode"
+                ) { index ->
+                    repo.playlistMode = if (index == 0) "shuffle" else "order"
+                    rebuild()
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.SEG_H)
+                )
+            )
+        }
+    }
+
+    private fun scheduleSheet() {
+        host.showSheet("Schedule", "One art for the day, one for the night.") { body ->
+            body.addView(Ui.caption(context, "Schedule").apply {
+                setPadding(0, Ui.dp(context, Theme.S8), 0, Ui.dp(context, Theme.S8))
+            })
+            body.addView(
+                Ui.Segmented(
+                    context, listOf("Off", "On"), if (repo.schedOn) 1 else 0, "Schedule"
+                ) { index ->
+                    repo.schedOn = index == 1
+                    if (repo.schedOn) host.applySchedule()
+                    rebuild()
+                    host.home.refresh()
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.SEG_H)
+                )
+            )
+            body.addView(menuRow(context, "Day art", repo.artName(repo.schedDayArt)) {
+                artPickSheet("Day art", true)
+            })
+            body.addView(menuRow(context, "Night art", repo.artName(repo.schedNightArt)) {
+                artPickSheet("Night art", false)
+            })
+            body.addView(menuRow(context, "Day starts", hourText(repo.schedDayStart)) {
+                repo.schedDayStart = (repo.schedDayStart + 1) % 24
+                if (repo.schedOn) host.applySchedule()
+                rebuild()
+                scheduleSheet()
+            })
+            body.addView(menuRow(context, "Day ends", hourText(repo.schedDayEnd)) {
+                repo.schedDayEnd = (repo.schedDayEnd + 1) % 24
+                if (repo.schedOn) host.applySchedule()
+                rebuild()
+                scheduleSheet()
+            })
+        }
+    }
+
+    private fun artPickSheet(title: String, day: Boolean) {
+        host.showSheet(title, "The art the schedule shows in this range.") { body ->
+            repo.ordered().forEach { entry ->
+                val chosen = if (day) repo.schedDayArt == entry.spec else repo.schedNightArt == entry.spec
+                body.addView(choiceRow(entry.name, chosen, "Pick ${entry.name}") {
+                    if (day) repo.schedDayArt = entry.spec else repo.schedNightArt = entry.spec
+                    host.dismissSheet()
+                    if (repo.schedOn) host.applySchedule()
+                    rebuild()
+                    host.library.refresh()
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.TOUCH)
+                ))
+            }
+        }
+    }
+
+    private fun hourText(hour: Int): String = String.format(java.util.Locale.US, "%02d:00", hour)
 
     private fun fpsSheet() {
         host.showSheet("Frame rate", "The most frames the wallpaper draws each second.") { body ->
@@ -159,7 +354,8 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
     }
 
     private fun qualitySheet() {
-        host.showSheet("Quality", "How many cells the picture is drawn with.") { body ->
+        host.showSheet("Quality", "How many cells the picture is drawn with.") {
+            body ->
             listOf("Draft" to 90, "High" to 140, "Fine" to 190).forEach { (label, columns) ->
                 body.addView(menuRow(context, label, "$columns col") {
                     host.dismissSheet()
