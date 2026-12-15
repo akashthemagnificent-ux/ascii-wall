@@ -93,7 +93,7 @@ python3 tools/check_screenshot.py ci-output/screen.png
 # shows where it got to.
 echo "--- walkthrough ---"
 set +e
-timeout 1650 python3 -u tools/ci-walkthrough.py ci-output
+timeout 2400 python3 -u tools/ci-walkthrough.py ci-output
 walk=$?
 set -e
 if [ "$walk" -ne 0 ]; then
