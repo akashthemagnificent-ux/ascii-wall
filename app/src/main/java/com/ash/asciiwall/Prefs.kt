@@ -2,6 +2,7 @@ package com.ash.asciiwall
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
@@ -42,7 +43,26 @@ object Prefs {
     const val KEY_VIG = "vignette_amount"
     const val KEY_START_ART = "start_art"
     const val KEY_DEFAULT_PRESET = "default_preset"
+    const val KEY_ORDER = "order"             // JSON list of library item ids, in order
+    const val KEY_PINNED = "pinned"           // newline list of pinned item ids
+    const val KEY_PLAYLIST_ON = "playlist_on"
+    const val KEY_PLAYLIST_EVERY = "playlist_every"   // seconds
+    const val KEY_PLAYLIST_MODE = "playlist_mode"     // "shuffle" or "order"
+    const val KEY_PLAYLIST_STEP = "playlist_step"     // changes made so far
+    const val KEY_PLAYLIST_LAST = "playlist_last"     // id of the last item shown
+    const val KEY_SCHED_ON = "sched_on"
+    const val KEY_SCHED_DAY_START = "sched_day_start" // hour, 0..23
+    const val KEY_SCHED_DAY_END = "sched_day_end"     // hour, 1..24
+    const val KEY_SCHED_DAY_ART = "sched_day_art"     // spec
+    const val KEY_SCHED_NIGHT_ART = "sched_night_art" // spec
+    const val KEY_DEBUG_HOUR = "debug_hour"           // -1 = off, debug builds only
     const val DEFAULT_ART = "builtin:1"
+
+    /** The intervals the Playlist offers, in seconds. */
+    val PLAYLIST_EVERY = listOf(15, 30, 60, 300, 1800)
+    const val DEFAULT_PLAYLIST_EVERY = 60
+    const val DEFAULT_DAY_START = 6
+    const val DEFAULT_DAY_END = 18
 
     const val DEFAULT_COLUMNS = 140
     const val MIN_COLUMNS = 90
@@ -98,6 +118,51 @@ object Art {
 
     fun specFor(index: Int): String = "builtin:${index + 1}"
 
+    /** True for a picture the app draws itself from a seed. */
+    fun isGenerated(spec: String): Boolean = spec.startsWith("gen:")
+
+    /**
+     * A generated picture: bright shapes on black, the same for the same seed.
+     * It gives the Library real art without a file on the phone.
+     */
+    fun generated(spec: String): Bitmap {
+        val seed = spec.removePrefix("gen:").toLongOrNull() ?: 1L
+        val rnd = java.util.Random(seed * 7919L + 17L)
+        val w = 360
+        val h = 480
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(0xFF000000.toInt())
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        // A soft back glow, then a few bright solid shapes.
+        for (i in 0 until 3) {
+            val level = 70 + rnd.nextInt(60)
+            paint.color = android.graphics.Color.rgb(level, level, level)
+            val r = w / 3 + rnd.nextInt(w / 3)
+            canvas.drawCircle((rnd.nextFloat() * w), (rnd.nextFloat() * h), r.toFloat(), paint)
+        }
+        for (i in 0 until 7) {
+            val level = 170 + rnd.nextInt(86)
+            paint.color = android.graphics.Color.rgb(level, level, level)
+            val x = rnd.nextFloat() * w
+            val y = rnd.nextFloat() * h
+            val s = 30f + rnd.nextFloat() * 110f
+            when (rnd.nextInt(3)) {
+                0 -> canvas.drawRect(x, y, x + s, y + s * 0.6f, paint)
+                1 -> canvas.drawCircle(x, y, s / 2f, paint)
+                else -> {
+                    val path = android.graphics.Path()
+                    path.moveTo(x, y)
+                    path.lineTo(x + s, y + s * 0.4f)
+                    path.lineTo(x + s * 0.3f, y + s)
+                    path.close()
+                    canvas.drawPath(path, paint)
+                }
+            }
+        }
+        return bmp
+    }
+
     fun indexOf(spec: String): Int =
         spec.removePrefix("builtin:").toIntOrNull()?.minus(1) ?: 0
 
@@ -106,6 +171,8 @@ object Art {
         return try {
             if (spec.startsWith("uri:")) {
                 fromUri(context, Uri.parse(spec.removePrefix("uri:")))
+            } else if (isGenerated(spec)) {
+                ArtSource.Still(generated(spec))
             } else {
                 fromBuiltIn(context, indexOf(spec))
             }
@@ -176,6 +243,8 @@ object Art {
             if (spec.startsWith("uri:")) {
                 decodeUri(context, Uri.parse(spec.removePrefix("uri:")))
                     ?: decodeRes(context, builtIn[0].resId)
+            } else if (isGenerated(spec)) {
+                generated(spec)
             } else {
                 decodeRes(context, builtIn.getOrElse(indexOf(spec)) { builtIn[0] }.resId)
             }

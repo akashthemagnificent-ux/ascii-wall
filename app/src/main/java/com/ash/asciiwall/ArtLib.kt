@@ -3,6 +3,7 @@ package com.ash.asciiwall
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
