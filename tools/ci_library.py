@@ -15,6 +15,15 @@ import time
 from ci_screen import *          # noqa: F401,F403 - the shared driver
 
 
+def start_still():
+    """Starts the app in still mode, so the preview draws one frame."""
+    adb("shell am force-stop " + PACKAGE)
+    time.sleep(1)
+    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
+    print(out.strip().splitlines()[-1] if out.strip() else "started")
+    time.sleep(7)
+
+
 def long_press(node, label):
     p = centre(node)
     if not p:
@@ -76,7 +85,7 @@ def wait_for_art(previous, seconds=34):
 
 def library_depth():
     print("=== P2 Library depth, preview still ===")
-    start_app(still=True)
+    start_still()
     go("Library", marker_desc="Show Art")
     library_top()
     before = count_line()
