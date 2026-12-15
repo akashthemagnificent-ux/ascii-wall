@@ -2,10 +2,13 @@
 """P2 Library depth steps for the emulator walkthrough.
 
 Creates a generated item, duplicates it, renames the copy, reorders two items,
-deletes the generated item, turns the playlist on with the shortest interval
-and proves two different art names, then sets the schedule to hour 21 through
-the debug-only broadcast and reads the log line and the Home art name.
-Every tap is found in the real view tree; no coordinate is written by hand.
+deletes the generated item, duplicates a built-in sample and proves the copy
+sheet says COPY with Rename and Delete, chooses a sample already in the
+Library and proves every grid name is unique, turns the playlist on with the
+shortest interval and proves two different art names, then sets the schedule
+to hour 21 through the debug-only broadcast and reads the log line and the
+Home art name. Every tap is found in the real view tree; no coordinate is
+written by hand.
 """
 
 import os
@@ -81,6 +84,76 @@ def wait_for_art(previous, seconds=40):
             return now
         time.sleep(1.5)
     return ""
+
+
+def sheet_texts(title):
+    """The texts on screen, plus the subtitle directly under the sheet title."""
+    root = dump()
+    nodes = list(root.iter("node"))
+    close = next((n for n in nodes if n.get("content-desc") == "Close"), None)
+    if close is None:
+        fail("the open sheet has no Close button")
+    cb = bounds_of(close)
+    texts = [t for t in ((n.get("text") or "").strip() for n in nodes) if t]
+    # The sheet title sits on the Close button row, so match it by that row.
+    head = None
+    mid = (cb[1] + cb[3]) // 2
+    for n in nodes:
+        b = bounds_of(n)
+        if (n.get("text") or "").strip() != title or not b:
+            continue
+        # The sheet title is centred on the Close button row; the sheet is
+        # drawn last, so take the last match if a tile sits at the same height.
+        if abs((b[1] + b[3]) // 2 - mid) <= 30:
+            head = b
+    if head is None:
+        fail("the sheet title is not on screen: " + title)
+    # The subtitle is the first text line under that title.
+    subtitle = ""
+    top = None
+    for n in nodes:
+        t = (n.get("text") or "").strip()
+        b = bounds_of(n)
+        if t and b and head[3] - 5 <= b[1] <= head[3] + 140:
+            if top is None or b[1] < top:
+                top = b[1]
+                subtitle = t
+    return texts, subtitle
+
+
+def tap_menu_row(label, hint):
+    """Taps a sheet menu row whose clickable parent holds both label and hint."""
+    root = dump()
+    parent = {}
+    for p in root.iter("node"):
+        for c in p:
+            parent[c] = p
+    for n in root.iter("node"):
+        if (n.get("text") or "") != label:
+            continue
+        row = parent.get(n)
+        while row is not None and row.get("clickable") != "true":
+            row = parent.get(row)
+        if row is None:
+            continue
+        texts = [(c.get("text") or "") for c in row.iter("node")]
+        if hint in texts:
+            tap_node(row, "%s %s" % (label, hint))
+            return
+    fail("no menu row for %s with hint %s" % (label, hint))
+
+
+def library_tile_names():
+    """The names of the visible Library tiles: wide clickable grid cards."""
+    names = []
+    for n in dump().iter("node"):
+        if n.get("clickable") != "true":
+            continue
+        d = (n.get("content-desc") or "").strip()
+        b = bounds_of(n)
+        if d and b and b[2] - b[0] >= 300 and b[3] - b[1] >= 200:
+            names.append(d)
+    return names
 
 
 def library_depth():
@@ -166,7 +239,54 @@ def library_depth():
     library_tile("RENAMED")
     shot(step("library-deleted"))
 
-    # ---- 6. playlist on, every 15 s, shuffle
+    # ---- 5b. duplicate a built-in sample: the copy is a COPY, not a SAMPLE
+    library_top()
+    long_press(library_tile("AFTER HOURS"), "AFTER HOURS")
+    tap_node(expect(text="Duplicate", label="Duplicate"), "Duplicate")
+    time.sleep(1.5)
+    copy_tile = library_tile("AFTER HOURS COPY")
+    long_press(copy_tile, "AFTER HOURS COPY")
+    time.sleep(1.0)
+    texts, subtitle = sheet_texts("AFTER HOURS COPY")
+    print("copy sheet subtitle: " + subtitle)
+    if "Rename" not in texts or "Delete" not in texts:
+        fail("the copy sheet has no Rename and Delete: %s" % texts)
+    if subtitle != "COPY":
+        fail("the copy sheet badge is %r, not COPY" % subtitle)
+    print("the copy sheet has Rename, Delete and the COPY badge (not SAMPLE)")
+    shot(step("library-copy-sheet"))
+    tap_desc("Close")
+    time.sleep(1.0)
+
+    # ---- 5c. choose a sample that is already in the Library; names stay unique
+    library_top()
+    tap_desc("Add art")
+    tap_node(expect(text="Samples", label="Samples"), "Samples")
+    time.sleep(0.8)
+    tap_menu_row("AFTER HOURS", "SAMPLE")
+    time.sleep(1.5)
+    go("Library", marker_desc="Show Art")
+    library_top()
+    seen = []
+    for _ in range(4):
+        fresh = [n for n in library_tile_names() if n not in seen]
+        seen += fresh
+        if not fresh:
+            break
+        adb("shell input swipe 540 1700 540 1000 500")
+        time.sleep(1.0)
+    print("library names: " + " | ".join(seen))
+    if len(seen) < 6:
+        fail("too few Library tiles found: %s" % seen)
+    if len(seen) != len(set(seen)):
+        fail("two Library items share a name: %s" % seen)
+    if "AFTER HOURS 2" not in seen:
+        fail("the chosen sample has no unique name AFTER HOURS 2: %s" % seen)
+    library_top()
+    time.sleep(1.2)
+    shot(step("library-unique-names"))
+
+    # ---- 7. playlist on, every 15 s, shuffle
     go("Settings", marker_text="PERFORMANCE")
     tap_desc("Playlist")
     tap_desc("Playlist On")
