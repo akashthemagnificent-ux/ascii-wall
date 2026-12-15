@@ -360,8 +360,36 @@ class Repo(context: Context) {
     private fun nextId(prefix: String): String =
         "$prefix-${System.currentTimeMillis()}-${imported().size}"
 
+    /**
+     * Every name the Library already shows, so a new user item can pick one
+     * that no other item shares. Built-in samples count too.
+     */
+    private fun takenNames(exceptId: String? = null): Set<String> =
+        (builtInEntries.map { it.name } + imported().filter { it.id != exceptId }.map { it.name }).toSet()
+
+    /** `<NAME>`, then `<NAME> 2`, `<NAME> 3`, until the name is free. */
+    private fun uniqueName(base: String, exceptId: String? = null): String {
+        val taken = takenNames(exceptId)
+        if (base !in taken) return base
+        var n = 2
+        while ("$base $n" in taken) n++
+        return "$base $n"
+    }
+
+    /**
+     * The truth about a user copy: it is never a SAMPLE. Generated art keeps
+     * its kind, and a copied GIF says so.
+     */
+    private fun copyKind(spec: String, kind: String): String = when {
+        kind == "GENERATED" || kind == "GENERATED COPY" || Art.isGenerated(spec) -> "GENERATED COPY"
+        kind == "GIF" || kind == "GIF COPY" ||
+            builtInEntries.firstOrNull { it.spec == spec }?.kind == "GIF" -> "GIF COPY"
+        else -> "COPY"
+    }
+
     fun addImport(spec: String, name: String, kind: String): LibraryEntry {
-        val entry = LibraryEntry(nextId("import"), name, spec, kind)
+        val realKind = if (kind == "SAMPLE") copyKind(spec, kind) else kind
+        val entry = LibraryEntry(nextId("import"), uniqueName(name), spec, realKind)
         saveImported(imported() + entry)
         saveOrder(orderIds() + entry.id)
         return entry
@@ -374,7 +402,7 @@ class Repo(context: Context) {
         val seed = (System.currentTimeMillis() % 90000L) + n
         val entry = LibraryEntry(
             nextId("gen"),
-            String.format(java.util.Locale.US, "PATTERN %02d", n),
+            uniqueName(String.format(java.util.Locale.US, "PATTERN %02d", n)),
             "gen:$seed",
             "GENERATED"
         )
@@ -392,13 +420,25 @@ class Repo(context: Context) {
     /** Only user items can be renamed; a built-in sample keeps its name. */
     fun rename(entry: LibraryEntry, name: String) {
         if (isBuiltIn(entry)) return
-        val list = imported().map { if (it.id == entry.id) it.copy(name = name) else it }
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val unique = uniqueName(clean, exceptId = entry.id)
+        val list = imported().map { if (it.id == entry.id) it.copy(name = unique) else it }
         saveImported(list)
     }
 
-    /** Copies the reference, not the bytes: the copy shares the picture. */
+    /**
+     * Copies the reference, not the bytes: the copy shares the picture. The
+     * copy is always a user item: its kind says COPY, never SAMPLE, and its
+     * name is `<NAME> COPY`, then `<NAME> COPY 2`, and so on.
+     */
     fun duplicate(entry: LibraryEntry): LibraryEntry {
-        val copy = LibraryEntry(nextId("import"), "${entry.name} COPY", entry.spec, entry.kind)
+        val copy = LibraryEntry(
+            nextId("import"),
+            uniqueName("${entry.name} COPY"),
+            entry.spec,
+            copyKind(entry.spec, entry.kind)
+        )
         saveImported(imported() + copy)
         val ids = orderIds().toMutableList()
         val at = ids.indexOf(entry.id)
