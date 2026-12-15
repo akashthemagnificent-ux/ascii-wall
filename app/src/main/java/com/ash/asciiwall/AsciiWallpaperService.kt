@@ -35,6 +35,29 @@ class AsciiWallpaperService : WallpaperService() {
         private var loopScheduled = false
         private var prefs: SharedPreferences? = null
         private var currentArt = ""
+        private var playlistScheduled = false
+
+        /** Runs the playlist while the wallpaper is on the screen. */
+        private val playlistTick = object : Runnable {
+            override fun run() {
+                playlistScheduled = false
+                val repo = Repo(applicationContext)
+                if (!repo.playlistOn) return
+                Playlist.next(repo)
+                schedulePlaylist()
+            }
+        }
+
+        private fun schedulePlaylist() {
+            val h = handler ?: return
+            h.removeCallbacks(playlistTick)
+            playlistScheduled = false
+            val repo = Repo(applicationContext)
+            if (!repo.playlistOn) return
+            if (!visible || !screenOn || !surfaceReady) return
+            playlistScheduled = true
+            h.postDelayed(playlistTick, repo.playlistEvery * 1000L)
+        }
 
         private val tick = object : Runnable {
             override fun run() {
@@ -77,6 +100,7 @@ class AsciiWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             handler?.removeCallbacks(tick)
+            handler?.removeCallbacks(playlistTick)
             try {
                 applicationContext.unregisterReceiver(screenReceiver)
             } catch (_: Throwable) {
@@ -92,9 +116,12 @@ class AsciiWallpaperService : WallpaperService() {
             if (visible) {
                 renderer.resetAnimation()
                 schedule()
+                schedulePlaylist()
             } else {
                 handler?.removeCallbacks(tick)
+                handler?.removeCallbacks(playlistTick)
                 loopScheduled = false
+                playlistScheduled = false
             }
         }
 
@@ -104,6 +131,7 @@ class AsciiWallpaperService : WallpaperService() {
             surfaceReady = true
             renderer.resetAnimation()
             schedule()
+            schedulePlaylist()
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -113,7 +141,9 @@ class AsciiWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             surfaceReady = false
             handler?.removeCallbacks(tick)
+            handler?.removeCallbacks(playlistTick)
             loopScheduled = false
+            playlistScheduled = false
             super.onSurfaceDestroyed(holder)
         }
 
@@ -126,13 +156,23 @@ class AsciiWallpaperService : WallpaperService() {
             // Nothing chosen yet in the app still shows the first sample, so a
             // fresh phone never ends up with an empty wallpaper.
             val stored = p.getString(Prefs.KEY_ART, "") ?: ""
-            val artSpec = if (stored.isEmpty()) Prefs.DEFAULT_ART else stored
+            var artSpec = if (stored.isEmpty()) Prefs.DEFAULT_ART else stored
             val fx = p.getFloat(Prefs.KEY_FOCUS_X, Prefs.DEFAULT_FOCUS_X)
             val fy = p.getFloat(Prefs.KEY_FOCUS_Y, Prefs.DEFAULT_FOCUS_Y)
 
             // One call, so the wallpaper always matches the Studio. Both read
             // the same preference file.
-            Repo(applicationContext).style().applyTo(renderer)
+            val repo = Repo(applicationContext)
+            repo.style().applyTo(renderer)
+            // When the schedule is on, the hour decides the art.
+            if (repo.schedOn) {
+                val hour = Schedule.hourNow(repo)
+                val pick = Schedule.artFor(repo, hour)
+                if (pick != null) {
+                    artSpec = pick.spec
+                    android.util.Log.i("AsciiWall", "schedule hour=$hour item=${pick.id}")
+                }
+            }
             renderer.focusX = fx
             renderer.focusY = fy
             // One line the walkthrough can read, so the wallpaper path is
@@ -163,6 +203,7 @@ class AsciiWallpaperService : WallpaperService() {
             }
             if (restart) renderer.resetAnimation()
             requestRedraw()
+            schedulePlaylist()
         }
 
         private fun requestRedraw() {

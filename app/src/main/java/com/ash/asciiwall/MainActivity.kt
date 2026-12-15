@@ -2,8 +2,12 @@ package com.ash.asciiwall
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,7 +38,52 @@ class MainActivity : Activity() {
 
         applyInsets()
         applyFirstRunDefaults()
+        registerDebugHour()
         handleShare(intent)
+    }
+
+    private var debugReceiver: BroadcastReceiver? = null
+
+    private fun isDebugBuild(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    /**
+     * Debug builds only: `adb shell am broadcast -a com.ash.asciiwall.DEBUG_HOUR
+     * --ei hour 21` sets the hour the schedule sees, so CI can prove both
+     * ranges at any time of day. A release build never listens.
+     */
+    private fun registerDebugHour() {
+        if (!isDebugBuild()) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != ACTION_DEBUG_HOUR) return
+                val hour = intent.getIntExtra("hour", -1)
+                if (hour !in 0..23) return
+                shell.repo.debugHour = hour
+                shell.applySchedule()
+                Toast.makeText(this@MainActivity, "Debug hour $hour", Toast.LENGTH_SHORT).show()
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, IntentFilter(ACTION_DEBUG_HOUR), Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(receiver, IntentFilter(ACTION_DEBUG_HOUR))
+            }
+            debugReceiver = receiver
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onDestroy() {
+        debugReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Throwable) {
+            }
+        }
+        debugReceiver = null
+        super.onDestroy()
     }
 
     /** Android 15 draws the app under the bars, so the shell adds its own padding. */
@@ -81,9 +130,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shell.screenAt(shell.currentTab).onShow(true)
+        // The schedule picks the art for the hour; the playlist runs while the
+        // app is in front, and the wallpaper service runs its own timer too.
+        if (shell.repo.schedOn) shell.applySchedule()
+        shell.startPlaylistTicker()
     }
 
     override fun onPause() {
+        shell.stopPlaylistTicker()
         shell.screenAt(shell.currentTab).onShow(false)
         super.onPause()
     }
@@ -278,6 +332,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val ACTION_DEBUG_HOUR = "com.ash.asciiwall.DEBUG_HOUR"
         private const val REQUEST_ART = 41
         private const val REQUEST_EXPORT = 42
         private const val REQUEST_IMPORT = 43
