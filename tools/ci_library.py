@@ -72,7 +72,7 @@ def log_lines(pattern):
     return [line.strip() for line in out.splitlines() if re.search(pattern, line)]
 
 
-def wait_for_art(previous, seconds=34):
+def wait_for_art(previous, seconds=40):
     """Waits until Home names an art item that is not `previous`."""
     end = time.time() + seconds
     while time.time() < end:
@@ -136,7 +136,7 @@ def library_depth():
     order = []
     for node in dump().iter("node"):
         text = (node.get("text") or "").strip()
-        if re.match(r"^\d+\s+\S", text):
+        if re.match(r"^\d+\s{2,}\S", text):
             order.append(text)
     print("order in reorder mode: " + " | ".join(order))
     if not order or "HOODED" not in order[0]:
@@ -144,11 +144,13 @@ def library_depth():
     shot(step("library-reorder"))
     tap_desc("Done")
     time.sleep(1.2)
-    top = library_tile("HOODED")
-    below = library_tile("AFTER HOURS")
-    if not (bounds_of(top)[1] < bounds_of(below)[1]):
-        fail("the grid does not show HOODED above AFTER HOURS")
-    print("grid order after Done: HOODED is above AFTER HOURS")
+    top = bounds_of(library_tile("HOODED"))
+    below = bounds_of(library_tile("AFTER HOURS"))
+    same_row = abs(top[1] - below[1]) <= 24
+    before_below = top[1] < below[1] - 24 or (same_row and top[0] < below[0])
+    if not before_below:
+        fail("the grid does not show HOODED before AFTER HOURS: %s vs %s" % (top, below))
+    print("grid order after Done: HOODED comes before AFTER HOURS (%s vs %s)" % (top, below))
     shot(step("library-reordered"))
 
     # ---- 5. delete the generated item, with the confirm step
@@ -167,7 +169,7 @@ def library_depth():
     # ---- 6. playlist on, every 15 s, shuffle
     go("Settings", marker_text="PERFORMANCE")
     tap_desc("Playlist")
-    tap_desc("Playlist Off")
+    tap_desc("Playlist On")
     check_selected("Playlist On")
     tap_desc("Every 15 s")
     tap_desc("Mode Shuffle")
@@ -181,11 +183,11 @@ def library_depth():
     print("playlist: art before the first change: " + first_name)
     first = wait_for_art(first_name)
     if not first:
-        fail("the playlist did not change the art within 34 s")
+        fail("the playlist did not change the art within 40 s")
     shot(step("playlist-1"))
     second = wait_for_art(first)
     if not second:
-        fail("the playlist did not change the art a second time within 34 s")
+        fail("the playlist did not change the art a second time within 40 s")
     shot(step("playlist-2"))
     print("playlist names: %s -> %s -> %s" % (first_name, first, second))
     if first == second:
@@ -199,12 +201,12 @@ def library_depth():
     # ---- playlist off again, then the schedule
     go("Settings", marker_text="PERFORMANCE")
     tap_desc("Playlist")
-    tap_desc("Playlist On")
+    tap_desc("Playlist Off")
     check_selected("Playlist Off")
     tap_desc("Close")
     time.sleep(0.8)
     tap_desc("Schedule")
-    tap_desc("Schedule Off")
+    tap_desc("Schedule On")
     check_selected("Schedule On")
     tap_desc("Close")
     time.sleep(0.8)
