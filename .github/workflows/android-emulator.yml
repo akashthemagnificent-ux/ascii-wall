@@ -56,6 +56,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      - name: Run the JVM screenshot tests
+        id: tests
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee test.log
+
       - name: Install ffmpeg, so the motion frames can be cut
         id: ffmpeg
         run: |
@@ -95,6 +101,7 @@ jobs:
             echo "sdk: ${{ steps.sdk.outcome }}"
             echo "kvm: ${{ steps.kvm.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
+            echo "tests: ${{ steps.tests.outcome }}"
             echo "emulator: ${{ steps.emulator.outcome }}"
             echo "ffmpeg: ${{ steps.ffmpeg.outcome }}"
             echo "--- runner ---"
@@ -118,6 +125,13 @@ jobs:
             ci-output/*.mp4
             ci-output/*.txt
             app/build/reports/androidTests/**
+            app/build/reports/tests/testDebugUnitTest/**
+            screenshots/app-library-*.png
+            screenshots/app-home-playlist.png
+            screenshots/app-home-reordered.png
+            screenshots/app-settings-playlist*.png
+            screenshots/app-settings-schedule.png
+            screenshots/app-sheet-*.png
           if-no-files-found: warn
 
       - name: Stage the walkthrough pictures under screenshots/
