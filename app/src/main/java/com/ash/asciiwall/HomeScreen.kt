@@ -31,7 +31,16 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             Ui.dp(context, Theme.S12), Ui.dp(context, Theme.S8)
         )
     }
-    private val nameLabel = Ui.text(context, "", Theme.BODY_S, Theme.TEXT, mono = true)
+    private val nameLabel = Ui.text(context, "", Theme.BODY_S, Theme.TEXT, mono = true).apply {
+        contentDescription = "Current art"
+    }
+    private val playlistLine = Ui.text(
+        context, "", Theme.CAPTION, Theme.ACCENT, mono = true, spacing = Theme.TRACK
+    ).apply {
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+        contentDescription = "Playlist live"
+    }
     private val readout = Ui.text(context, "", Theme.CAPTION, Theme.MUTED, mono = true, spacing = Theme.TRACK)
     private val emptyCard = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -113,6 +122,11 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         page.addView(primary, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
         ).apply { topMargin = Ui.dp(context, Theme.S16) })
+
+        // The live playlist line sits under the action while the playlist runs.
+        page.addView(playlistLine, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = Ui.dp(context, Theme.S12) })
 
         // ---- your art
         val artHead = LinearLayout(context).apply {
@@ -199,14 +213,25 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             preview.loadArt(spec, repo.focusX, repo.focusY)
         }
         refreshStatus(style)
+        refreshPlaylistLine()
         buildStrip()
+    }
+
+    /** The small line that shows the playlist is running, and where it is. */
+    fun refreshPlaylistLine() {
+        if (!repo.playlistOn) {
+            playlistLine.visibility = View.GONE
+            return
+        }
+        val last = repo.entryById(repo.playlistLast)
+        playlistLine.text = "PLAYLIST · STEP ${repo.playlistStep} · ${last?.name ?: "READY"}"
+        playlistLine.visibility = View.VISIBLE
     }
 
     private fun buildStrip() {
         strip.removeAllViews()
-        val specs = (repo.recents() + Art.builtIn.indices.map { Art.specFor(it) })
-            .distinct()
-            .take(6)
+        // The strip follows the Library order, so Reorder and Pin show here too.
+        val specs = repo.ordered().map { it.spec }.distinct().take(6)
         specs.forEach { spec -> strip.addView(tile(spec)) }
         // A trailing card that opens the add sheet, as in the design.
         strip.addView(addTile())
