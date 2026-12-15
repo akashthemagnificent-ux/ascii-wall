@@ -174,18 +174,23 @@ class AppShellScreenshotTest {
     }
 
     @Test
-    fun builtInSheetHasOnlyDuplicateAndSet() {
+    fun builtInSheetHasNoRenameOrDelete() {
         val activity = start()
         activity.shell.selectTab(1)
         // Index 0 is the first built-in sample.
         activity.shell.library.openCellSheet(0)
         render(activity, "app-sheet-builtin.png")
         assertTrue(activity.shell.hasSheet)
-        assertEquals(2, menuCount(activity))
+        // Open in Studio, Duplicate, Pin to top and the primary button.
+        assertEquals(4, menuCount(activity))
+        val texts = sheetTexts(activity)
+        assertTrue("built-in sheet offers Rename: $texts", !texts.contains("Rename"))
+        assertTrue("built-in sheet offers Delete: $texts", !texts.contains("Delete"))
+        assertTrue(texts.any { it.contains("cannot be renamed or deleted") })
     }
 
     @Test
-    fun importedSheetHasAllFour() {
+    fun importedSheetHasAllActions() {
         val activity = start()
         activity.shell.repo.addImport("builtin:3", "NIGHT SHIFT", "SAMPLE")
         activity.shell.selectTab(1)
@@ -193,7 +198,25 @@ class AppShellScreenshotTest {
         activity.shell.library.openCellSheet(activity.shell.library.entryCount() - 1)
         render(activity, "app-sheet-imported.png")
         assertTrue(activity.shell.hasSheet)
-        assertEquals(4, menuCount(activity))
+        // Rename, Delete, Open in Studio, Duplicate, Pin to top and the button.
+        assertEquals(6, menuCount(activity))
+        val texts = sheetTexts(activity)
+        listOf("Open in Studio", "Rename", "Duplicate", "Pin to top", "Delete").forEach {
+            assertTrue("imported sheet has no $it: $texts", texts.contains(it))
+        }
+    }
+
+    /** Every text shown in the open sheet, so the test reads what the user sees. */
+    private fun sheetTexts(activity: MainActivity): List<String> {
+        val out = ArrayList<String>()
+        fun walk(view: View) {
+            if (view is android.widget.TextView) out.add(view.text.toString())
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) walk(view.getChildAt(i))
+            }
+        }
+        activity.shell.sheetBody()?.let { walk(it) }
+        return out
     }
 
     /** Counts the tappable rows in the open sheet body. */
