@@ -280,8 +280,9 @@ class Repo(context: Context) {
     fun artLibrary(): List<LibraryEntry> = imported()
 
     /**
-     * Everything the Art tab shows: the built-in samples first, tagged SAMPLE,
-     * then every imported item. Home counts the same list, so the two agree.
+     * Everything the Library holds: the built-in samples first, then every
+     * imported, duplicated or generated item. Home counts the same list, so
+     * the two agree.
      */
     fun allEntries(): List<LibraryEntry> =
         builtInEntries.map { it.copy(kind = "SAMPLE") } + imported()
@@ -289,9 +290,96 @@ class Repo(context: Context) {
     /** True when the entry ships inside the app. */
     fun isBuiltIn(entry: LibraryEntry): Boolean = entry.id.startsWith("builtin-")
 
+    // ---- order and pins --------------------------------------------------
+
+    private fun splitList(raw: String): List<String> =
+        if (raw.isEmpty()) emptyList() else raw.split("\n").filter { it.isNotEmpty() }
+
+    private fun savedOrder(): List<String> = splitList(prefs.getString(Prefs.KEY_ORDER, "") ?: "")
+
+    private fun saveOrder(ids: List<String>) {
+        prefs.edit().putString(Prefs.KEY_ORDER, ids.distinct().joinToString("\n")).apply()
+    }
+
+    fun pinnedIds(): List<String> = splitList(prefs.getString(Prefs.KEY_PINNED, "") ?: "")
+
+    fun isPinned(id: String): Boolean = pinnedIds().contains(id)
+
+    private fun savePinned(ids: List<String>) {
+        prefs.edit().putString(Prefs.KEY_PINNED, ids.distinct().joinToString("\n")).apply()
+    }
+
+    /**
+     * The Library in the order the user set: pinned items first, then the saved
+     * order, then anything the order does not know yet, so an old order list
+     * can never hide art.
+     */
+    fun ordered(): List<LibraryEntry> {
+        val all = allEntries()
+        val byId = all.associateBy { it.id }
+        val out = ArrayList<LibraryEntry>()
+        (pinnedIds() + savedOrder() + all.map { it.id }).forEach { id ->
+            val entry = byId[id]
+            if (entry != null && !out.contains(entry)) out.add(entry)
+        }
+        return out
+    }
+
+    private fun orderIds(): List<String> = ordered().map { it.id }
+
+    fun entryById(id: String): LibraryEntry? = allEntries().firstOrNull { it.id == id }
+
+    fun entryForSpec(spec: String): LibraryEntry? = allEntries().firstOrNull { it.spec == spec }
+
+    /** Moves an item one place up (-1) or down (+1) and keeps the new order. */
+    fun move(entry: LibraryEntry, delta: Int): Boolean {
+        val list = orderIds().toMutableList()
+        val i = list.indexOf(entry.id)
+        val j = i + delta
+        if (i < 0 || j < 0 || j >= list.size) return false
+        list[i] = list[j]
+        list[j] = entry.id
+        // An item that leaves the pinned group is no longer pinned.
+        savePinned(pinnedIds().filterNot { it == entry.id })
+        saveOrder(list)
+        return true
+    }
+
+    /** Puts an item first and marks it, so it stays on top after a restart. */
+    fun pinToTop(entry: LibraryEntry) {
+        savePinned(listOf(entry.id) + pinnedIds().filterNot { it == entry.id })
+        saveOrder(listOf(entry.id) + orderIds().filterNot { it == entry.id })
+    }
+
+    fun unpin(entry: LibraryEntry) {
+        savePinned(pinnedIds().filterNot { it == entry.id })
+    }
+
+    // ---- add, rename, duplicate, delete ----------------------------------
+
+    private fun nextId(prefix: String): String =
+        "$prefix-${System.currentTimeMillis()}-${imported().size}"
+
     fun addImport(spec: String, name: String, kind: String): LibraryEntry {
-        val entry = LibraryEntry("import-${System.currentTimeMillis()}", name, spec, kind)
+        val entry = LibraryEntry(nextId("import"), name, spec, kind)
         saveImported(imported() + entry)
+        saveOrder(orderIds() + entry.id)
+        return entry
+    }
+
+    /** A pattern the app draws itself, so a new item needs no file. */
+    fun addGenerated(): LibraryEntry {
+        val existing = imported()
+        val n = existing.count { Art.isGenerated(it.spec) } + 1
+        val seed = (System.currentTimeMillis() % 90000L) + n
+        val entry = LibraryEntry(
+            nextId("gen"),
+            String.format(java.util.Locale.US, "PATTERN %02d", n),
+            "gen:$seed",
+            "GENERATED"
+        )
+        saveImported(existing + entry)
+        saveOrder(orderIds() + entry.id)
         return entry
     }
 
@@ -301,26 +389,90 @@ class Repo(context: Context) {
         addImport(spec, name, kind)
     }
 
+    /** Only user items can be renamed; a built-in sample keeps its name. */
     fun rename(entry: LibraryEntry, name: String) {
+        if (isBuiltIn(entry)) return
         val list = imported().map { if (it.id == entry.id) it.copy(name = name) else it }
         saveImported(list)
     }
 
-    /** Copies the file reference, not the bytes: the copy shares the picture. */
+    /** Copies the reference, not the bytes: the copy shares the picture. */
     fun duplicate(entry: LibraryEntry): LibraryEntry {
-        val copy = entry.copy(id = "import-${System.currentTimeMillis()}", name = "${entry.name} COPY")
+        val copy = LibraryEntry(nextId("import"), "${entry.name} COPY", entry.spec, entry.kind)
         saveImported(imported() + copy)
+        val ids = orderIds().toMutableList()
+        val at = ids.indexOf(entry.id)
+        if (at >= 0) ids.add(at + 1, copy.id) else ids.add(copy.id)
+        saveOrder(ids)
         return copy
     }
 
+    /**
+     * Removes a user item and every place that pointed at it: the order, the
+     * pin list, the recents, the playlist and the schedule. A built-in sample
+     * cannot be deleted. When it was the current art, Home goes back to empty.
+     */
     fun delete(entry: LibraryEntry) {
-        val list = imported().filterNot { it.id == entry.id }
-        saveImported(list)
+        if (isBuiltIn(entry)) return
+        saveImported(imported().filterNot { it.id == entry.id })
+        savePinned(pinnedIds().filterNot { it == entry.id })
+        saveOrder(ordered().filterNot { it.id == entry.id }.map { it.id })
         if (artSpec == entry.spec) artSpec = ""
-        prefs.edit().putString(Prefs.KEY_RECENT, prefs.getString(Prefs.KEY_RECENT, "")).apply()
-        val recents = recentSpecs().filterNot { it == entry.spec }
-        saveRecent(recents)
+        saveRecent(recentSpecs().filterNot { it == entry.spec })
+        if (playlistLast == entry.id) playlistLast = ""
+        val fallback = ordered().firstOrNull()?.spec ?: Prefs.DEFAULT_ART
+        if (schedDayArt == entry.spec) schedDayArt = fallback
+        if (schedNightArt == entry.spec) schedNightArt = fallback
     }
+
+    // ---- playlist --------------------------------------------------------
+
+    var playlistOn: Boolean
+        get() = prefs.getBoolean(Prefs.KEY_PLAYLIST_ON, false)
+        set(value) = prefs.edit().putBoolean(Prefs.KEY_PLAYLIST_ON, value).apply()
+
+    var playlistEvery: Int
+        get() = prefs.getInt(Prefs.KEY_PLAYLIST_EVERY, Prefs.DEFAULT_PLAYLIST_EVERY)
+        set(value) = prefs.edit().putInt(Prefs.KEY_PLAYLIST_EVERY, value).apply()
+
+    var playlistMode: String
+        get() = prefs.getString(Prefs.KEY_PLAYLIST_MODE, "shuffle") ?: "shuffle"
+        set(value) = prefs.edit().putString(Prefs.KEY_PLAYLIST_MODE, value).apply()
+
+    var playlistStep: Int
+        get() = prefs.getInt(Prefs.KEY_PLAYLIST_STEP, 0)
+        set(value) = prefs.edit().putInt(Prefs.KEY_PLAYLIST_STEP, value).apply()
+
+    var playlistLast: String
+        get() = prefs.getString(Prefs.KEY_PLAYLIST_LAST, "") ?: ""
+        set(value) = prefs.edit().putString(Prefs.KEY_PLAYLIST_LAST, value).apply()
+
+    // ---- schedule --------------------------------------------------------
+
+    var schedOn: Boolean
+        get() = prefs.getBoolean(Prefs.KEY_SCHED_ON, false)
+        set(value) = prefs.edit().putBoolean(Prefs.KEY_SCHED_ON, value).apply()
+
+    var schedDayStart: Int
+        get() = prefs.getInt(Prefs.KEY_SCHED_DAY_START, Prefs.DEFAULT_DAY_START)
+        set(value) = prefs.edit().putInt(Prefs.KEY_SCHED_DAY_START, value).apply()
+
+    var schedDayEnd: Int
+        get() = prefs.getInt(Prefs.KEY_SCHED_DAY_END, Prefs.DEFAULT_DAY_END)
+        set(value) = prefs.edit().putInt(Prefs.KEY_SCHED_DAY_END, value).apply()
+
+    var schedDayArt: String
+        get() = prefs.getString(Prefs.KEY_SCHED_DAY_ART, Art.specFor(0)) ?: Art.specFor(0)
+        set(value) = prefs.edit().putString(Prefs.KEY_SCHED_DAY_ART, value).apply()
+
+    var schedNightArt: String
+        get() = prefs.getString(Prefs.KEY_SCHED_NIGHT_ART, Art.specFor(2)) ?: Art.specFor(2)
+        set(value) = prefs.edit().putString(Prefs.KEY_SCHED_NIGHT_ART, value).apply()
+
+    /** Set by the debug hour broadcast only; -1 means use the real clock. */
+    var debugHour: Int
+        get() = prefs.getInt(Prefs.KEY_DEBUG_HOUR, -1)
+        set(value) = prefs.edit().putInt(Prefs.KEY_DEBUG_HOUR, value).apply()
 
     // ---- recent ------------------------------------------------------------
 
@@ -425,159 +577,5 @@ class Repo(context: Context) {
             .putString(Prefs.KEY_LIBRARY, keepLibrary ?: "[]")
             .putString(Prefs.KEY_PRESETS, keepPresets ?: "[]")
             .apply()
-    }
-}
-
-/**
- * Small ASCII renders for the cards and the grid. One renderer is reused, and
- * finished bitmaps are kept in a small cache, so scrolling does not repeat work.
- */
-object MiniArt {
-
-    private val cache = object : LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean =
-            size > 48
-    }
-
-    private var renderer: AsciiRenderer? = null
-
-    fun clear() {
-        cache.clear()
-    }
-
-    fun render(
-        context: Context,
-        spec: String,
-        width: Int,
-        height: Int,
-        colour: Int,
-        columns: Int
-    ): Bitmap? = renderStyled(
-        context, spec, width, height,
-        Style(columns = columns, colour = AsciiColor.entries.indexOfFirst { it.rgb == colour }
-            .coerceAtLeast(0)),
-        columns
-    )
-
-    /** The same render, with a whole saved style: fit, ramp and effects too. */
-    fun renderStyled(
-        context: Context,
-        spec: String,
-        width: Int,
-        height: Int,
-        style: Style,
-        columns: Int
-    ): Bitmap? {
-        if (width <= 0 || height <= 0 || spec.isEmpty()) return null
-        val key = "$spec|$width x$height|${style.hashCode()}|$columns"
-        cache[key]?.let { return it }
-        val source = Art.loadSource(context, spec) ?: return null
-        val r = renderer ?: AsciiRenderer(context).also { renderer = it }
-        style.applyTo(r)
-        r.columns = columns
-        r.focusX = Prefs.DEFAULT_FOCUS_X
-        r.focusY = Prefs.DEFAULT_FOCUS_Y
-        r.showClock = false
-        when (source) {
-            is ArtSource.Still -> {
-                r.setAnimatedSource(null)
-                r.setSource(source.bitmap)
-            }
-            is ArtSource.Anim -> {
-                r.setSource(null)
-                r.setAnimatedSource(source.frames, source.delays)
-            }
-        }
-        r.resetAnimation()
-        r.skipIntro()
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Theme.SCREEN)
-        r.drawFrame(canvas, width, height, 6f)
-        cache[key] = bitmap
-        return bitmap
-    }
-}
-
-/** One JSON file with every setting, for the Backup section. */
-object Backup {
-
-    fun export(repo: Repo): String {
-        val o = JSONObject()
-        o.put("app", "ascii-wall")
-        o.put("version", 2)
-        o.put("art", repo.artSpec)
-        o.put("focusX", repo.focusX.toDouble())
-        o.put("focusY", repo.focusY.toDouble())
-        o.put("style", repo.style().toJson())
-        o.put("startArt", repo.startArt)
-        o.put("defaultPreset", repo.defaultPreset)
-        val presets = JSONArray()
-        repo.userPresets().forEach {
-            presets.put(JSONObject().put("name", it.name).put("style", it.style.toJson()))
-        }
-        o.put("presets", presets)
-        return o.toString(2)
-    }
-
-    /** Returns null on success, or a short reason for the failure. */
-    fun import(repo: Repo, json: String): String? {
-        val o = try {
-            JSONObject(json)
-        } catch (_: Throwable) {
-            return "That file is not an ASCII Wall backup."
-        }
-        if (o.optString("app") != "ascii-wall") return "That file is not an ASCII Wall backup."
-        return try {
-            val style = o.optJSONObject("style")
-            if (style != null) repo.saveStyle(Style.fromJson(style, repo.style()))
-            val art = o.optString("art", "")
-            if (art.isNotEmpty()) repo.artSpec = art
-            repo.focusX = o.optDouble("focusX", repo.focusX.toDouble()).toFloat()
-            repo.focusY = o.optDouble("focusY", repo.focusY.toDouble()).toFloat()
-            repo.startArt = o.optString("startArt", repo.startArt)
-            repo.defaultPreset = o.optString("defaultPreset", repo.defaultPreset)
-            val presets = o.optJSONArray("presets")
-            if (presets != null) {
-                val list = (0 until presets.length()).mapNotNull { i ->
-                    try {
-                        val p = presets.getJSONObject(i)
-                        Preset(p.getString("name"), Style.fromJson(p.getJSONObject("style")))
-                    } catch (_: Throwable) {
-                        null
-                    }
-                }
-                repo.saveUserPresets(list)
-            }
-            null
-        } catch (_: Throwable) {
-            "That backup file could not be read."
-        }
-    }
-}
-
-/** The import limits, in one place, so the message and the check agree. */
-object Limits {
-    const val MAX_FRAMES = 120
-    const val MAX_FILE_BYTES = 64L * 1024 * 1024
-    const val MAX_LONG_EDGE = 512
-    const val MAX_MEMORY_BYTES = 24L * 1024 * 1024
-
-    fun mb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576f)
-
-    /**
-     * Checks a file before it is read. Returns null when it can be used, or a
-     * sentence for the user when it cannot.
-     */
-    fun check(context: Context, uri: Uri): String? {
-        val size = try {
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-        } catch (_: Throwable) {
-            -1L
-        }
-        if (size > MAX_FILE_BYTES) {
-            return "That file is ${mb(size)}. The limit is ${mb(MAX_FILE_BYTES)}."
-        }
-        return null
     }
 }
