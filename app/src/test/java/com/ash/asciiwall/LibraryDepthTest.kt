@@ -223,6 +223,7 @@ class LibraryDepthTest {
         val created = repo.addGenerated()
         val copy = repo.duplicate(created)
         assertEquals("PATTERN 01 COPY", copy.name)
+        assertEquals("GENERATED COPY", copy.kind)
         assertEquals(6, repo.ordered().size)
         // The copy sits right after its original.
         val names = repo.ordered().map { it.name }
@@ -237,6 +238,85 @@ class LibraryDepthTest {
         assertNotNull(repo.entryById(sample.id))
         activity.shell.selectTab(1)
         render(activity, "app-library-renamed.png")
+    }
+
+    @Test
+    fun duplicateOfBuiltInShowsCopyBadgeAndCanBeRenamedAndDeleted() {
+        val activity = start()
+        val repo = activity.shell.repo
+        activity.shell.setArt("builtin:1")
+        val sample = repo.entryById("builtin-1")!!
+        assertEquals("SAMPLE", sample.kind)
+        val copy = repo.duplicate(sample)
+        // A copy of a built-in is a user item: the badge says COPY, not SAMPLE.
+        assertEquals("AFTER HOURS COPY", copy.name)
+        assertEquals("COPY", copy.kind)
+        assertFalse(repo.isBuiltIn(copy))
+        // A copy of the built-in GIF says GIF COPY, a generated copy keeps its kind.
+        val gif = repo.duplicate(repo.entryById("builtin-4")!!)
+        assertEquals("GIF COPY", gif.kind)
+        val pattern = repo.addGenerated()
+        assertEquals("GENERATED COPY", repo.duplicate(pattern).kind)
+        // The grid tile shows the COPY badge.
+        activity.shell.selectTab(1)
+        activity.shell.library.refresh()
+        val grid = textsOf(activity.shell.library)
+        assertTrue("the grid has no COPY badge: $grid", grid.contains("COPY"))
+        // The long-press sheet offers Rename and Delete, with no built-in note.
+        val index = repo.ordered().indexOfFirst { it.id == copy.id }
+        activity.shell.library.openCellSheet(index)
+        assertTrue(activity.shell.hasSheet)
+        val sheet = textsOf(activity.shell.sheetBody()!!)
+        assertTrue("the copy sheet has no Rename: $sheet", sheet.contains("Rename"))
+        assertTrue("the copy sheet has no Delete: $sheet", sheet.contains("Delete"))
+        assertFalse("the copy sheet calls it a sample: $sheet", sheet.any { it.contains("SAMPLE") })
+        val whole = textsOf(activity.shell)
+        assertTrue("the copy sheet shows no COPY badge: $whole", whole.contains("COPY"))
+        render(activity, "app-library-copy-sheet.png")
+        // Rename and delete both work on the copy.
+        repo.rename(copy, "MY COPY")
+        assertEquals("MY COPY", repo.entryById(copy.id)?.name)
+        repo.delete(copy)
+        assertEquals(null, repo.entryById(copy.id))
+    }
+
+    @Test
+    fun everyUserItemHasAUniqueName() {
+        val activity = start()
+        val repo = activity.shell.repo
+        // A sample chosen from Home gets the next free name, not a second AFTER HOURS.
+        repo.ensureInLibrary("builtin:1", "AFTER HOURS", "SAMPLE")
+        val picked = repo.imported().first { it.spec == "builtin:1" }
+        assertEquals("AFTER HOURS 2", picked.name)
+        assertEquals("COPY", picked.kind)
+        // Choosing the same sample again adds nothing.
+        repo.ensureInLibrary("builtin:1", "AFTER HOURS", "SAMPLE")
+        assertEquals(1, repo.imported().count { it.spec == "builtin:1" })
+        // The name pattern holds for the second and third new user item.
+        val third = repo.addImport("uri:one", "AFTER HOURS", "PHOTO")
+        val fourth = repo.addImport("uri:two", "AFTER HOURS", "PHOTO")
+        assertEquals("AFTER HOURS 3", third.name)
+        assertEquals("AFTER HOURS 4", fourth.name)
+        // The duplicate pattern: <NAME> COPY, then COPY 2, then COPY 3.
+        val sample = repo.entryById("builtin-1")!!
+        val copy1 = repo.duplicate(sample)
+        val copy2 = repo.duplicate(sample)
+        val copy3 = repo.duplicate(sample)
+        assertEquals("AFTER HOURS COPY", copy1.name)
+        assertEquals("AFTER HOURS COPY 2", copy2.name)
+        assertEquals("AFTER HOURS COPY 3", copy3.name)
+        // A generated item can never take a name another item already has.
+        val pattern1 = repo.addGenerated()
+        repo.rename(pattern1, "AFTER HOURS")
+        val pattern2 = repo.addGenerated()
+        repo.rename(pattern2, "AFTER HOURS")
+        assertTrue(repo.entryById(pattern1.id)!!.name != "AFTER HOURS")
+        assertTrue(repo.entryById(pattern2.id)!!.name != "AFTER HOURS")
+        // No two items in the Library share a name.
+        val names = repo.allEntries().map { it.name }
+        assertEquals("two library items share a name: $names", names.size, names.toSet().size)
+        activity.shell.selectTab(1)
+        render(activity, "app-library-unique-names.png")
     }
 
     @Test
