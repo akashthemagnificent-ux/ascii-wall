@@ -44,7 +44,7 @@ jobs:
       - name: Make /dev/kvm usable
         id: kvm
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \\
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -140,6 +140,15 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      - name: Make /dev/kvm usable
+        run: |
+          # Without this the runner falls back to -accel off, the emulator
+          # never boots inside the 600 s limit, and adb loops on exit code 1.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "no /dev/kvm on this runner"
+
       - name: Get the code
         uses: actions/checkout@v4
 
