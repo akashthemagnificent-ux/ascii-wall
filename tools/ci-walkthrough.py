@@ -16,6 +16,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ci_screen import *          # noqa: F401,F403 - the shared driver
+from ci_library import library_depth   # P2: the Library depth steps
 
 
 def preview_diff(before, after, label, live=False):
@@ -533,6 +534,10 @@ def main():
         print("WARNING: no screen video was recorded")
 
     shot(step("home-after"))
+
+    # ---- P2 Library depth: create, duplicate, rename, reorder, delete, the
+    # playlist and the schedule. All of it runs still, before the wallpaper.
+    library_depth()
     print("walkthrough done, %d steps" % STEP["n"])
 
     # ---- The wallpaper line, last of all and not fatal here. The style can
