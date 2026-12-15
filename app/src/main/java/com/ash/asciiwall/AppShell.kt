@@ -105,6 +105,10 @@ class AppShell(context: Context) : FrameLayout(context) {
         }
         val screen = screens[target]
         screen.onShow(true)
+        // Home and Settings show live playlist and schedule lines: refresh the
+        // words when the tab opens, without rebuilding the whole screen.
+        if (target == 0) home.refreshPlaylistLine()
+        if (target == 3) settings.refreshLive()
         if (motion) {
             screen.alpha = 0f
             screen.translationY = Ui.dp(context, Theme.RISE).toFloat()
@@ -248,6 +252,44 @@ class AppShell(context: Context) : FrameLayout(context) {
 
     fun resetAll() {
         commitStyle(Style(), "reset all")
+    }
+
+    // ---------------------------------------------------------- the playlist
+
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val playlistTick = object : Runnable {
+        override fun run() {
+            if (!repo.playlistOn) return
+            Playlist.next(repo) ?: return
+            MiniArt.clear()
+            home.refresh()
+            library.refresh()
+            studio.refresh()
+            settings.refreshLive()
+            ticker.postDelayed(this, repo.playlistEvery * 1000L)
+        }
+    }
+
+    /** Runs the playlist timer while the app is in front. */
+    fun startPlaylistTicker() {
+        ticker.removeCallbacks(playlistTick)
+        if (repo.playlistOn) ticker.postDelayed(playlistTick, repo.playlistEvery * 1000L)
+    }
+
+    fun stopPlaylistTicker() {
+        ticker.removeCallbacks(playlistTick)
+    }
+
+    /** Picks the art for the current hour and logs the line CI reads. */
+    fun applySchedule(): Boolean {
+        val entry = Schedule.apply(repo) ?: return false
+        MiniArt.clear()
+        home.refresh()
+        library.refresh()
+        studio.refresh()
+        settings.refreshLive()
+        return entry.spec.isNotEmpty()
     }
 
     // ------------------------------------------------------------ the sheet
