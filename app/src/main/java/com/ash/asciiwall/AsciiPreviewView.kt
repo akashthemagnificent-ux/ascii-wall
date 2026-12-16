@@ -120,7 +120,8 @@ class AsciiPreviewView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        start()
+        // The current tab starts its preview in onShow(true); this must not
+        // start a hidden preview or break the still mode of the walkthrough.
     }
 
     override fun onDetachedFromWindow() {

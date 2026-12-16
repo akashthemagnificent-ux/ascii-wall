@@ -55,7 +55,8 @@ class AppShell(context: Context) : FrameLayout(context) {
      * and stop, and nothing moves. The emulator walkthrough uses this, because
      * a screen that keeps animating never lets the view tree go idle.
      */
-    var still: Boolean = false
+    var still: Boolean = (context as? android.app.Activity)
+        ?.intent?.getBooleanExtra("still", false) ?: false
 
     /** The JVM screenshots draw the end state, so they turn the tab motion off. */
     var animateTabs: Boolean = true
