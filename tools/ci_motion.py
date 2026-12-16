@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""P3 motion engine and performance steps for the emulator walkthrough.
+
+The controls are found and recorded while the preview is still. Then the app is
+started live and the recorded taps are used, because a view dump waits for the
+moving preview and never returns. Each motion step saves a numbered picture and
+measures the pixel diff inside the preview crop between two screenshots 400 ms
+apart. Battery saver is turned on from Settings, measured the same way, and the
+log lines are read back. Two short clips show DRIFT and WAVE on Home.
+"""
+
+import os
+import re
+import subprocess
+import time
+
+from ci_screen import *          # noqa: F401,F403 - the shared driver
+from preview_diff import CROP
+from check_screenshot import load_png
+
+TOLERANCE = 10
+
+
+def start_still():
+    adb("shell am force-stop " + PACKAGE)
+    time.sleep(1)
+    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
+    print(out.strip().splitlines()[-1] if out.strip() else "started")
+    time.sleep(7)
+
+
+def start_live():
+    adb("shell am force-stop " + PACKAGE)
+    time.sleep(1)
+    out = adb("shell am start -W -n " + ACTIVITY)
+    print(out.strip().splitlines()[-1] if out.strip() else "started")
+    time.sleep(7)
+
+
+def preview_brightness(path):
+    """Brightness of the Studio preview crop, same crop as preview_diff.py."""
+    width, height, channels, sample, pixels = load_png(path)
+    x0, y0, w, h = CROP
+    if x0 + w > width or y0 + h > height:
+        fail("the picture is too small for the preview crop: " + path)
+    stride = width * channels * sample
+    out = []
+    for y in range(y0, y0 + h):
+        row = y * stride
+        for x in range(x0, x0 + w):
+            base = row + x * channels * sample
+            r = pixels[base]
+            g = pixels[base + sample]
+            b = pixels[base + 2 * sample] if channels >= 3 else r
+            out.append((r * 54 + g * 183 + b * 19) // 256)
+    return out
+
+
+def preview_share(a_path, b_path):
+    pa = preview_brightness(a_path)
+    pb = preview_brightness(b_path)
+    if len(pa) != len(pb):
+        fail("the two preview crops have different sizes")
+    changed = 0
+    for a, b in zip(pa, pb):
+        if abs(a - b) > TOLERANCE:
+            changed += 1
+    return changed / len(pa)
+
+
+def _reach(desc, scrolls, low=1180, high=2080):
+    """Scrolls the open Studio sheet until the control sits inside it."""
+    for i in range(10):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] >= low and b[3] <= high and b[3] - b[1] > 10:
+            return node
+        if b and b[1] < low:
+            direction = "down"
+        elif b and b[3] > high:
+            direction = "up"
+        else:
+            direction = "up" if i % 2 == 0 else "down"
+        x, y = sheet_anchor()
+        dy = 420 if y > 1400 else 300
+        y2 = max(y - dy, 1120) if direction == "up" else min(y + dy, 2120)
+        print("scroll the sheet %s from %d to %d" % (direction, y, y2))
+        adb("shell input swipe %d %d %d %d 900" % (x, y, x, y2))
+        scrolls.append((x, y, x, y2))
+        time.sleep(1.8)
+    fail("could not reach the control: " + desc)
+
+
+def record_points():
+    """Still pass: finds every control once and records its centre."""
+    start_still()
+    go("Studio", marker_desc="Show Style")
+    for key, desc in (("m_home", "Home"), ("m_studio", "Studio"),
+                      ("m_settings", "Settings"), ("m_showmotion", "Show Motion")):
+        node = find(desc=desc)
+        if node is None:
+            fail("the control is not on the screen: " + desc)
+        VIDEO[key] = centre(node)
+        print("record %s at %s" % (desc, VIDEO[key]))
+    tap_desc("Show Motion")
+    time.sleep(1.5)
+
+    pills_scrolls = []
+    for opt in ("Off", "Drift", "Wave", "Glitch"):
+        desc = "Motion " + opt
+        node = _reach(desc, pills_scrolls, low=1030, high=1930)
+        VIDEO["m_" + opt.lower()] = centre(node)
+        print("record %s at %s" % (desc, VIDEO["m_" + opt.lower()]))
+
+    slider_scrolls = []
+    node = _reach("Intensity slider", slider_scrolls, low=1030, high=1930)
+    bounds = bounds_of(node)
+    VIDEO["m_slider"] = bounds
+    print("record Intensity slider at %s" % (bounds,))
+
+    # Settings -> Performance -> Battery saver row and its sheet.
+    go("Settings", marker_text="PERFORMANCE")
+    row = expect(desc="Battery saver", label="the Battery saver row")
+    VIDEO["m_bs_row"] = centre(row)
+    print("record Battery saver row at %s" % (VIDEO["m_bs_row"],))
+    tap_node(row, "Battery saver")
+    time.sleep(1.2)
+    for opt in ("Off", "On"):
+        node = expect(desc="Battery saver " + opt, label="Battery saver " + opt)
+        VIDEO["m_bs_" + opt.lower()] = centre(node)
+        print("record Battery saver %s at %s" % (opt, VIDEO["m_bs_" + opt.lower()]))
+    close = expect(desc="Close", label="Close")
+    VIDEO["m_close"] = centre(close)
+    tap_desc("Close")
+    time.sleep(1.0)
+    return pills_scrolls, slider_scrolls
+
+
+def tap_point(key, label):
+    p = VIDEO.get(key)
+    if p is None:
+        fail("no recorded point for " + label)
+    print("tap %s at %s" % (label, p))
+    adb("shell input tap %d %d" % p)
+
+
+def replay_swipes(scrolls):
+    for x, y, x2, y2 in scrolls:
+        print("replay sheet swipe %d %d to %d %d" % (x, y, x2, y2))
+        adb("shell input swipe %d %d %d %d 900" % (x, y, x2, y2))
+        time.sleep(1.4)
+
+
+def measure_pair(label, step_name=None, idx=0):
+    """Takes a picture now and another 400 ms later, then prints the diff."""
+    a_name = step(step_name) if step_name else "p3-%s-a.png" % label
+    a = shot(a_name)
+    time.sleep(0.4)
+    b = shot("p3-%s-b%d.png" % (label, idx))
+    share = preview_share(a, b)
+    print("motion diff %s: share=%.4f (%.2f%%)" % (label, share, share * 100))
+    return share, a
+
+
+def log_lines(pattern):
+    out = adb("shell logcat -d -s AsciiWall:I")
+    return [line.strip() for line in out.splitlines() if re.search(pattern, line)]
+
+
+def wait_for_log(pattern, seconds=8):
+    end = time.time() + seconds
+    while time.time() < end:
+        lines = log_lines(pattern)
+        if lines:
+            return lines
+        time.sleep(1.0)
+    return []
+
+
+def saver_preview_fps():
+    """Waits for two preview fps lines with cap 10, so the last is steady."""
+    end = time.time() + 16
+    cap10 = []
+    last = ""
+    while time.time() < end:
+        lines = log_lines(r"preview fps=")
+        cap10 = []
+        for line in lines:
+            m = re.search(r"preview fps=([0-9.]+) cap=(\d+)", line)
+            if m and int(m.group(2)) == 10:
+                cap10.append((float(m.group(1)), line))
+                last = line
+        if len(cap10) >= 2:
+            break
+        time.sleep(1.5)
+    if not cap10:
+        fail("no preview fps line with cap 10 after battery saver On")
+    fps, last = cap10[-1]
+    print("battery saver preview log: " + last.split("AsciiWall: ")[-1])
+    if fps > 10.0:
+        fail("battery saver preview fps is %.1f, above 10" % fps)
+    return fps, 10
+
+
+def record_clip(name, seconds=12):
+    remote = "/sdcard/%s.mp4" % name
+    adb("shell rm -f " + remote)
+    rec = subprocess.Popen(
+        "timeout 40 adb shell screenrecord --time-limit %d --bit-rate 6000000 %s"
+        % (seconds, remote),
+        shell=True,
+    )
+    time.sleep(2)
+    tap_point("m_home", "the Home tab")
+    time.sleep(max(1, seconds - 4))
+    rec.wait(timeout=60)
+    time.sleep(1)
+    local = os.path.join(SHOTS["dir"], name + ".mp4")
+    adb("pull %s %s" % (remote, local))
+    if not os.path.exists(local) or os.path.getsize(local) < 10000:
+        fail("the clip was not recorded: " + local)
+    dur = sh("ffprobe -v error -show_entries format=duration -of csv=p=0 " + local).stdout.strip()
+    print("clip %s: %s s, %d bytes" % (name, dur, os.path.getsize(local)))
+    try:
+        if float(dur) > 20.0:
+            fail("the clip is longer than 20 s: " + name)
+    except ValueError:
+        pass
+    return local
+
+
+def motion_depth():
+    print("=== P3 motion and performance, preview still: record the controls ===")
+    pills_scrolls, slider_scrolls = record_points()
+
+    print("=== P3 motion and performance, preview live ===")
+    start_live()
+    tap_point("m_studio", "the Studio tab")
+    time.sleep(2.0)
+    tap_point("m_showmotion", "Show Motion")
+    time.sleep(1.5)
+    replay_swipes(pills_scrolls)
+    time.sleep(0.6)
+
+    # ---- OFF must stay still
+    tap_point("m_off", "Motion Off")
+    time.sleep(1.0)
+    off_share, _ = measure_pair("motion-off")
+    if off_share >= 0.002:
+        fail("OFF moved: diff %.4f is not under 0.002" % off_share)
+    print("motion OFF diff %.4f < 0.002" % off_share)
+
+    # ---- DRIFT
+    tap_point("m_drift", "Motion Drift")
+    time.sleep(1.0)
+    drift_share, _ = measure_pair("motion-drift", "motion-drift")
+    if drift_share <= 0.02:
+        fail("DRIFT did not move: diff %.4f is not over 0.02" % drift_share)
+    print("motion DRIFT diff %.4f > 0.02" % drift_share)
+
+    # ---- WAVE
+    tap_point("m_wave", "Motion Wave")
+    time.sleep(1.0)
+    wave_share, _ = measure_pair("motion-wave", "motion-wave")
+    if wave_share <= 0.02:
+        fail("WAVE did not move: diff %.4f is not over 0.02" % wave_share)
+    print("motion WAVE diff %.4f > 0.02" % wave_share)
+
+    # ---- GLITCH is a short block every 250 ms, so take up to four pairs and
+    # keep the best real measurement. The first pair is the numbered picture.
+    tap_point("m_glitch", "Motion Glitch")
+    time.sleep(1.0)
+    glitch_share, _ = measure_pair("motion-glitch", "motion-glitch", 0)
+    best = glitch_share
+    for i in range(1, 4):
+        if best > 0.02:
+            break
+        share, _ = measure_pair("motion-glitch", None, i)
+        if share > best:
+            best = share
+    if best <= 0.02:
+        fail("GLITCH did not move: best diff %.4f is not over 0.02" % best)
+    print("motion GLITCH best diff %.4f > 0.02" % best)
+
+    # ---- short clips: DRIFT on Home, then WAVE on Home
+    tap_point("m_drift", "Motion Drift")
+    time.sleep(0.8)
+    record_clip("motion-drift-home")
+    tap_point("m_studio", "the Studio tab")
+    time.sleep(1.5)
+
+    tap_point("m_wave", "Motion Wave")
+    time.sleep(0.8)
+    record_clip("motion-wave")
+    tap_point("m_studio", "the Studio tab")
+    time.sleep(1.5)
+
+    # ---- Intensity: WAVE low, then high
+    replay_swipes(slider_scrolls)
+    time.sleep(0.8)
+    left, top, right, bottom = VIDEO["m_slider"]
+    y = (top + bottom) // 2
+    mid_x = left + (right - left) // 2
+    low_x = left + int((right - left) * 0.10)
+    high_x = left + int((right - left) * 0.90)
+
+    print("slider low swipe to x=%d" % low_x)
+    adb("shell input swipe %d %d %d %d 700" % (mid_x, y, low_x, y))
+    time.sleep(1.0)
+    low_share, _ = measure_pair("intensity-low")
+    print("slider high swipe to x=%d" % high_x)
+    adb("shell input swipe %d %d %d %d 700" % (mid_x, y, high_x, y))
+    time.sleep(1.0)
+    high_share, _ = measure_pair("intensity-high", "motion-intensity")
+    print("motion intensity low=%.4f high=%.4f" % (low_share, high_share))
+    if abs(high_share - low_share) <= 0.01:
+        fail("intensity low and high diffs do not differ: %.4f vs %.4f"
+             % (low_share, high_share))
+    motion_log = wait_for_log(r"motion=wave intensity=", 5)
+    if motion_log:
+        print("motion log: " + motion_log[-1].split("AsciiWall: ")[-1])
+
+    # ---- Battery saver: turn it on in Settings, then go back to Studio so
+    # the live preview shows the frozen picture and logs its 10 fps cap.
+    tap_point("m_settings", "the Settings tab")
+    time.sleep(1.8)
+    tap_point("m_bs_row", "Battery saver row")
+    time.sleep(1.2)
+    tap_point("m_bs_on", "Battery saver On")
+    time.sleep(0.8)
+    tap_point("m_close", "Close")
+    time.sleep(0.8)
+    tap_point("m_studio", "the Studio tab")
+    time.sleep(1.5)
+    saver_share, _ = measure_pair("battery-saver", "battery-saver")
+    if saver_share >= 0.002:
+        fail("battery saver did not freeze the preview: diff %.4f" % saver_share)
+    print("battery saver diff %.4f < 0.002" % saver_share)
+
+    saver_log = wait_for_log(r"battery saver on cap=10", 8)
+    if not saver_log:
+        fail("no 'battery saver on cap=10' line in logcat")
+    print("battery saver log: " + saver_log[-1].split("AsciiWall: ")[-1])
+    fps, cap = saver_preview_fps()
+    print("battery saver preview fps=%.1f cap=%d (<= 10)" % (fps, cap))
+
+    # Put battery saver back to Off, then leave the app still on Home.
+    tap_point("m_settings", "the Settings tab")
+    time.sleep(1.8)
+    tap_point("m_bs_row", "Battery saver row")
+    time.sleep(1.2)
+    tap_point("m_bs_off", "Battery saver Off")
+    time.sleep(0.8)
+    tap_point("m_close", "Close")
+    time.sleep(0.8)
+    off_log = wait_for_log(r"battery saver off cap=", 5)
+    if off_log:
+        print("battery saver log: " + off_log[-1].split("AsciiWall: ")[-1])
+
+    # Leave the app still on Home, so the wallpaper step can read the screen.
+    start_still()
+    print("motion depth done")

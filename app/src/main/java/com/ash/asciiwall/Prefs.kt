@@ -56,6 +56,9 @@ object Prefs {
     const val KEY_SCHED_DAY_ART = "sched_day_art"     // spec
     const val KEY_SCHED_NIGHT_ART = "sched_night_art" // spec
     const val KEY_DEBUG_HOUR = "debug_hour"           // -1 = off, debug builds only
+    const val KEY_MOTION = "motion"                   // OFF, DRIFT, WAVE or GLITCH
+    const val KEY_MOTION_INTENSITY = "motion_intensity" // 0..100
+    const val KEY_BATTERY_SAVER = "battery_saver"     // Off / On
     const val DEFAULT_ART = "builtin:1"
 
     /** The intervals the Playlist offers, in seconds. */
@@ -93,6 +96,23 @@ object Intensity {
     val labels = arrayOf("SUBTLE", "BALANCED", "BOLD")
     fun of(index: Int): Float = values[index.coerceIn(0, values.size - 1)]
     fun label(index: Int): String = labels[index.coerceIn(0, labels.size - 1)]
+}
+
+/** The motion the renderer adds to still art. */
+enum class Motion(val label: String) {
+    OFF("Off"),
+    DRIFT("Drift"),
+    WAVE("Wave"),
+    GLITCH("Glitch");
+
+    val key: String get() = name.lowercase(java.util.Locale.US)
+
+    companion object {
+        val labels: List<String> = entries.map { it.label }
+        fun of(index: Int): Motion = entries.getOrElse(index) { OFF }
+        fun fromKey(value: String?): Motion =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: OFF
+    }
 }
 
 /** What the app should show: one picture, or a run of GIF frames. */

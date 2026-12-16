@@ -173,6 +173,11 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         ))
     }
 
+    /** Battery saver freezes the Home preview and holds it at 10 fps. */
+    fun setBatterySaver(on: Boolean) {
+        preview.setBatterySaver(on)
+    }
+
     /** Style only: no strip rebuild, so a slider drag stays smooth. */
     fun applyStyle(style: Style) {
         preview.showStyle(style)

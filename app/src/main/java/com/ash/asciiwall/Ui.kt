@@ -532,6 +532,7 @@ object Ui {
         private var selected: Int,
         private val descPrefix: String = "",
         private val separate: Boolean = false,
+        private val equalSeparate: Boolean = false,
         private val onPick: (Int) -> Unit = {}
     ) : LinearLayout(context) {
 
@@ -566,7 +567,11 @@ object Ui {
                     setOnClickListener { pick(index) }
                 }
                 cells.add(cell)
-                if (separate) {
+                if (separate && equalSeparate) {
+                    addView(cell, lp(0, dp(context, Theme.SEG_H), 1f).apply {
+                        if (index < options.size - 1) rightMargin = dp(context, Theme.S8)
+                    })
+                } else if (separate) {
                     addView(cell, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, Theme.SEG_H)).apply {
                         rightMargin = dp(context, Theme.S8)
                     })

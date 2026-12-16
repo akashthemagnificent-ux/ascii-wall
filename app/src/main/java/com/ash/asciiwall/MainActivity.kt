@@ -39,10 +39,40 @@ class MainActivity : Activity() {
         applyInsets()
         applyFirstRunDefaults()
         registerDebugHour()
+        registerPowerSave()
         handleShare(intent)
     }
 
     private var debugReceiver: BroadcastReceiver? = null
+    private var powerReceiver: BroadcastReceiver? = null
+
+    /**
+     * The system power-save mode turns battery saver on even when the Settings
+     * row is Off, and off again when it ends.
+     */
+    private fun registerPowerSave() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) return
+                shell.updatePowerSaver()
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(
+                    receiver,
+                    IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                    Context.RECEIVER_EXPORTED
+                )
+            } else {
+                registerReceiver(
+                    receiver, IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                )
+            }
+            powerReceiver = receiver
+        } catch (_: Throwable) {
+        }
+    }
 
     private fun isDebugBuild(): Boolean =
         (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -83,6 +113,13 @@ class MainActivity : Activity() {
             }
         }
         debugReceiver = null
+        powerReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Throwable) {
+            }
+        }
+        powerReceiver = null
         super.onDestroy()
     }
 
@@ -129,6 +166,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        shell.updatePowerSaver()
         shell.screenAt(shell.currentTab).onShow(true)
         // The schedule picks the art for the hour; the playlist runs while the
         // app is in front, and the wallpaper service runs its own timer too.

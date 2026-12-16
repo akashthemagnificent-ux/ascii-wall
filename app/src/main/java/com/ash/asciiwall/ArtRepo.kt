@@ -32,7 +32,9 @@ data class Style(
     val glowOn: Boolean = true,
     val glowAmount: Float = 40f,
     val vignetteOn: Boolean = false,
-    val vignetteAmount: Float = 50f
+    val vignetteAmount: Float = 50f,
+    val motion: Motion = Motion.OFF,
+    val motionIntensity: Int = 40
 ) {
     fun applyTo(renderer: AsciiRenderer) {
         renderer.columns = columns
@@ -55,6 +57,8 @@ data class Style(
         renderer.glowAmount = glowAmount
         renderer.vignetteOn = vignetteOn
         renderer.vignetteAmount = vignetteAmount
+        renderer.motion = motion
+        renderer.motionIntensity = motionIntensity
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -78,6 +82,8 @@ data class Style(
         put("glowAmount", glowAmount.toDouble())
         put("vignetteOn", vignetteOn)
         put("vignetteAmount", vignetteAmount.toDouble())
+        put("motion", motion.name)
+        put("motionIntensity", motionIntensity)
     }
 
     companion object {
@@ -101,7 +107,9 @@ data class Style(
             glowOn = o.optBoolean("glowOn", base.glowOn),
             glowAmount = o.optDouble("glowAmount", base.glowAmount.toDouble()).toFloat(),
             vignetteOn = o.optBoolean("vignetteOn", base.vignetteOn),
-            vignetteAmount = o.optDouble("vignetteAmount", base.vignetteAmount.toDouble()).toFloat()
+            vignetteAmount = o.optDouble("vignetteAmount", base.vignetteAmount.toDouble()).toFloat(),
+            motion = Motion.fromKey(o.optString("motion", base.motion.name)),
+            motionIntensity = o.optInt("motionIntensity", base.motionIntensity).coerceIn(0, 100)
         )
     }
 }
@@ -214,7 +222,10 @@ class Repo(context: Context) {
             glowOn = prefs.getBoolean(Prefs.KEY_GLOW_ON, d.glowOn),
             glowAmount = prefs.getFloat(Prefs.KEY_GLOW, d.glowAmount),
             vignetteOn = prefs.getBoolean(Prefs.KEY_VIG_ON, d.vignetteOn),
-            vignetteAmount = prefs.getFloat(Prefs.KEY_VIG, d.vignetteAmount)
+            vignetteAmount = prefs.getFloat(Prefs.KEY_VIG, d.vignetteAmount),
+            motion = Motion.fromKey(prefs.getString(Prefs.KEY_MOTION, d.motion.name)),
+            motionIntensity = prefs.getInt(Prefs.KEY_MOTION_INTENSITY, d.motionIntensity)
+                .coerceIn(0, 100)
         )
     }
 
@@ -240,6 +251,8 @@ class Repo(context: Context) {
             .putFloat(Prefs.KEY_GLOW, style.glowAmount)
             .putBoolean(Prefs.KEY_VIG_ON, style.vignetteOn)
             .putFloat(Prefs.KEY_VIG, style.vignetteAmount)
+            .putString(Prefs.KEY_MOTION, style.motion.name)
+            .putInt(Prefs.KEY_MOTION_INTENSITY, style.motionIntensity)
             .apply()
     }
 
@@ -607,6 +620,10 @@ class Repo(context: Context) {
     var defaultPreset: String
         get() = prefs.getString(Prefs.KEY_DEFAULT_PRESET, "") ?: ""
         set(value) = prefs.edit().putString(Prefs.KEY_DEFAULT_PRESET, value).apply()
+
+    var batterySaver: Boolean
+        get() = prefs.getBoolean(Prefs.KEY_BATTERY_SAVER, false)
+        set(value) = prefs.edit().putBoolean(Prefs.KEY_BATTERY_SAVER, value).apply()
 
     /** Clears everything except the imported files list, which is user data. */
     fun resetAllSettings() {

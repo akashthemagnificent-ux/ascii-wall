@@ -36,6 +36,11 @@ class AsciiWallpaperService : WallpaperService() {
         private var prefs: SharedPreferences? = null
         private var currentArt = ""
         private var playlistScheduled = false
+        private var lastMotionLog: String? = null
+        private var lastSaverLog: String? = null
+        private var frameTotal = 0L
+        private var fpsStart = 0L
+        private var fpsFrames = 0
 
         /** Runs the playlist while the wallpaper is on the screen. */
         private val playlistTick = object : Runnable {
@@ -74,10 +79,19 @@ class AsciiWallpaperService : WallpaperService() {
                     Intent.ACTION_SCREEN_OFF -> {
                         screenOn = false
                         handler?.removeCallbacks(tick)
+                        handler?.removeCallbacks(playlistTick)
+                        loopScheduled = false
+                        playlistScheduled = false
+                        android.util.Log.i("AsciiWall", "engine paused screen off")
                     }
                     Intent.ACTION_SCREEN_ON -> {
                         screenOn = true
+                        android.util.Log.i("AsciiWall", "engine resumed")
                         schedule()
+                        schedulePlaylist()
+                    }
+                    android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                        handler?.post { applySettings(restart = false) }
                     }
                 }
             }
@@ -91,6 +105,7 @@ class AsciiWallpaperService : WallpaperService() {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
             applicationContext.registerReceiver(screenReceiver, filter)
             prefs = applicationContext.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
@@ -164,6 +179,25 @@ class AsciiWallpaperService : WallpaperService() {
             // the same preference file.
             val repo = Repo(applicationContext)
             repo.style().applyTo(renderer)
+            // Battery saver: the row, or the system power-save mode.
+            val pm = applicationContext.getSystemService(Context.POWER_SERVICE)
+                as? android.os.PowerManager
+            val saver = repo.batterySaver || (pm?.isPowerSaveMode ?: false)
+            renderer.saverOn = saver
+            val cap = renderer.effectiveFpsCap
+            val motionKey = "${renderer.motion.key} ${renderer.motionIntensity}"
+            if (motionKey != lastMotionLog) {
+                lastMotionLog = motionKey
+                android.util.Log.i(
+                    "AsciiWall",
+                    "motion=${renderer.motion.key} intensity=${renderer.motionIntensity}"
+                )
+            }
+            val saverKey = "${if (saver) "on" else "off"} cap=$cap"
+            if (saverKey != lastSaverLog) {
+                lastSaverLog = saverKey
+                android.util.Log.i("AsciiWall", "battery saver $saverKey")
+            }
             // When the schedule is on, the hour decides the art.
             if (repo.schedOn) {
                 val hour = Schedule.hourNow(repo)
@@ -236,15 +270,33 @@ class AsciiWallpaperService : WallpaperService() {
                 }
             }
             if (canvas == null) return
+            val now = SystemClock.uptimeMillis()
             try {
-                renderer.render(canvas, canvas.width, canvas.height, SystemClock.uptimeMillis())
+                renderer.render(canvas, canvas.width, canvas.height, now)
             } catch (_: Throwable) {
                 // A dead surface must not kill the engine.
+                return
             } finally {
                 try {
                     holder.unlockCanvasAndPost(canvas)
                 } catch (_: Throwable) {
                 }
+            }
+            // Cumulative frame count and the rate over about three seconds.
+            frameTotal++
+            fpsFrames++
+            if (fpsStart == 0L) fpsStart = now
+            val span = now - fpsStart
+            if (span >= 3000L) {
+                val fps = fpsFrames * 1000f / span
+                android.util.Log.i(
+                    "AsciiWall",
+                    String.format(
+                        java.util.Locale.US, "engine frames=%d fps=%.1f", frameTotal, fps
+                    )
+                )
+                fpsStart = now
+                fpsFrames = 0
             }
         }
     }

@@ -42,7 +42,12 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
         val perf = section("Performance")
         perf.row("Frame rate", "${repo.style().fps} fps") { fpsSheet() }
         perf.row("Quality", qualityName()) { qualitySheet() }
+        perf.row("Battery saver", batterySaverValue()) { batterySaverSheet() }
         perf.note("Draft is lighter on the battery. Fine uses the most cells.")
+        perf.note(
+            "At most 10 fps and motion freezes. The system power-save mode does the same, " +
+                "even when this row is Off."
+        )
 
         // ---- Playback
         val play = section("Playback")
@@ -113,6 +118,36 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
         repo.style().columns <= 105 -> "Draft"
         repo.style().columns >= 170 -> "Fine"
         else -> "High"
+    }
+
+    private fun batterySaverValue(): String = when {
+        repo.batterySaver -> "On · 10 fps"
+        host.batterySaverEffective() -> "On · system"
+        else -> "Off"
+    }
+
+    private fun batterySaverSheet() {
+        host.showSheet(
+            "Battery saver",
+            "At most 10 fps and motion freezes. The system power-save mode turns it on too."
+        ) { body ->
+            body.addView(Ui.caption(context, "Battery saver").apply {
+                setPadding(0, Ui.dp(context, Theme.S8), 0, Ui.dp(context, Theme.S8))
+            })
+            body.addView(
+                Ui.Segmented(
+                    context, listOf("Off", "On"), if (repo.batterySaver) 1 else 0, "Battery saver"
+                ) { index ->
+                    repo.batterySaver = index == 1
+                    host.updatePowerSaver()
+                    rebuild()
+                    host.home.refresh()
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.SEG_H)
+                )
+            )
+        }
     }
 
     private class Section(val column: LinearLayout)
@@ -354,8 +389,7 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
     }
 
     private fun qualitySheet() {
-        host.showSheet("Quality", "How many cells the picture is drawn with.") {
-            body ->
+        host.showSheet("Quality", "How many cells the picture is drawn with.") { body ->
             listOf("Draft" to 90, "High" to 140, "Fine" to 190).forEach { (label, columns) ->
                 body.addView(menuRow(context, label, "$columns col") {
                     host.dismissSheet()

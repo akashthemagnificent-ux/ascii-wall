@@ -29,5 +29,15 @@ the same reason: no dump runs on a moving screen.
 | 5-16 | Fit FILL/FIT/TOP, the five glyph sets, the three effects, still |
 | 17-28 | The same taps played back with the preview live |
 | then | Save preset LOOK1, Library Presets, apply it, undo, redo |
-| then | Fold and open the sheet by its handle, Settings, the wallpaper |
-| last | Home again, and the 15 s clip with three frames |
+| then | Fold and open the sheet by its handle, Settings |
+| 38-50 | P2 Library depth: new, duplicate, rename, reorder, delete, playlist, schedule |
+| 51-53 | P3 Motion DRIFT, WAVE, GLITCH: tap the pill, two pictures 400 ms apart, print the diff (OFF is measured first with no step picture and must be under 0.002; each mode must be over 0.02) |
+| 54 | P3 Motion intensity: WAVE with the slider low, then high; print both diffs |
+| 55 | P3 Battery saver On: frozen diff under 0.002, `battery saver on cap=10` log, preview fps <= 10 |
+| 56 | The wallpaper line (the picker picture) |
+| last | Home again, the 15 s effects clip, and the P3 clips `motion-drift-home.mp4` and `motion-wave.mp4` |
+
+The P3 motion controls are found once with the preview still, then the app is
+started live and the recorded taps and sheet swipes are replayed, because a
+view dump never returns on a moving preview. The P3 clips record DRIFT on Home
+and WAVE on Home, 12 s each, saved in `ci-output`.

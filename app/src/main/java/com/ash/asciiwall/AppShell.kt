@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -35,6 +36,8 @@ class AppShell(context: Context) : FrameLayout(context) {
     private val undoLabels = ArrayList<String>()
     private val redoLabels = ArrayList<String>()
     private var undoLabel = ""
+    private var lastMotionLog: String? = null
+    private var lastSaverLog: String? = null
 
     /** What the last undo or redo did, for the small label in the Studio. */
     var lastAction: String = ""
@@ -78,6 +81,31 @@ class AppShell(context: Context) : FrameLayout(context) {
             }
         )
         selectTab(0, animate = false)
+        updatePowerSaver()
+    }
+
+    // ---------------------------------------------------------- power saver
+
+    private fun systemPowerSave(): Boolean =
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode ?: false
+
+    /** True when the row is On or the system power-save mode is on. */
+    fun batterySaverEffective(): Boolean = repo.batterySaver || systemPowerSave()
+
+    /**
+     * Applies the effective saver to both previews and logs one line when it
+     * changes, so the log shows the cap the loop really uses.
+     */
+    fun updatePowerSaver() {
+        val on = batterySaverEffective()
+        home.setBatterySaver(on)
+        studio.setBatterySaver(on)
+        val cap = if (on) 10 else repo.style().fps
+        val key = "${if (on) "on" else "off"} cap=$cap"
+        if (key != lastSaverLog) {
+            lastSaverLog = key
+            android.util.Log.i("AsciiWall", "battery saver $key")
+        }
     }
 
     // ------------------------------------------------------------------ tabs
@@ -219,6 +247,12 @@ class AppShell(context: Context) : FrameLayout(context) {
         MiniArt.clear()
         home.applyStyle(style)
         studio.applyStyle(style)
+        val motionKey = "${style.motion.key} ${style.motionIntensity}"
+        if (motionKey != lastMotionLog) {
+            lastMotionLog = motionKey
+            android.util.Log.i("AsciiWall", "motion=${style.motion.key} intensity=${style.motionIntensity}")
+        }
+        updatePowerSaver()
     }
 
     fun undo() {

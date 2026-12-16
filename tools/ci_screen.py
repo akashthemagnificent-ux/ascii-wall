@@ -191,7 +191,8 @@ def go(tab, marker_desc=None, marker_text=None, tries=3):
 
 
 SHEET_LABELS = ("Scanlines", "Glow", "Vignette", "Density", "Dither",
-                "Detail", "Glyphs", "Ink ceiling")
+                "Detail", "Glyphs", "Ink ceiling", "Intensity",
+                "GIF speed", "Frame rate cap", "Clock line")
 
 
 def sheet_anchor():

@@ -15,6 +15,7 @@ class AsciiPreviewView @JvmOverloads constructor(
 
     val renderer = AsciiRenderer(context)
     private var running = false
+    private var saverOn = false
 
     /** True between asking for art and the frame that shows it. */
     @Volatile
@@ -54,11 +55,21 @@ class AsciiPreviewView @JvmOverloads constructor(
      */
     fun showStyle(style: Style) {
         style.applyTo(renderer)
+        renderer.saverOn = saverOn
         restartAnimation()
         invalidate()
         // A view that is not attached yet gets its frame after the layout pass.
         post { invalidate() }
         onFrame?.invoke(frameCount)
+    }
+
+    /** Battery saver freezes motion and holds the ticker at 10 fps. */
+    fun setBatterySaver(on: Boolean) {
+        if (saverOn == on) return
+        saverOn = on
+        renderer.saverOn = on
+        invalidate()
+        post { invalidate() }
     }
 
     fun loadArt(spec: String, focusX: Float, focusY: Float) {
@@ -146,7 +157,7 @@ class AsciiPreviewView @JvmOverloads constructor(
             val fps = fpsFrames * 1000f / span
             android.util.Log.i(
                 "AsciiWall",
-                String.format(java.util.Locale.US, "preview fps=%.1f cap=%d", fps, renderer.fpsCap)
+                String.format(java.util.Locale.US, "preview fps=%.1f cap=%d", fps, renderer.effectiveFpsCap)
             )
             fpsStart = now
             fpsFrames = 0

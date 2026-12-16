@@ -128,4 +128,71 @@ adb shell dumpsys wallpaper 2>/dev/null | grep -i asciiwall | tee -a "$LOG"
 say "applied lines:"
 adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'applied fit=' | tail -3 | tee -a "$LOG"
 say "WALLPAPER PROVEN: $line"
+
+# ---- Screen off: the engine must stop posting frames, then resume on wake.
+frames() {
+  adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'engine frames=' | tail -1 | tr -d '\r' | \
+    sed -n 's/.*engine frames=\([0-9]*\).*/\1/p'
+}
+
+say "=== screen off: frame count must stop and then grow again ==="
+f0=""
+for i in $(seq 1 10); do
+  f0=$(frames)
+  [ -n "$f0" ] && break
+  sleep 2
+done
+say "engine frames before screen off: ${f0:-none}"
+if [ -z "$f0" ]; then
+  say "FAIL: no engine frames= line before screen off"
+  exit 1
+fi
+adb shell input keyevent 26
+sleep 8
+f1=$(frames)
+say "engine frames after screen off + 8 s: ${f1:-none}"
+if [ -z "$f1" ]; then
+  say "FAIL: no engine frames= line after screen off"
+  exit 1
+fi
+sleep 8
+f2=$(frames)
+say "engine frames after screen off + 16 s: ${f2:-none}"
+if [ -z "$f2" ]; then
+  say "FAIL: no engine frames= line while screen off"
+  exit 1
+fi
+if [ "$f2" -ne "$f1" ]; then
+  say "FAIL: engine frames grew while the screen was off ($f1 -> $f2)"
+  exit 1
+fi
+adb shell input keyevent 224
+sleep 8
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+f3=$(frames)
+for i in $(seq 1 6); do
+  if [ -n "$f3" ] && [ "$f3" -gt "$f2" ]; then break; fi
+  sleep 2
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  f3=$(frames)
+done
+say "engine frames after wake: ${f3:-none}"
+if [ -z "$f3" ]; then
+  say "FAIL: no engine frames= line after wake"
+  exit 1
+fi
+if [ "$f3" -le "$f2" ]; then
+  say "FAIL: engine frames did not grow after wake ($f2 -> $f3)"
+  exit 1
+fi
+if ! adb logcat -d -s AsciiWall:I 2>/dev/null | grep -q 'engine paused screen off'; then
+  say "FAIL: no 'engine paused screen off' line in logcat"
+  exit 1
+fi
+if ! adb logcat -d -s AsciiWall:I 2>/dev/null | grep -q 'engine resumed'; then
+  say "FAIL: no 'engine resumed' line in logcat"
+  exit 1
+fi
+say "SCREEN OFF PROVEN: before=$f0 off8=$f1 off16=$f2 wake=$f3"
 exit 0

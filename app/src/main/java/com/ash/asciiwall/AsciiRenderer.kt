@@ -102,6 +102,13 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     /** GIF playback rate: 0.5 is half speed, 2 is double. */
     var animSpeed: Float = 1f
     var showClock: Boolean = true
+    /** Motion added to still art: OFF, DRIFT, WAVE or GLITCH. */
+    var motion: Motion = Motion.OFF
+    /** Motion strength, 0..100. */
+    var motionIntensity: Int = 40
+        set(value) { field = value.coerceIn(0, 100) }
+    /** Battery saver: the loop runs at most 10 fps and motion freezes. */
+    var saverOn: Boolean = false
     /** Where the crop looks: 0..1 across and down the source picture. */
     var focusX: Float = 0.5f
         set(value) { if (field != value) { field = value; dirty = true } }
@@ -141,6 +148,18 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
 
     private var bg: Bitmap? = null
     private var art: Bitmap? = null
+    private var motionArt: Bitmap? = null
+    private var motionCanvas: Canvas? = null
+    private var rowEdge = IntArray(0)
+    private val glitchRnd = java.util.Random(1L)
+    private val tmpSrc = Rect()
+    private val tmpDst = Rect()
+    private val glyphSrc = Rect()
+    private val glyphDst = Rect()
+    private val clearPaint = Paint().apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    }
+    private val revealPaint = Paint().apply { strokeWidth = 2f }
     private var glow: Bitmap? = null
     private var scanTile: Bitmap? = null
     private var vignette: Bitmap? = null
@@ -252,6 +271,10 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         lastFrameMs = 0L
     }
 
+    /** The cap that really applies: battery saver holds the loop at 10 fps. */
+    val effectiveFpsCap: Int
+        get() = if (saverOn) 10 else fpsCap
+
     val frameDelayMs: Long
         get() {
             val auto = when {
@@ -259,16 +282,17 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                 avgFrameMs > 17f -> 50L
                 else -> 33L
             }
-            if (fpsCap <= 0) return auto
-            return max(auto, 1000L / fpsCap)
+            val delay = if (fpsCap <= 0) auto else max(auto, 1000L / fpsCap)
+            return if (saverOn) max(delay, 100L) else delay
         }
 
     fun release() {
         animGen++
         clearAnimation(keep = null)
         bg?.recycle(); art?.recycle(); glow?.recycle(); scanTile?.recycle(); atlas?.recycle()
-        vignette?.recycle()
+        vignette?.recycle(); motionArt?.recycle()
         bg = null; art = null; glow = null; scanTile = null; atlas = null; vignette = null
+        motionArt = null; motionCanvas = null
         source?.recycle(); source = null
     }
 
@@ -279,6 +303,11 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         w = width.coerceAtLeast(1)
         h = height.coerceAtLeast(1)
         dirty = false
+        if (motionArt == null || motionArt?.width != w || motionArt?.height != h) {
+            motionArt?.recycle()
+            motionArt = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            motionCanvas = Canvas(motionArt!!)
+        }
         // Anything still being prepared for the old settings is now stale.
         animGen++
         cols = columns
@@ -400,6 +429,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         cellH = textSize * LINE_SPACING
         rows = max(1, (h / cellH).roundToInt())
         cellH = h.toFloat() / rows
+        rowEdge = IntArray(rows + 1) { i ->
+            if (i == rows) h else (i * cellH).roundToInt().coerceIn(0, h)
+        }
     }
 
     private fun sampleGrid(bmp: Bitmap): Grid {
@@ -902,54 +934,32 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private fun drawScene(canvas: Canvas, width: Int, height: Int, t: Float, dt: Float) {
         val start = SystemClock.uptimeMillis()
         if (dirty || width != w || height != h) rebuild(width, height)
-        advanceAnimation(t)
+        // Battery saver freezes the GIF clock too, so the pixels stay still.
+        if (!saverOn) advanceAnimation(t)
         val bgBitmap = bg ?: return
         val amp = intensity
+        val frozen = saverOn || motion == Motion.OFF
 
         canvas.drawBitmap(bgBitmap, 0f, 0f, null)
         val artBitmap = art ?: return
+        val shown = if (!frozen && atlas != null && glyphs.isNotEmpty()) {
+            buildMotionFrame(t) ?: artBitmap
+        } else {
+            artBitmap
+        }
 
-        // Intro: a scan line prints the picture top to bottom.
-        val reveal = (t / REVEAL_SECONDS).coerceIn(0f, 1f)
+        // Intro: a scan line prints the picture top to bottom. OFF and battery
+        // saver show the finished picture at once, so the pixels never move.
+        val reveal = if (frozen) 1f else (t / REVEAL_SECONDS).coerceIn(0f, 1f)
         val eased = 1f - (1f - reveal).pow(3f)
         val revealY = h * eased
-        val revealSettling = 1f - (t / 3.2f).coerceIn(0f, 1f)
+        val revealSettling = if (frozen) 0f else 1f - (t / 3.2f).coerceIn(0f, 1f)
 
-        // Shimmer band: a soft band of rows travels down the screen and moves
-        // light and density, never the shape of the picture.
-        val bandRows = (rows * (0.035f + 0.018f * amp)).roundToInt().coerceIn(2, 18)
-        val travel = (t * rows / 8.5f) % (rows + bandRows * 3f)
-        val bandCenter = travel - bandRows * 1.5f
         if (revealY > 0f) {
             canvas.save()
             canvas.clipRect(0f, 0f, w.toFloat(), revealY)
-            canvas.drawBitmap(artBitmap, 0f, 0f, null)
+            canvas.drawBitmap(shown, 0f, 0f, null)
             canvas.restore()
-        }
-
-        // The band itself: it lights the glyphs that are already there. It never
-        // changes which glyph a cell holds, so the picture keeps its shape and
-        // the band has no visible seam.
-        val atlasBitmap = atlas
-        if (atlasBitmap != null && glyphs.isNotEmpty() && reveal > 0f) {
-            val r0 = max(0, floor(bandCenter - bandRows).toInt())
-            val r1 = min(rows - 1, ceil(bandCenter + bandRows).toInt())
-            for (row in r0..r1) {
-                val y = row * cellH
-                if (y > revealY) continue
-                val edge = (1f - abs(row - bandCenter) / bandRows).coerceIn(0f, 1f)
-                val taper = edge * edge * (3f - 2f * edge)
-                if (taper <= 0.01f) continue
-                val lift = (SHIMMER_INK * taper * (0.7f + 0.3f * amp)).toInt()
-                if (lift <= 2) continue
-                for (col in 0 until cols) {
-                    val base = cells[row * cols + col].toInt()
-                    if (base <= 0) continue
-                    val wave = sin(col * 0.33f + row * 0.14f - t * 2.1f)
-                    val alpha = (lift * (0.55f + 0.45f * (0.5f + 0.5f * wave))).toInt().coerceIn(0, 255)
-                    drawGlyph(canvas, atlasBitmap, base, col, row, alpha, shimmerPaint)
-                }
-            }
         }
 
         // Bloom: a soft upscaled copy, plus the intro flash.
@@ -957,7 +967,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             val extra = (revealSettling * 130f).toInt()
             val base = 20f + 14f * amp
             bloomPaint.alpha = (base * (glowAmount / 40f) + extra).toInt().coerceIn(0, 255)
-            canvas.drawBitmap(g, null, Rect(0, 0, w, h), bloomPaint)
+            tmpDst.set(0, 0, w, h)
+            canvas.drawBitmap(g, null, tmpDst, bloomPaint)
         }
 
         // Vignette: corners go dark, the strength sets how much.
@@ -966,36 +977,122 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             canvas.drawBitmap(v, 0f, 0f, vignettePaint)
         }
 
-        // Scanlines, drifting slowly.
-        if (scanOn && scanAmount > 0f) scanTile?.let { tile ->
-            val matrix = android.graphics.Matrix()
-            matrix.setTranslate(0f, (t * 7f) % tile.height)
-            scanPaint.shader.setLocalMatrix(matrix)
+        // Static scanlines: no drift, so OFF and battery saver stay still.
+        if (scanOn && scanAmount > 0f) scanTile?.let {
             scanPaint.alpha = ((70 + 40 * amp) * (scanAmount / 55f)).toInt().coerceIn(0, 255)
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scanPaint)
         }
-
-        updateRain(dt, t)
-        drawRain(canvas, atlasBitmap)
 
         if (showClock && reveal >= 1f) {
             canvas.drawRect(0f, h * 0.88f, w.toFloat(), h.toFloat(), scrimPaint)
             drawClock(canvas, t)
         }
 
-        drawGlitch(canvas, artBitmap, t, amp, revealY)
-
         if (reveal < 1f) {
-            val linePaint = Paint().apply {
-                color = this@AsciiRenderer.color
-                alpha = (150 * (1f - reveal)).toInt().coerceIn(0, 255)
-                strokeWidth = 2f
-            }
-            canvas.drawLine(0f, revealY, w.toFloat(), revealY, linePaint)
+            revealPaint.color = color
+            revealPaint.alpha = (150 * (1f - reveal)).toInt().coerceIn(0, 255)
+            canvas.drawLine(0f, revealY, w.toFloat(), revealY, revealPaint)
         }
 
         val cost = SystemClock.uptimeMillis() - start
         avgFrameMs = avgFrameMs * 0.9f + cost * 0.1f
+    }
+
+    /**
+     * Builds the moving copy of the art for this frame. Buffers and rects are
+     * reused, so the motion path allocates nothing per frame.
+     */
+    private fun buildMotionFrame(t: Float): Bitmap? {
+        val bmp = motionArt ?: return null
+        val c = motionCanvas ?: return null
+        // A GIF keeps its own frames; DRIFT is a still-art motion only.
+        if (animFrames != null && motion == Motion.DRIFT) return null
+        bmp.eraseColor(0)
+        when (motion) {
+            Motion.DRIFT -> {
+                // Glyphs move up: destination row r shows source row r + offset.
+                val speed = 2f + motionIntensity * 0.06f
+                var offset = floor(t * speed).toInt() % rows
+                if (offset < 0) offset += rows
+                for (r in 0 until rows) {
+                    val srcRow = (r + offset) % rows
+                    tmpSrc.set(0, rowEdge[srcRow], w, rowEdge[srcRow + 1])
+                    tmpDst.set(0, rowEdge[r], w, rowEdge[r + 1])
+                    c.drawBitmap(art!!, tmpSrc, tmpDst, null)
+                }
+            }
+            Motion.WAVE -> {
+                c.drawBitmap(art!!, 0f, 0f, null)
+                val atlasBitmap = atlas ?: return bmp
+                val bandW = (cols * (0.10f + motionIntensity * 0.0025f)).coerceAtLeast(4f)
+                val speed = cols * (0.25f + 0.0035f * motionIntensity)
+                val span = cols + bandW
+                val center = ((t * speed) % span + span) % span - bandW * 0.5f
+                val c0 = max(0, floor(center - bandW * 0.5f).toInt())
+                val c1 = min(cols - 1, ceil(center + bandW * 0.5f).toInt())
+                if (c1 >= c0) {
+                    for (row in 0 until rows) {
+                        val top = rowEdge[row]
+                        val bottom = rowEdge[row + 1]
+                        val baseRow = row * cols
+                        for (col in c0..c1) {
+                            val base = cells[baseRow + col].toInt()
+                            val lifted = min(levels - 1, base + 1)
+                            if (lifted == base) continue
+                            val leftPx = (col * cellW).roundToInt()
+                            val rightPx = ((col + 1) * cellW).roundToInt().coerceIn(leftPx, w)
+                            c.drawRect(
+                                leftPx.toFloat(), top.toFloat(),
+                                rightPx.toFloat(), bottom.toFloat(), clearPaint
+                            )
+                            drawGlyph(c, atlasBitmap, lifted, col, row, 255)
+                        }
+                    }
+                }
+            }
+            Motion.GLITCH -> {
+                c.drawBitmap(art!!, 0f, 0f, null)
+                if (rows > 4 && cols > 4) {
+                    // Eight seeded blocks per two seconds: each one glitches for
+                    // about two frames, one after the other.
+                    val period = 0.25f
+                    val slot = floor(t / period).toInt()
+                    val phase = t - slot * period
+                    if (phase < 0.085f) {
+                        glitchRnd.setSeed(slot * 7919L + 17L)
+                        // Keep the block near the middle of the art, where the
+                        // glyphs are dense, so a 2-frame swap reads clearly.
+                        val bw = max(10, (cols * (0.42f + 0.0010f * motionIntensity)).toInt())
+                            .coerceAtMost(cols)
+                        val bh = max(8, (rows * (0.42f + 0.0010f * motionIntensity)).toInt())
+                            .coerceAtMost(rows)
+                        val spreadX = max(1, ((cols - bw) * 0.35f).toInt())
+                        val spreadY = max(1, ((rows - bh) * 0.35f).toInt())
+                        val cx = (cols - bw) / 2 + glitchRnd.nextInt(spreadX * 2 + 1) - spreadX
+                        val cy = (rows - bh) / 2 + glitchRnd.nextInt(spreadY * 2 + 1) - spreadY
+                        val c0 = cx.coerceIn(0, max(0, cols - bw))
+                        val r0 = cy.coerceIn(0, max(0, rows - bh))
+                        val dir = if (glitchRnd.nextBoolean()) 1 else -1
+                        val shift = dir * (4 + glitchRnd.nextInt(4) + motionIntensity / 25)
+                        val leftPx = (c0 * cellW).roundToInt()
+                        val topPx = rowEdge[r0]
+                        val rightPx = (min(cols, c0 + bw) * cellW).roundToInt().coerceIn(leftPx, w)
+                        val bottomPx = rowEdge[min(rows, r0 + bh)]
+                        c.save()
+                        c.clipRect(leftPx, topPx, rightPx, bottomPx)
+                        c.drawRect(
+                            leftPx.toFloat(), topPx.toFloat(),
+                            rightPx.toFloat(), bottomPx.toFloat(), clearPaint
+                        )
+                        c.translate((shift * cellW).roundToInt().toFloat(), 0f)
+                        c.drawBitmap(art!!, 0f, 0f, null)
+                        c.restore()
+                    }
+                }
+            }
+            else -> c.drawBitmap(art!!, 0f, 0f, null)
+        }
+        return bmp
     }
 
     /**
@@ -1073,11 +1170,11 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         paint: Paint = atlasPaint
     ) {
         paint.alpha = alpha
-        val src = Rect(index * atlasW, 0, (index + 1) * atlasW, atlasH)
+        glyphSrc.set(index * atlasW, 0, (index + 1) * atlasW, atlasH)
         val left = (col * cellW).roundToInt()
         val top = (row * cellH).roundToInt()
-        val dst = Rect(left, top, left + cellW.roundToInt() + 1, top + cellH.roundToInt() + 1)
-        canvas.drawBitmap(atlasBitmap, src, dst, paint)
+        glyphDst.set(left, top, left + cellW.roundToInt() + 1, top + cellH.roundToInt() + 1)
+        canvas.drawBitmap(atlasBitmap, glyphSrc, glyphDst, paint)
     }
 
     private fun updateRain(dt: Float, t: Float) {
@@ -1136,9 +1233,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         }
         clockPaint.textSize = textSize * 1.12f
         clockPaint.letterSpacing = 0.14f
-        val breathe = 0.85f + 0.15f * sin(t * 0.9f)
+        // Steady alpha: the clock must not move when motion is OFF or frozen.
         clockPaint.color = color
-        clockPaint.alpha = (215 * breathe).toInt().coerceIn(0, 255)
+        clockPaint.alpha = 215
         val textW = clockPaint.measureText(clockText)
         val y = h - textSize * 3.0f
         canvas.drawText(clockText, (w - textW) * 0.5f, y, clockPaint)

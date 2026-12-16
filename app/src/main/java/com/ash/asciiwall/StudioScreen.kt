@@ -63,6 +63,8 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
     // Colour
     private val colourGroupChips: Ui.ColourChips
     // Motion
+    private val motionPills: Ui.Segmented
+    private val motionIntensity: Ui.SliderRow
     private val speed: Ui.Segmented
     private val fps: Ui.Segmented
     private val clock: Ui.Segmented
@@ -240,6 +242,16 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         intensity = Ui.Segmented(context, Intensity.labels.toList(), 1, "Density of ink") {
             host.commitStyle(repo.style().copy(intensity = it), "intensity")
         }
+        motionPills = Ui.Segmented(
+            context, Motion.labels, 0, "Motion", separate = true, equalSeparate = true
+        ) {
+            host.commitStyle(repo.style().copy(motion = Motion.of(it)), "motion")
+        }
+        motionIntensity = Ui.SliderRow(
+            context, "Intensity", 0f, 100f, 40f, 1f, { "${it.roundToInt()}" }
+        ) {
+            host.commitStyle(repo.style().copy(motionIntensity = it.roundToInt()), "intensity")
+        }
         speed = Ui.Segmented(context, listOf("0.5×", "1×", "2×"), 1, "GIF speed") {
             host.commitStyle(repo.style().copy(speed = floatArrayOf(0.5f, 1f, 2f)[it]), "speed")
         }
@@ -303,13 +315,18 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         val motionColumn = column(
             2,
             listOf(
+                fieldBlock("Motion") { motionPills },
+                motionIntensity,
                 fieldBlock("GIF speed") { speed },
                 fieldBlock("Frame rate cap") { fps },
                 fieldBlock("Clock line") { clock }
             )
         ) {
             host.commitStyle(
-                repo.style().copy(speed = Style().speed, fps = Style().fps, clock = Style().clock),
+                repo.style().copy(
+                    motion = Style().motion, motionIntensity = Style().motionIntensity,
+                    speed = Style().speed, fps = Style().fps, clock = Style().clock
+                ),
                 "motion group"
             )
         }
@@ -477,6 +494,8 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         colourStyle.select(style.colour)
         colourGroupChips.select(style.colour)
         intensity.select(style.intensity)
+        motionPills.select(style.motion.ordinal)
+        motionIntensity.set(style.motionIntensity.toFloat())
         speed.select(if (style.speed <= 0.75f) 0 else if (style.speed >= 1.5f) 2 else 1)
         fps.select(intArrayOf(15, 24, 30, 60).indexOf(style.fps).coerceAtLeast(0))
         clock.select(if (style.clock) 0 else 1)
@@ -500,6 +519,11 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
     private fun paintCaption() {
         val spec = repo.artSpec.ifEmpty { Art.specFor(0) }
         caption.text = "${repo.artName(spec).lowercase()} · frame ${preview.frameLabel()}"
+    }
+
+    /** Battery saver freezes the Studio preview and holds it at 10 fps. */
+    fun setBatterySaver(on: Boolean) {
+        preview.setBatterySaver(on)
     }
 
     /** Style only: repaints the preview and the controls, does not reload the art. */
