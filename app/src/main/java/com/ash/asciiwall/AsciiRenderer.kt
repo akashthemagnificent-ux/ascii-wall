@@ -152,6 +152,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
     private var motionCanvas: Canvas? = null
     private var rowEdge = IntArray(0)
     private val glitchRnd = java.util.Random(1L)
+    private var glitchSlot = Int.MIN_VALUE
+    private var glitchFrame = 0
     private val tmpSrc = Rect()
     private val tmpDst = Rect()
     private val glyphSrc = Rect()
@@ -259,6 +261,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         lastFrameMs = 0L
         rain.clear()
         rainAcc = 0f
+        glitchSlot = Int.MIN_VALUE
+        glitchFrame = 0
     }
 
     /**
@@ -1011,7 +1015,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         when (motion) {
             Motion.DRIFT -> {
                 // Glyphs move up: destination row r shows source row r + offset.
-                val speed = 3f + motionIntensity * 0.07f
+                val speed = 3.5f + motionIntensity * 0.075f
                 var offset = floor(t * speed).toInt() % rows
                 if (offset < 0) offset += rows
                 for (r in 0 until rows) {
@@ -1024,29 +1028,29 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             Motion.WAVE -> {
                 c.drawBitmap(art!!, 0f, 0f, null)
                 val atlasBitmap = atlas ?: return bmp
-                val bandW = (cols * (0.18f + motionIntensity * 0.0030f)).coerceAtLeast(4f)
+                val bandW = (cols * (0.22f + motionIntensity * 0.0030f))
+                    .coerceAtLeast(4f).coerceAtMost(cols.toFloat())
                 val speed = cols * (0.40f + 0.0040f * motionIntensity)
-                val span = cols + bandW
-                val center = ((t * speed) % span + span) % span - bandW * 0.5f
-                val c0 = max(0, floor(center - bandW * 0.5f).toInt())
-                val c1 = min(cols - 1, ceil(center + bandW * 0.5f).toInt())
-                if (c1 >= c0) {
-                    for (row in 0 until rows) {
-                        val top = rowEdge[row]
-                        val bottom = rowEdge[row + 1]
-                        val baseRow = row * cols
-                        for (col in c0..c1) {
-                            val base = cells[baseRow + col].toInt()
-                            val lifted = min(levels - 1, base + 1)
-                            if (lifted == base) continue
-                            val leftPx = (col * cellW).roundToInt()
-                            val rightPx = ((col + 1) * cellW).roundToInt().coerceIn(leftPx, w)
-                            c.drawRect(
-                                leftPx.toFloat(), top.toFloat(),
-                                rightPx.toFloat(), bottom.toFloat(), clearPaint
-                            )
-                            drawGlyph(c, atlasBitmap, lifted, col, row, 255)
-                        }
+                val center = ((t * speed) % cols + cols) % cols
+                val half = bandW * 0.5f
+                for (row in 0 until rows) {
+                    val top = rowEdge[row]
+                    val bottom = rowEdge[row + 1]
+                    val baseRow = row * cols
+                    for (col in 0 until cols) {
+                        val raw = abs(col + 0.5f - center)
+                        val dist = if (raw > cols * 0.5f) cols - raw else raw
+                        if (dist > half) continue
+                        val base = cells[baseRow + col].toInt()
+                        val lifted = min(levels - 1, base + 1)
+                        if (lifted == base) continue
+                        val leftPx = (col * cellW).roundToInt()
+                        val rightPx = ((col + 1) * cellW).roundToInt().coerceIn(leftPx, w)
+                        c.drawRect(
+                            leftPx.toFloat(), top.toFloat(),
+                            rightPx.toFloat(), bottom.toFloat(), clearPaint
+                        )
+                        drawGlyph(c, atlasBitmap, lifted, col, row, 255)
                     }
                 }
             }
@@ -1057,8 +1061,15 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                     // about two frames, one after the other.
                     val period = 0.25f
                     val slot = floor(t / period).toInt()
-                    val phase = t - slot * period
-                    if (phase < 0.085f) {
+                    // Hold each block for two real rendered frames, so a slow
+                    // emulator frame still shows it and a fast phone flashes.
+                    if (slot != glitchSlot) {
+                        glitchSlot = slot
+                        glitchFrame = 0
+                    }
+                    val active = glitchFrame < 2
+                    glitchFrame++
+                    if (active) {
                         glitchRnd.setSeed(slot * 7919L + 17L)
                         // Keep the block near the middle of the art, where the
                         // glyphs are dense, so a 2-frame swap reads clearly.
