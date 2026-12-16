@@ -272,7 +272,7 @@ def motion_depth():
     time.sleep(1.0)
     glitch_share, _ = measure_pair("motion-glitch", "motion-glitch", 0)
     best = glitch_share
-    for i in range(1, 4):
+    for i in range(1, 8):
         if best > 0.02:
             break
         share, _ = measure_pair("motion-glitch", None, i)

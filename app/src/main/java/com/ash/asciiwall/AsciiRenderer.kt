@@ -1011,7 +1011,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         when (motion) {
             Motion.DRIFT -> {
                 // Glyphs move up: destination row r shows source row r + offset.
-                val speed = 2f + motionIntensity * 0.06f
+                val speed = 3f + motionIntensity * 0.07f
                 var offset = floor(t * speed).toInt() % rows
                 if (offset < 0) offset += rows
                 for (r in 0 until rows) {
@@ -1024,8 +1024,8 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             Motion.WAVE -> {
                 c.drawBitmap(art!!, 0f, 0f, null)
                 val atlasBitmap = atlas ?: return bmp
-                val bandW = (cols * (0.10f + motionIntensity * 0.0025f)).coerceAtLeast(4f)
-                val speed = cols * (0.25f + 0.0035f * motionIntensity)
+                val bandW = (cols * (0.18f + motionIntensity * 0.0030f)).coerceAtLeast(4f)
+                val speed = cols * (0.40f + 0.0040f * motionIntensity)
                 val span = cols + bandW
                 val center = ((t * speed) % span + span) % span - bandW * 0.5f
                 val c0 = max(0, floor(center - bandW * 0.5f).toInt())
@@ -1062,9 +1062,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                         glitchRnd.setSeed(slot * 7919L + 17L)
                         // Keep the block near the middle of the art, where the
                         // glyphs are dense, so a 2-frame swap reads clearly.
-                        val bw = max(10, (cols * (0.42f + 0.0010f * motionIntensity)).toInt())
+                        val bw = max(10, (cols * (0.50f + 0.0010f * motionIntensity)).toInt())
                             .coerceAtMost(cols)
-                        val bh = max(8, (rows * (0.42f + 0.0010f * motionIntensity)).toInt())
+                        val bh = max(8, (rows * (0.50f + 0.0010f * motionIntensity)).toInt())
                             .coerceAtMost(rows)
                         val spreadX = max(1, ((cols - bw) * 0.35f).toInt())
                         val spreadY = max(1, ((rows - bh) * 0.35f).toInt())
