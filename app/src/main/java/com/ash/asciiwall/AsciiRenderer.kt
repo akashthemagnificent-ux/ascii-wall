@@ -1073,9 +1073,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
                         glitchRnd.setSeed(slot * 7919L + 17L)
                         // Keep the block near the middle of the art, where the
                         // glyphs are dense, so a 2-frame swap reads clearly.
-                        val bw = max(10, (cols * (0.50f + 0.0010f * motionIntensity)).toInt())
+                        val bw = max(10, (cols * (0.68f + 0.0010f * motionIntensity)).toInt())
                             .coerceAtMost(cols)
-                        val bh = max(8, (rows * (0.50f + 0.0010f * motionIntensity)).toInt())
+                        val bh = max(8, (rows * (0.68f + 0.0010f * motionIntensity)).toInt())
                             .coerceAtMost(rows)
                         val spreadX = max(1, ((cols - bw) * 0.35f).toInt())
                         val spreadY = max(1, ((rows - bh) * 0.35f).toInt())
