@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- getWallpaperInfo needs this on Android 13 and older to see our own
+         live wallpaper service. Android 14 and newer use the queries tag. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        android:maxSdkVersion="33" />
+
+    <queries>
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
+    </queries>
+
     <uses-feature
         android:name="android.software.live_wallpaper"
         android:required="true" />

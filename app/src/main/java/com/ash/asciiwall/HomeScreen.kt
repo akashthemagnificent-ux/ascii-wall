@@ -251,6 +251,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
     /** Shows the status pill only while our service is the live wallpaper. */
     fun refreshWallpaperStatus() {
         val active = WallpaperStatus.isActive(context)
+        android.util.Log.i("AsciiWall", "wallpaper status active=" + active + " spec=" + repo.artSpec.isNotEmpty())
         wallPill.visibility = if (active && repo.artSpec.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
