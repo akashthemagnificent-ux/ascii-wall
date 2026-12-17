@@ -186,9 +186,16 @@ class Repo(context: Context) {
 
     fun artName(spec: String): String {
         if (spec.isEmpty()) return "None"
+        // A copy shares its picture (and its spec) with the original. While
+        // the playlist runs, the name is the item it picked last. Otherwise a
+        // built-in sample wins over any copy that shares its spec.
+        if (playlistOn) {
+            val last = entryById(playlistLast)
+            if (last != null && last.spec == spec) return last.name
+        }
+        builtInEntries.firstOrNull { it.spec == spec }?.let { return it.name }
         val entry = artLibrary().firstOrNull { it.spec == spec }
         if (entry != null) return entry.name
-        builtInIndex(spec)?.let { return Art.builtIn[it].name }
         return "Imported"
     }
 
