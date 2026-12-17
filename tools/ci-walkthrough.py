@@ -154,8 +154,21 @@ def live_wallpaper_check():
             time.sleep(2)
         ensure_app(still=True)
 
-    # Some builds then ask where the wallpaper goes, in a small menu.
+    # Some builds then ask where the wallpaper goes, in a small menu
+    # ("Home screen" or "Home screen and lock screen"). Pick the option.
     if done:
+        time.sleep(3)
+        for _ in range(6):
+            picked = None
+            for node in dump_once().iter("node"):
+                text = (node.get("text") or "").strip()
+                if text in ("Home screen and lock screen", "Home screen"):
+                    picked = node
+                    break
+            if picked is None:
+                break
+            tap_node(picked, "wallpaper destination")
+            time.sleep(2)
         time.sleep(6)
     # A numbered picture, last of all: the run keeps its 39 steps and this
     # picture shows what the picker looked like.
