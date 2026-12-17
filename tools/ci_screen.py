@@ -268,7 +268,13 @@ def tap_ramp(name, tries=4):
             return True
         first = find(desc="Glyphs ASCII") or find(desc="Glyphs BLOCKS")
         fb = bounds_of(first) if first is not None else None
-        y = (fb[1] + fb[3]) // 2 if fb else 1690
+        if fb is None:
+            # The row sits below the fold (48 dp controls push it down):
+            # scroll the sheet up to bring it into view, then look again.
+            print("glyph row not on screen, scrolling the sheet up")
+            scroll_sheet("up")
+            continue
+        y = (fb[1] + fb[3]) // 2
         print("swipe the glyph row at y=%d" % y)
         adb("shell input swipe 950 %d 260 %d 900" % (y, y))
         rec_swipe(950, y, 260, y, 900)
