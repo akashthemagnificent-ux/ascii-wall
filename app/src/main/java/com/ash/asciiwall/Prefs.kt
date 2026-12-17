@@ -59,6 +59,8 @@ object Prefs {
     const val KEY_MOTION = "motion"                   // OFF, DRIFT, WAVE or GLITCH
     const val KEY_MOTION_INTENSITY = "motion_intensity" // 0..100
     const val KEY_BATTERY_SAVER = "battery_saver"     // Off / On
+    const val KEY_ONBOARDED = "onboarded"             // intro has been finished
+    const val KEY_REDUCE_MOTION = "reduceMotion"      // freeze the preview motion
     const val DEFAULT_ART = "builtin:1"
 
     /** The intervals the Playlist offers, in seconds. */

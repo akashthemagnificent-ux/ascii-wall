@@ -632,6 +632,14 @@ class Repo(context: Context) {
         get() = prefs.getBoolean(Prefs.KEY_BATTERY_SAVER, false)
         set(value) = prefs.edit().putBoolean(Prefs.KEY_BATTERY_SAVER, value).apply()
 
+    var onboarded: Boolean
+        get() = prefs.getBoolean(Prefs.KEY_ONBOARDED, false)
+        set(value) = prefs.edit().putBoolean(Prefs.KEY_ONBOARDED, value).apply()
+
+    var reduceMotion: Boolean
+        get() = prefs.getBoolean(Prefs.KEY_REDUCE_MOTION, false)
+        set(value) = prefs.edit().putBoolean(Prefs.KEY_REDUCE_MOTION, value).apply()
+
     /** Clears everything except the imported files list, which is user data. */
     fun resetAllSettings() {
         val keepLibrary = prefs.getString(Prefs.KEY_LIBRARY, null)

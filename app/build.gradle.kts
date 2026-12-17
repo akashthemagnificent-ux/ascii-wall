@@ -55,7 +55,8 @@ android {
 }
 
 dependencies {
-    // The app itself uses only Android platform APIs.
+    // FileProvider comes from AndroidX core; everything else is platform APIs.
+    implementation("androidx.core:core:1.13.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
     // 1.32.x is the newest Roborazzi built with Kotlin 2.0 metadata, which is

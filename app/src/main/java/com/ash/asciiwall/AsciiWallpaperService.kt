@@ -38,6 +38,7 @@ class AsciiWallpaperService : WallpaperService() {
         private var playlistScheduled = false
         private var lastMotionLog: String? = null
         private var lastSaverLog: String? = null
+        private var loggedActive = false
         private var frameTotal = 0L
         private var fpsStart = 0L
         private var fpsFrames = 0
@@ -102,6 +103,7 @@ class AsciiWallpaperService : WallpaperService() {
             setTouchEventsEnabled(false)
             thread.start()
             handler = Handler(thread.looper)
+            WallpaperBridge.reapply = { handler?.post { applySettings(restart = true) } }
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -121,6 +123,7 @@ class AsciiWallpaperService : WallpaperService() {
             } catch (_: Throwable) {
             }
             prefs?.unregisterOnSharedPreferenceChangeListener(this)
+            WallpaperBridge.reapply = null
             thread.quitSafely()
             renderer.release()
             super.onDestroy()
@@ -218,6 +221,10 @@ class AsciiWallpaperService : WallpaperService() {
                     "vignette=${renderer.vignetteOn}/${renderer.vignetteAmount.roundToInt()} " +
                     "art=$artSpec"
             )
+            if (!loggedActive) {
+                loggedActive = true
+                android.util.Log.i("AsciiWall", "wallpaper active")
+            }
 
             val key = "$artSpec@$fx,$fy"
             if (key != currentArt) {

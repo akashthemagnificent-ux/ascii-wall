@@ -35,9 +35,44 @@ the same reason: no dump runs on a moving screen.
 | 54 | P3 Motion intensity: WAVE with the slider low, then high; print both diffs |
 | 55 | P3 Battery saver On: frozen diff under 0.002, `battery saver on cap=10` log, preview fps <= 10 |
 | 56 | The wallpaper line (the picker picture) |
+| 57-59 | P4 onboarding, first launch: pages 1-3, Next, Next, Start; logs `onboard page=1..3` and `onboard done`; a second launch must not show the intro |
+| 60 | P4 share sheet: dark sheet with the rendered art thumbnail and accent frame, `Share image` and `Copy ASCII text` |
+| 61 | P4 copy text: toast `Copied`, log `copied text rows=<n>` |
+| 62 | P4 share image: 1080x1920 PNG in cache through FileProvider `com.ash.asciiwall.files`, log `export png 1080x1920 bytes=<n>`, system chooser in front, then Back |
+| 63 | P4 Home before the wallpaper: no `Wallpaper active` pill, primary button `Set as wallpaper` |
+| 64 | P4 Settings Accessibility: `Reduce motion` On, log `reduce motion on`; live Studio preview diff under 0.002 |
+| 65 | P4 Settings Accessibility: `Reduce motion` Off, log `reduce motion off` |
+| 66 | P4 Home after the wallpaper is proven: `Wallpaper active` pill (when the walkthrough proves the wallpaper) |
 | last | Home again, the 15 s effects clip, and the P3 clips `motion-drift-home.mp4` and `motion-wave.mp4` |
 
 The P3 motion controls are found once with the preview still, then the app is
 started live and the recorded taps and sheet swipes are replayed, because a
 view dump never returns on a moving preview. The P3 clips record DRIFT on Home
 and WAVE on Home, 12 s each, saved in `ci-output`.
+
+## P4: onboarding, share, wallpaper finish and accessibility
+
+The P4 steps run with real taps on the real view tree and logcat:
+
+* Onboarding runs before the sample is chosen. The first launch must show
+  page 1 (`Your photos, as live ASCII art.`), page 2
+  (`Studio: fit, colour, glyphs, effects, motion.`) and page 3
+  (`Set it as your live wallpaper. It runs on your home and lock screen.`).
+  Skip is on pages 1-2, Next on 1-2, Start on page 3. A second launch must
+  show no intro.
+* Home shows no `Wallpaper active` pill before the wallpaper is set and the
+  primary button says `Set as wallpaper`. The pill shows after the wallpaper
+  is proven on API 35.
+* `Share art` opens the sheet. `Copy ASCII text` logs
+  `copied text rows=<n>` and shows the `Copied` toast. `Share image` writes
+  the 1080x1920 PNG to cache and opens the system chooser; Back returns to
+  the app.
+* Settings has the Accessibility group: `Reduce motion` starts Off; turning it On logs `reduce motion on`, freezes the live Studio preview
+  (two pictures 400 ms apart differ by under 0.002) and turning it Off logs
+  `reduce motion off`. `Show intro again` opens the intro again.
+* The API 30 wallpaper check also waits for `wallpaper active` and checks the
+  service logged its `motion=... intensity=...` and `battery saver ...` lines.
+* Every main control has a content description, for example `Share art`,
+  `Open Library`, `Art: AFTER HOURS`, `Motion: Drift`,
+  `Intensity 40 percent`, `Preview of AFTER HOURS, live, 30 fps`, and the
+  `Reduce motion` row.

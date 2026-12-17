@@ -127,6 +127,35 @@ say "dumpsys wallpaper:"
 adb shell dumpsys wallpaper 2>/dev/null | grep -i asciiwall | tee -a "$LOG"
 say "applied lines:"
 adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'applied fit=' | tail -3 | tee -a "$LOG"
+
+# ---- P4: the service reads motion, intensity and battery saver from prefs,
+# and it logs that the wallpaper is active.
+say "=== P4: service style inputs and wallpaper active ==="
+act=""
+for i in $(seq 1 10); do
+  act=$(adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'wallpaper active' | tail -1 | tr -d '\r')
+  [ -n "$act" ] && break
+  sleep 2
+done
+mot=$(adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'motion=.* intensity=' | tail -1 | tr -d '\r')
+sav=$(adb logcat -d -s AsciiWall:I 2>/dev/null | grep 'battery saver ' | tail -1 | tr -d '\r')
+say "motion line: ${mot:-none}"
+say "saver line: ${sav:-none}"
+say "active line: ${act:-none}"
+if [ -z "$mot" ]; then
+  say "FAIL: the wallpaper service logged no motion/intensity line"
+  exit 1
+fi
+if [ -z "$sav" ]; then
+  say "FAIL: the wallpaper service logged no battery saver line"
+  exit 1
+fi
+if [ -z "$act" ]; then
+  say "FAIL: the wallpaper service logged no 'wallpaper active' line"
+  exit 1
+fi
+printf '%s\n' "$mot" "$sav" "$act" >> "$LOG"
+say "SERVICE INPUTS PROVEN: motion/intensity, battery saver, wallpaper active"
 say "WALLPAPER PROVEN: $line"
 
 # ---- Screen off: the engine must stop posting frames, then resume on wake.

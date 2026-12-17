@@ -30,6 +30,7 @@ class AppShell(context: Context) : FrameLayout(context) {
     var onPickArt: ((String) -> Unit)? = null      // "image/*" or "image/gif"
     var onExportBackup: (() -> Unit)? = null
     var onImportBackup: (() -> Unit)? = null
+    var onShareImage: (() -> Unit)? = null
 
     private val undoStack = ArrayList<Style>()
     private val redoStack = ArrayList<Style>()
@@ -38,6 +39,7 @@ class AppShell(context: Context) : FrameLayout(context) {
     private var undoLabel = ""
     private var lastMotionLog: String? = null
     private var lastSaverLog: String? = null
+    private var lastReduceLog: String? = null
 
     /** What the last undo or redo did, for the small label in the Studio. */
     var lastAction: String = ""
@@ -65,6 +67,7 @@ class AppShell(context: Context) : FrameLayout(context) {
     val library = LibraryScreen(context, this)
     val studio = StudioScreen(context, this)
     val settings = SettingsScreen(context, this)
+    val onboarding = OnboardingScreen(context, this)
 
     private val screens = listOf(home, library, studio, settings)
 
@@ -81,8 +84,48 @@ class AppShell(context: Context) : FrameLayout(context) {
                 setMargins(side, 0, side, Ui.dp(context, Theme.NAV_GAP))
             }
         )
+        addView(onboarding, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        onboarding.visibility = View.GONE
         selectTab(0, animate = false)
         updatePowerSaver()
+        updateReduceMotion()
+    }
+
+    // ------------------------------------------------------------- onboarding
+
+    /** Shows the three-page intro over the shell. */
+    fun showOnboarding() {
+        onboarding.open()
+        onboarding.visibility = View.VISIBLE
+        onboarding.bringToFront()
+    }
+
+    fun isOnboardingVisible(): Boolean = onboarding.isVisible
+
+    /** Skip and Start close the intro and go to Home; Back closes it in place. */
+    fun finishOnboarding(goHome: Boolean = true) {
+        if (!onboarding.isVisible) return
+        onboarding.visibility = View.GONE
+        repo.onboarded = true
+        android.util.Log.i("AsciiWall", "onboard done")
+        if (goHome) {
+            selectTab(0, animate = false)
+            home.refresh()
+        }
+    }
+
+    // ------------------------------------------------------- reduce motion
+
+    /** Reduce motion freezes both previews and logs the state when it changes. */
+    fun updateReduceMotion() {
+        val on = repo.reduceMotion
+        home.setReduceMotion(on)
+        studio.setReduceMotion(on)
+        val key = if (on) "on" else "off"
+        if (key != lastReduceLog) {
+            lastReduceLog = key
+            android.util.Log.i("AsciiWall", "reduce motion $key")
+        }
     }
 
     // ---------------------------------------------------------- power saver
@@ -120,12 +163,14 @@ class AppShell(context: Context) : FrameLayout(context) {
         dismissSheet()
         val previous = tabIndex
         tabIndex = target
-        val motion = animate && animateTabs && !still && isLaidOut
+        val canAnimate = animate && animateTabs && !still && isLaidOut
+        val fadeOnly = canAnimate && repo.reduceMotion
+        val motion = canAnimate && !repo.reduceMotion
 
         screens.forEachIndexed { i, screen ->
             when {
                 i == target -> screen.visibility = View.VISIBLE
-                i == previous && motion -> fadeOut(screen)
+                i == previous && (motion || fadeOnly) -> fadeOut(screen)
                 else -> {
                     screen.visibility = View.GONE
                     screen.alpha = 1f
@@ -146,6 +191,11 @@ class AppShell(context: Context) : FrameLayout(context) {
                 .translationY(0f)
                 .setDuration(Theme.TAB_MS)
                 .start()
+        } else if (fadeOnly) {
+            // Reduce motion: a plain fade, with no rise or slide.
+            screen.alpha = 0f
+            screen.translationY = 0f
+            screen.animate().alpha(1f).setDuration(Theme.TAB_MS).start()
         } else {
             screen.alpha = 1f
             screen.translationY = 0f
@@ -364,17 +414,24 @@ class AppShell(context: Context) : FrameLayout(context) {
             Ui.text(context, title, Theme.H2, Theme.TEXT, medium = true),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        val closeSize = Ui.dp(context, 36)
-        val close = FrameLayout(context).apply {
+        val closeSize = Ui.dp(context, Theme.TOUCH)
+        val closeVisual = FrameLayout(context).apply {
             background = Ui.pressable(context, Theme.ACCENT, null, Theme.R_PILL)
+            Ui.pressEffect(this)
+            setOnClickListener { dismissSheet() }
+        }
+        closeVisual.addView(Ui.text(context, "✕", Theme.BODY, Theme.ON_ACCENT, medium = true).apply {
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(
+            Ui.dp(context, 36), Ui.dp(context, 36)
+        ).apply { gravity = Gravity.CENTER })
+        val close = FrameLayout(context).apply {
             contentDescription = "Close"
             isClickable = true
-            setOnClickListener { dismissSheet() }
-            Ui.pressEffect(this)
+            addView(closeVisual, FrameLayout.LayoutParams(
+                Ui.dp(context, 36), Ui.dp(context, 36)
+            ).apply { gravity = Gravity.CENTER })
         }
-        close.addView(Ui.text(context, "✕", Theme.BODY, Theme.ON_ACCENT, medium = true).apply {
-            gravity = Gravity.CENTER
-        }, FrameLayout.LayoutParams(closeSize, closeSize).apply { gravity = Gravity.CENTER })
         titleRow.addView(close, LinearLayout.LayoutParams(closeSize, closeSize))
         panel.addView(titleRow)
         if (subtitle != null) {
@@ -418,6 +475,10 @@ class AppShell(context: Context) : FrameLayout(context) {
         addView(wrap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         wrap.requestApplyInsets()
         sheet = wrap
+        if (repo.reduceMotion) {
+            wrap.alpha = 0f
+            wrap.animate().alpha(1f).setDuration(Theme.SHEET_MS).start()
+        }
 
         panel.setPadding(
             Ui.dp(context, Theme.S20), 0, Ui.dp(context, Theme.S20), Ui.dp(context, Theme.S8)

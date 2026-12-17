@@ -49,6 +49,21 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
                 "even when this row is Off."
         )
 
+        // ---- Accessibility
+        val a11y = section("Accessibility")
+        a11y.toggle("Reduce motion", repo.reduceMotion) {
+            repo.reduceMotion = !repo.reduceMotion
+            host.updateReduceMotion()
+            rebuild()
+            host.home.refresh()
+            host.studio.refresh()
+        }
+        a11y.row("Show intro again", "Open") {
+            repo.onboarded = false
+            host.showOnboarding()
+        }
+        a11y.note("Reduce motion freezes the preview on the same pixels and cuts tab and sheet animations to a fade.")
+
         // ---- Playback
         val play = section("Playback")
         play.row(
@@ -209,6 +224,46 @@ class SettingsScreen(context: Context, host: AppShell) : Screen(context, host) {
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ))
         row.addView(Ui.text(context, value, Theme.CAPTION, Theme.MUTED, mono = true))
+        column.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 52)
+        ))
+    }
+
+    /** A switch row: the whole 52 dp row toggles, with the switch on the right. */
+    private fun Section.toggle(label: String, on: Boolean, onClick: () -> Unit) {
+        val row = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.dp(context, Theme.S16), 0, Ui.dp(context, Theme.S16), 0)
+            isClickable = true
+            isSelected = on
+            contentDescription = label
+            background = Ui.pressable(context, android.graphics.Color.TRANSPARENT, null, Theme.R_CARD)
+            setOnClickListener { onClick() }
+        }
+        row.addView(Ui.text(context, label, Theme.BODY, Theme.TEXT), LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        val track = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = if (on) Gravity.END else Gravity.START
+            background = Ui.round(
+                context,
+                if (on) Theme.ACCENT else Theme.RAISED,
+                if (on) null else Theme.HAIRLINE,
+                Theme.R_PILL
+            )
+            setPadding(Ui.dp(context, 4), Ui.dp(context, 4), Ui.dp(context, 4), Ui.dp(context, 4))
+        }
+        val knob = View(context).apply {
+            background = Ui.round(context, if (on) Theme.ON_ACCENT else Theme.MUTED, null, Theme.R_PILL)
+        }
+        track.addView(knob, LinearLayout.LayoutParams(
+            Ui.dp(context, 18), Ui.dp(context, 18)
+        ))
+        row.addView(track, LinearLayout.LayoutParams(
+            Ui.dp(context, 46), Ui.dp(context, 26)
+        ))
         column.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 52)
         ))

@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ci_screen import *          # noqa: F401,F403 - the shared driver
 from ci_library import library_depth   # P2: the Library depth steps
 from ci_motion import motion_depth     # P3: motion engine and performance
+from ci_p4 import p4_onboarding, p4_still_steps, p4_after_wallpaper  # P4
 
 
 def preview_diff(before, after, label, live=False):
@@ -301,6 +302,9 @@ def main():
     os.makedirs(out, exist_ok=True)
     SHOTS["dir"] = out
 
+    # ---- P4 onboarding: first launch shows the three intro pages.
+    p4_onboarding()
+
     # ---- Home. A fresh phone shows the empty state first.
     STEP["name"] = "home"
     start_app(still=True)
@@ -318,7 +322,7 @@ def main():
     shot(step("library"))
 
     # ---- Long press on a built-in sample: Duplicate and Set only.
-    cell = expect(desc="AFTER HOURS", label="the built-in sample tile")
+    cell = expect(desc="Art: AFTER HOURS", label="the built-in sample tile")
     p = centre(cell)
     print("long press on the built-in sample %s" % (p,))
     adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
@@ -543,6 +547,10 @@ def main():
     # ---- P3 Motion engine and performance: still measurement, clips, battery
     # saver. It leaves the app still on Home for the wallpaper step.
     motion_depth()
+
+    # ---- P4: share sheet, copy text, share chooser, wallpaper pill state and
+    # reduce motion. Starts still on Home (motion_depth leaves it there).
+    p4_still_steps()
     print("walkthrough done, %d steps" % STEP["n"])
 
     # ---- The wallpaper line, last of all and not fatal here. The style can
@@ -550,10 +558,12 @@ def main():
     # refusal is reported; the wallpaper job checks the same line on API 30.
     # Everything above is already done, and this step only reports what it saw.
     print("--- the wallpaper line: reported, not fatal on this image ---")
-    if live_wallpaper_check():
+    proven = live_wallpaper_check()
+    if proven:
         print("wallpaper proven on this device")
     else:
         print("WARNING: wallpaper not proven on API 35 (see the wallpaper job)")
+    p4_after_wallpaper(proven)
 
 
 if __name__ == "__main__":

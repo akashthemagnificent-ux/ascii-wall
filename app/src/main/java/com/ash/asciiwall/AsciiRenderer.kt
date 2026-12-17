@@ -109,6 +109,9 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         set(value) { field = value.coerceIn(0, 100) }
     /** Battery saver: the loop runs at most 10 fps and motion freezes. */
     var saverOn: Boolean = false
+
+    /** Reduce motion: the preview freezes on the same pixels. */
+    var reduceMotion: Boolean = false
     /** Where the crop looks: 0..1 across and down the source picture. */
     var focusX: Float = 0.5f
         set(value) { if (field != value) { field = value; dirty = true } }
@@ -942,7 +945,7 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
         if (!saverOn) advanceAnimation(t)
         val bgBitmap = bg ?: return
         val amp = intensity
-        val frozen = saverOn || motion == Motion.OFF
+        val frozen = saverOn || reduceMotion || motion == Motion.OFF
 
         canvas.drawBitmap(bgBitmap, 0f, 0f, null)
         val artBitmap = art ?: return
@@ -1104,6 +1107,21 @@ class AsciiRenderer(@Suppress("unused") private val context: Context) {
             else -> c.drawBitmap(art!!, 0f, 0f, null)
         }
         return bmp
+    }
+
+    /** Plain text of the current grid, one row per line. */
+    fun asciiText(): String {
+        if (cells.isEmpty() || cols <= 0 || rows <= 0) return ""
+        val sb = StringBuilder(rows * (cols + 1))
+        for (r in 0 until rows) {
+            for (col in 0 until cols) {
+                val idx = cells[r * cols + col].toInt().coerceIn(0, max(0, glyphs.size - 1))
+                val ch = glyphs.getOrNull(idx)?.ch?.firstOrNull() ?: ' '
+                sb.append(ch)
+            }
+            if (r < rows - 1) sb.append('\n')
+        }
+        return sb.toString()
     }
 
     /**

@@ -194,7 +194,7 @@ class LibraryScreen(context: Context, host: AppShell) : Screen(context, host) {
             )
             isClickable = true
             setPadding(pad, pad, pad, pad)
-            contentDescription = entry.name
+            contentDescription = "Art: ${entry.name}"
             setOnClickListener {
                 host.setArt(entry.spec)
                 host.selectTab(0)

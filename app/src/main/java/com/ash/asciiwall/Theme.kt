@@ -61,7 +61,7 @@ object Theme {
     const val NAV_H = 64
     const val NAV_GAP = 12
     const val BTN_H = 56
-    const val SEG_H = 40
+    const val SEG_H = 48
     const val TILE_W = 96
     const val TILE_H = 104
     const val ART_INSET = 8

@@ -16,6 +16,7 @@ class AsciiPreviewView @JvmOverloads constructor(
     val renderer = AsciiRenderer(context)
     private var running = false
     private var saverOn = false
+    private var reduceMotion = false
 
     /** True between asking for art and the frame that shows it. */
     @Volatile
@@ -56,6 +57,7 @@ class AsciiPreviewView @JvmOverloads constructor(
     fun showStyle(style: Style) {
         style.applyTo(renderer)
         renderer.saverOn = saverOn
+        renderer.reduceMotion = reduceMotion
         restartAnimation()
         invalidate()
         // A view that is not attached yet gets its frame after the layout pass.
@@ -68,6 +70,15 @@ class AsciiPreviewView @JvmOverloads constructor(
         if (saverOn == on) return
         saverOn = on
         renderer.saverOn = on
+        invalidate()
+        post { invalidate() }
+    }
+
+    /** Reduce motion freezes the preview on the same pixels. */
+    fun setReduceMotion(on: Boolean) {
+        if (reduceMotion == on) return
+        reduceMotion = on
+        renderer.reduceMotion = on
         invalidate()
         post { invalidate() }
     }

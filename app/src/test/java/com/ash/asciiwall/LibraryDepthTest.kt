@@ -1,5 +1,6 @@
 package com.ash.asciiwall
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
@@ -38,6 +40,10 @@ class LibraryDepthTest {
         java.io.File(System.getProperty("shot.dir") ?: "screenshots", name).absolutePath
 
     private fun start(): MainActivity {
+        // Old screenshots start after the intro, so the tabs are in front.
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
+            .edit().putBoolean(Prefs.KEY_ONBOARDED, true).commit()
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         activity.shell.animateTabs = false
         return activity

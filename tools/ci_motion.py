@@ -77,10 +77,10 @@ def preview_mean_change(a_path, b_path):
     return sum(abs(a - b) for a, b in zip(pa, pb)) / float(len(pa))
 
 
-def _reach(desc, scrolls, low=1180, high=2080):
+def _reach(desc, scrolls, low=1180, high=2080, contains=False):
     """Scrolls the open Studio sheet until the control sits inside it."""
     for i in range(10):
-        node = find(desc=desc)
+        node = find(desc=desc, contains=contains)
         b = bounds_of(node) if node is not None else None
         if b and b[1] >= low and b[3] <= high and b[3] - b[1] > 10:
             return node
@@ -116,13 +116,13 @@ def record_points():
 
     pills_scrolls = []
     for opt in ("Off", "Drift", "Wave", "Glitch"):
-        desc = "Motion " + opt
+        desc = "Motion: " + opt
         node = _reach(desc, pills_scrolls, low=1030, high=1930)
         VIDEO["m_" + opt.lower()] = centre(node)
         print("record %s at %s" % (desc, VIDEO["m_" + opt.lower()]))
 
     slider_scrolls = []
-    node = _reach("Intensity slider", slider_scrolls, low=1030, high=1930)
+    node = _reach("Intensity ", slider_scrolls, low=1030, high=1930, contains=True)
     bounds = bounds_of(node)
     VIDEO["m_slider"] = bounds
     print("record Intensity slider at %s" % (bounds,))

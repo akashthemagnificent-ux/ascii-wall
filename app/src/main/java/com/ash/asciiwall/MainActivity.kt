@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Toast
+import androidx.core.content.FileProvider
 
 /**
  * One activity, four tabs. The shell does the drawing; this class only does the
@@ -35,12 +36,24 @@ class MainActivity : Activity() {
         shell.onPickArt = { mime -> pickArt(mime) }
         shell.onExportBackup = { exportBackup() }
         shell.onImportBackup = { importBackup() }
+        shell.onShareImage = { shareImage() }
 
         applyInsets()
         applyFirstRunDefaults()
         registerDebugHour()
         registerPowerSave()
         handleShare(intent)
+        if (!shell.repo.onboarded) shell.showOnboarding()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (shell.isOnboardingVisible()) {
+            shell.finishOnboarding(goHome = false)
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     private var debugReceiver: BroadcastReceiver? = null
@@ -167,7 +180,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shell.updatePowerSaver()
+        shell.updateReduceMotion()
         shell.screenAt(shell.currentTab).onShow(true)
+        shell.home.refreshWallpaperStatus()
         // The schedule picks the art for the hour; the playlist runs while the
         // app is in front, and the wallpaper service runs its own timer too.
         if (shell.repo.schedOn) shell.applySchedule()
@@ -178,6 +193,38 @@ class MainActivity : Activity() {
         shell.stopPlaylistTicker()
         shell.screenAt(shell.currentTab).onShow(false)
         super.onPause()
+    }
+
+    // ------------------------------------------------------------- share
+
+    /** Exports the current art as a 1080x1920 PNG and opens the system chooser. */
+    private fun shareImage() {
+        val file = Export.writePng(this, shell.repo)
+        if (file == null) {
+            Toast.makeText(this, "Could not make the image.", Toast.LENGTH_LONG).show()
+            return
+        }
+        android.util.Log.i(
+            "AsciiWall", "export png ${Export.PNG_W}x${Export.PNG_H} bytes=${file.length()}"
+        )
+        val uri = try {
+            FileProvider.getUriForFile(this, FILES_AUTHORITY, file)
+        } catch (_: Throwable) {
+            Toast.makeText(this, "Could not share the image.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(
+                Intent.createChooser(send, "Share image").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+        } catch (_: Throwable) {
+            Toast.makeText(this, "No app can share this image.", Toast.LENGTH_LONG).show()
+        }
     }
 
     // ------------------------------------------------------------ the art
@@ -371,6 +418,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val ACTION_DEBUG_HOUR = "com.ash.asciiwall.DEBUG_HOUR"
+        const val FILES_AUTHORITY = "com.ash.asciiwall.files"
         private const val REQUEST_ART = 41
         private const val REQUEST_EXPORT = 42
         private const val REQUEST_IMPORT = 43

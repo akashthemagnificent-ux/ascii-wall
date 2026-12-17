@@ -1,5 +1,7 @@
 package com.ash.asciiwall
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.Gravity
@@ -9,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * Home: the wallpaper in a hero card, one clear action under it, and the strip
@@ -34,6 +37,17 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
     private val nameLabel = Ui.text(context, "", Theme.BODY_S, Theme.TEXT, mono = true).apply {
         contentDescription = "Current art"
     }
+    private val wallPill = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = Ui.round(context, Theme.ACCENT_WASH, Theme.ACCENT, Theme.R_PILL)
+        contentDescription = "Wallpaper active"
+        visibility = View.GONE
+        setPadding(
+            Ui.dp(context, Theme.S8), Ui.dp(context, 6),
+            Ui.dp(context, Theme.S12), Ui.dp(context, 6)
+        )
+    }
     private val playlistLine = Ui.text(
         context, "", Theme.CAPTION, Theme.ACCENT, mono = true, spacing = Theme.TRACK
     ).apply {
@@ -49,7 +63,14 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         background = Ui.round(context, Theme.CARD, null, Theme.R_HERO_ART)
     }
     private val primary = Ui.primaryButton(context, "Set as wallpaper") {
-        host.onSetWallpaper?.invoke()
+        onPrimary()
+    }
+    private val shareBtn = FrameLayout(context).apply {
+        background = Ui.pressable(context, Theme.RAISED, Theme.HAIRLINE, Theme.R_PILL)
+        contentDescription = "Share art"
+        isClickable = true
+        setOnClickListener { openShareSheet() }
+        Ui.pressEffect(this)
     }
     private val countLabel = Ui.muted(context, "", Theme.CAPTION)
     private val strip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -59,9 +80,25 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         val page = Ui.page(context)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        page.addView(Ui.header(context, "Home"), LinearLayout.LayoutParams(
+        shareBtn.addView(Ui.text(context, "↗", 22f, Theme.TEXT, medium = true).apply {
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        val head = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, Ui.dp(context, Theme.S4), 0, 0)
+        }
+        head.addView(Ui.header(context, "Home"), LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        head.addView(shareBtn, LinearLayout.LayoutParams(
+            Ui.dp(context, Theme.TOUCH), Ui.dp(context, Theme.TOUCH)
+        ))
+        page.addView(head, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = Ui.dp(context, Theme.S4) })
+        ))
 
         // ---- the hero card
         artFrame.addView(preview, FrameLayout.LayoutParams(
@@ -94,6 +131,23 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             setMargins(
                 Ui.dp(context, Theme.ART_INSET + Theme.S8), Ui.dp(context, Theme.ART_INSET + Theme.S8),
                 0, 0
+            )
+        })
+
+        val wallDot = View(context).apply {
+            background = Ui.round(context, Theme.ACCENT, null, Theme.R_PILL)
+        }
+        wallPill.addView(wallDot, LinearLayout.LayoutParams(Ui.dp(context, 6), Ui.dp(context, 6)))
+        wallPill.addView(Ui.text(context, "Wallpaper active", 11f, Theme.ACCENT, mono = true).apply {
+            setPadding(Ui.dp(context, 6), 0, 0, 0)
+        })
+        previewCard.addView(wallPill, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            setMargins(
+                0, Ui.dp(context, Theme.ART_INSET + Theme.S8),
+                Ui.dp(context, Theme.ART_INSET + Theme.S8), 0
             )
         })
 
@@ -178,6 +232,94 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         preview.setBatterySaver(on)
     }
 
+    /** Reduce motion freezes the Home preview on the same pixels. */
+    fun setReduceMotion(on: Boolean) {
+        preview.setReduceMotion(on)
+    }
+
+    private fun onPrimary() {
+        if (WallpaperStatus.isActive(context)) {
+            WallpaperBridge.reapplyNow(context)
+            Toast.makeText(context, "Wallpaper updated", Toast.LENGTH_SHORT).show()
+            android.util.Log.i("AsciiWall", "wallpaper updated")
+            refreshWallpaperStatus()
+        } else {
+            host.onSetWallpaper?.invoke()
+        }
+    }
+
+    /** Shows the status pill only while our service is the live wallpaper. */
+    fun refreshWallpaperStatus() {
+        val active = WallpaperStatus.isActive(context)
+        wallPill.visibility = if (active && repo.artSpec.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun openShareSheet() {
+        val spec = repo.artSpec.ifEmpty { Prefs.DEFAULT_ART }
+        val style = repo.style()
+        host.showSheet("Share", "Share this look as an image or copy the ASCII text.") { body ->
+            val artW = Ui.dp(context, 150)
+            val artH = Ui.dp(context, 190)
+            val frame = FrameLayout(context).apply {
+                background = Ui.round(context, Theme.SCREEN, Theme.ACCENT, Theme.R_ART, strokeWidth = 2)
+                clipToOutline = true
+                outlineProvider = Ui.RoundOutline(Ui.dp(context, Theme.R_ART).toFloat())
+                setPadding(
+                    Ui.dp(context, Theme.S8), Ui.dp(context, Theme.S8),
+                    Ui.dp(context, Theme.S8), Ui.dp(context, Theme.S8)
+                )
+            }
+            val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            frame.addView(image, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            val bmp = MiniArt.renderStyled(context, spec, artW, artH, style, 36)
+            if (bmp != null) image.setImageBitmap(bmp) else image.setImageBitmap(Art.load(context, spec))
+            frame.contentDescription = "Share preview of ${repo.artName(spec)}"
+            val center = FrameLayout(context).apply { addView(frame, FrameLayout.LayoutParams(
+                artW, artH
+            ).apply { gravity = Gravity.CENTER }) }
+            body.addView(center, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, artH
+            ).apply { topMargin = Ui.dp(context, Theme.S4) })
+            body.addView(Ui.text(
+                context,
+                "${repo.artName(spec)} · ${Export.PNG_W} × ${Export.PNG_H} PNG",
+                Theme.CAPTION, Theme.MUTED, mono = true, spacing = Theme.TRACK
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, Ui.dp(context, Theme.S12), 0, Ui.dp(context, Theme.S4))
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            val share = Ui.primaryButton(context, "Share image") {
+                host.onShareImage?.invoke()
+            }.apply { contentDescription = "Share image" }
+            body.addView(share, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
+            ).apply { topMargin = Ui.dp(context, Theme.S16) })
+            val copy = Ui.ghostButton(context, "Copy ASCII text") { copyAscii() }.apply {
+                contentDescription = "Copy ASCII text"
+                textSize = Theme.BODY
+            }
+            body.addView(copy, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, Theme.BTN_H)
+            ).apply { topMargin = Ui.dp(context, Theme.S12) })
+        }
+    }
+
+    private fun copyAscii() {
+        val text = Export.asciiText(context, repo)
+        val rows = Export.rows(text)
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("ASCII Wall", text))
+        } catch (_: Throwable) {
+        }
+        android.util.Log.i("AsciiWall", "copied text rows=$rows")
+        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+    }
+
     /** Style only: no strip rebuild, so a slider drag stays smooth. */
     fun applyStyle(style: Style) {
         preview.showStyle(style)
@@ -194,6 +336,8 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
         val preset = repo.defaultPreset.ifEmpty { "Original" }.uppercase()
         nameLabel.text = repo.artName(spec)
         readout.text = "$preset · ${style.fps} FPS"
+        preview.contentDescription = "Preview of ${repo.artName(spec)}, live, ${style.fps} fps"
+        refreshWallpaperStatus()
     }
 
     override fun refresh() {
@@ -218,6 +362,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             preview.loadArt(spec, repo.focusX, repo.focusY)
         }
         refreshStatus(style)
+        refreshWallpaperStatus()
         refreshPlaylistLine()
         buildStrip()
     }
@@ -251,6 +396,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
             orientation = LinearLayout.VERTICAL
             background = Ui.round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_CARD)
             isClickable = true
+            contentDescription = "Art: ${repo.artName(spec)}"
             setPadding(
                 Ui.dp(context, Theme.ART_INSET), Ui.dp(context, Theme.ART_INSET),
                 Ui.dp(context, Theme.ART_INSET), Ui.dp(context, Theme.ART_INSET)
@@ -292,7 +438,7 @@ class HomeScreen(context: Context, host: AppShell) : Screen(context, host) {
     private fun addTile(): View {
         val box = FrameLayout(context).apply {
             background = Ui.round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_CARD)
-            contentDescription = "Add art"
+            contentDescription = "Open Library"
             isClickable = true
             setOnClickListener {
                 host.selectTab(1)

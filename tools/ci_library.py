@@ -46,7 +46,7 @@ def library_top():
 def library_tile(name, tries=8):
     """Finds a Library tile, scrolling until it sits fully on the screen."""
     for _ in range(tries):
-        node = find(desc=name)
+        node = find(desc="Art: " + name) or find(desc=name)
         b = bounds_of(node) if node is not None else None
         if b and b[1] > 430 and b[3] < 2130 and b[3] - b[1] > 100:
             return node
@@ -150,10 +150,29 @@ def library_tile_names():
         if n.get("clickable") != "true":
             continue
         d = (n.get("content-desc") or "").strip()
+        if d.startswith("Art: "):
+            d = d[len("Art: "):]
         b = bounds_of(n)
         if d and b and b[2] - b[0] >= 300 and b[3] - b[1] >= 200:
             names.append(d)
     return names
+
+
+def settings_row(desc, tries=8):
+    """Finds a Settings row, scrolling the Settings page until it is on screen."""
+    for _ in range(tries):
+        node = find(desc=desc)
+        b = bounds_of(node) if node is not None else None
+        if b and b[1] > 260 and b[3] < 2120:
+            return node
+        if b and b[1] <= 260:
+            # Too high: bring it down.
+            adb("shell input swipe 540 900 540 1700 600")
+        else:
+            # Below the fold or not drawn: push the page up.
+            adb("shell input swipe 540 1700 540 1000 600")
+        time.sleep(1.3)
+    fail("the Settings row is not on the screen: " + desc)
 
 
 def library_depth():
@@ -288,7 +307,7 @@ def library_depth():
 
     # ---- 7. playlist on, every 15 s, shuffle
     go("Settings", marker_text="PERFORMANCE")
-    tap_desc("Playlist")
+    tap_node(settings_row("Playlist"), "Playlist")
     tap_desc("Playlist On")
     check_selected("Playlist On")
     tap_desc("Every 15 s")
@@ -320,12 +339,12 @@ def library_depth():
 
     # ---- playlist off again, then the schedule
     go("Settings", marker_text="PERFORMANCE")
-    tap_desc("Playlist")
+    tap_node(settings_row("Playlist"), "Playlist")
     tap_desc("Playlist Off")
     check_selected("Playlist Off")
     tap_desc("Close")
     time.sleep(0.8)
-    tap_desc("Schedule")
+    tap_node(settings_row("Schedule"), "Schedule")
     tap_desc("Schedule On")
     check_selected("Schedule On")
     tap_desc("Close")

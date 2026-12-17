@@ -243,7 +243,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
             host.commitStyle(repo.style().copy(intensity = it), "intensity")
         }
         motionPills = Ui.Segmented(
-            context, Motion.labels, 0, "Motion", separate = true, equalSeparate = true
+            context, Motion.labels, 0, "Motion:", separate = true, equalSeparate = true
         ) {
             host.commitStyle(repo.style().copy(motion = Motion.of(it)), "motion")
         }
@@ -526,10 +526,21 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         preview.setBatterySaver(on)
     }
 
+    /** Reduce motion freezes the Studio preview on the same pixels. */
+    fun setReduceMotion(on: Boolean) {
+        preview.setReduceMotion(on)
+    }
+
+    private fun paintPreviewDescription(style: Style) {
+        val spec = repo.artSpec.ifEmpty { Art.specFor(0) }
+        preview.contentDescription = "Preview of ${repo.artName(spec)}, live, ${style.fps} fps"
+    }
+
     /** Style only: repaints the preview and the controls, does not reload the art. */
     fun applyStyle(style: Style) {
         preview.showStyle(style)
         syncControls()
+        paintPreviewDescription(style)
     }
 
     override fun refresh() {
@@ -537,6 +548,7 @@ class StudioScreen(context: Context, host: AppShell) : Screen(context, host) {
         preview.showStyle(style)
         syncControls()
         val spec = repo.artSpec.ifEmpty { Art.specFor(0) }
+        paintPreviewDescription(style)
         if (spec != loadedSpec) {
             loadedSpec = spec
             preview.loadArt(spec, repo.focusX, repo.focusY)

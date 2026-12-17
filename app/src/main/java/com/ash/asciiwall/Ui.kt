@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -355,8 +356,16 @@ object Ui {
 
         init {
             isClickable = true
-            contentDescription = "$label slider"
+            updateDescription()
             setOnTouchListener { _, event -> touch(event) }
+        }
+
+        private fun updateDescription() {
+            contentDescription = if (label == "Intensity") {
+                "Intensity ${format(value)} percent"
+            } else {
+                "$label slider"
+            }
         }
 
         private fun radius(): Float = dp(context, 9).toFloat()
@@ -364,7 +373,7 @@ object Ui {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             setMeasuredDimension(
                 MeasureSpec.getSize(widthMeasureSpec),
-                dp(context, 40)
+                dp(context, Theme.TOUCH)
             )
         }
 
@@ -420,6 +429,7 @@ object Ui {
             val snapped = ((raw / step).roundToInt() * step).coerceIn(from, to)
             if (abs(snapped - value) < step / 100f) return
             value = snapped
+            updateDescription()
             invalidate()
             onChange(value)
         }
@@ -428,6 +438,7 @@ object Ui {
         fun set(newValue: Float) {
             if (dragging) return
             value = newValue.coerceIn(from, to)
+            updateDescription()
             invalidate()
         }
 
@@ -542,8 +553,11 @@ object Ui {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             if (!separate) {
-                background = round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
-                setPadding(dp(context, Theme.S4), dp(context, Theme.S4), dp(context, Theme.S4), dp(context, Theme.S4))
+                background = InsetDrawable(
+                    round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL),
+                    0, dp(context, Theme.S4), 0, dp(context, Theme.S4)
+                )
+                setPadding(dp(context, Theme.S4), 0, dp(context, Theme.S4), 0)
             }
             options.forEachIndexed { index, name ->
                 val cell = text(
@@ -601,12 +615,16 @@ object Ui {
                 // isSelected is what a screen reader and the CI walkthrough read.
                 cell.isSelected = on
                 cell.setTextColor(if (on) Theme.ON_ACCENT else Theme.MUTED)
-                cell.background = when {
+                val shape = when {
                     separate && on -> round(context, Theme.ACCENT, null, Theme.R_PILL)
                     separate -> round(context, Theme.CARD, Theme.HAIRLINE, Theme.R_PILL)
                     on -> round(context, Theme.ACCENT, null, Theme.R_PILL)
                     else -> round(context, Color.TRANSPARENT, null, Theme.R_PILL)
                 }
+                // The touch target is 48 dp; the visible pill keeps its 40 dp height.
+                cell.background = InsetDrawable(
+                    shape, 0, dp(context, Theme.S4), 0, dp(context, Theme.S4)
+                )
             }
         }
     }
