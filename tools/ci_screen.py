@@ -250,8 +250,9 @@ def tap_scrolled(desc, tries=8):
         elif b and b[3] > SHEET_BOTTOM_MAX:
             last = "up"
         else:
-            # Not on the screen at all: try one way, then the other.
-            last = "up" if i % 2 == 0 else "down"
+            # Not on the screen at all: go down the sheet first (controls below
+            # the fold), then back up if it was above.
+            last = "up" if i < tries // 2 else "down"
         scroll_sheet(last)
     fail("could not reach the control: " + desc)
 
