@@ -113,7 +113,21 @@ def live_wallpaper_check():
     ]
 
     done = False
+    # First: the app's own button. On API 35 the bare intent from the shell
+    # does not always draw the picker, but the app's button does.
+    print("wallpaper: opening the picker from the app's own button")
+    ensure_app(still=True)
+    go("Home", marker_text="Set as wallpaper")
+    node = find(text="Set as wallpaper")
+    if node is not None:
+        tap_node(node, "Set as wallpaper")
+        done = tap_confirm("the app's own button")
+    else:
+        print("wallpaper: the app has no Set as wallpaper button")
+
     for name, cmd in tries:
+        if done:
+            break
         print("wallpaper: opening " + name)
         print("wallpaper: am said: " + " ".join(adb(cmd).split())[:160])
         if tap_confirm(name):
@@ -139,18 +153,10 @@ def live_wallpaper_check():
             adb("shell input keyevent 4")
             time.sleep(2)
         ensure_app(still=True)
-        # Last way: the app's own button on Home.
-        print("wallpaper: opening the picker from the app's own button")
-        go("Home", marker_desc="Set as wallpaper")
-        node = find(desc="Set as wallpaper", contains=True)
-        if node is not None:
-            tap_node(node, "Set as wallpaper")
-            done = tap_confirm("the app's own button")
-        else:
-            print("wallpaper: the app has no Set as wallpaper button")
 
     # Some builds then ask where the wallpaper goes, in a small menu.
-    time.sleep(6)
+    if done:
+        time.sleep(6)
     # A numbered picture, last of all: the run keeps its 39 steps and this
     # picture shows what the picker looked like.
     shot(step("wallpaper"))
