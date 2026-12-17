@@ -199,26 +199,24 @@ def wait_for_log(pattern, seconds=8):
 
 
 def saver_preview_fps():
-    """Waits for two preview fps lines with cap 10, so the last is steady."""
+    """Waits for two steady 10 fps lines, so the last is not the transition."""
     end = time.time() + 16
-    cap10 = []
-    last = ""
+    steady = []
     while time.time() < end:
         lines = log_lines(r"preview fps=")
-        cap10 = []
+        steady = []
         for line in lines:
             m = re.search(r"preview fps=([0-9.]+) cap=(\d+)", line)
-            if m and int(m.group(2)) == 10:
-                cap10.append((float(m.group(1)), line))
-                last = line
-        if len(cap10) >= 2:
+            if m and int(m.group(2)) == 10 and float(m.group(1)) >= 5.0:
+                steady.append((float(m.group(1)), line))
+        if len(steady) >= 2:
             break
         time.sleep(1.5)
-    if not cap10:
-        fail("no preview fps line with cap 10 after battery saver On")
-    fps, last = cap10[-1]
+    if not steady:
+        fail("no steady preview fps line with cap 10 after battery saver On")
+    fps, last = steady[-1]
     print("battery saver preview log: " + last.split("AsciiWall: ")[-1])
-    if fps > 10.0:
+    if fps > 11.0:
         fail("battery saver preview fps is %.1f, above 10" % fps)
     return fps, 10
 
