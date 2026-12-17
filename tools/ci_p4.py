@@ -70,7 +70,7 @@ def p4_onboarding():
     if not wait_for_log(r"onboard page=1", 6):
         fail("no onboard page=1 line in logcat")
 
-    tap_desc("Next onboarding")
+    tap_desc("Next onboarding page")
     expect(text="Studio: fit, colour, glyphs, effects, motion.", label="onboarding page 2")
     expect(desc="Next onboarding page", label="Next on page 2")
     expect(desc="Skip intro", label="Skip on page 2")
@@ -78,7 +78,7 @@ def p4_onboarding():
     if not wait_for_log(r"onboard page=2", 6):
         fail("no onboard page=2 line in logcat")
 
-    tap_desc("Next onboarding")
+    tap_desc("Next onboarding page")
     expect(text="Set it as your live wallpaper. It runs on your home and lock screen.",
            label="onboarding page 3")
     expect(desc="Start onboarding", label="Start on page 3")
