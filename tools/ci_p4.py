@@ -15,7 +15,7 @@ from ci_library import settings_row
 
 
 def _shot_n(number, name):
-    return shot("step%d-%s.png" % (number, name))
+    return "step%d-%s.png" % (number, name)
 
 
 def _log_count(pattern):
