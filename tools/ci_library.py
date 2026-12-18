@@ -67,7 +67,8 @@ def current_art():
 
 
 def log_lines(pattern):
-    out = logcat_tag(800)
+    # No -t limit: an earlier step line can scroll out of the last 800 lines.
+    out = adb("shell logcat -d -s AsciiWall:I")
     return [line.strip() for line in out.splitlines() if re.search(pattern, line)]
 
 
