@@ -1,8 +1,6 @@
 name: Build APK
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -24,25 +22,36 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build the debug APK
+      - name: Build the debug and release APKs
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
 
-      - name: Upload the APK as a workflow artifact
+      - name: Upload the APKs as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: ascii-wall-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Publish the APK to Releases
+      - name: Publish the APKs to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: ASCII Wall APK
           body: |
-            Tap `app-debug.apk` below to download it, then tap the file on your phone to install.
-            Android may ask you to allow installs from your browser. Allow it once.
-          files: app/build/outputs/apk/debug/app-debug.apk
+            ASCII Wall v2.0.0.
+
+            `app-release.apk` is the release build of v2.0.0 (signed with the
+            same test key, no minify). `app-debug.apk` is the debug build the
+            site serves.
+
+            Tap an APK below to download it, then tap the file on your phone
+            to install. Android may ask you to allow installs from your
+            browser. Allow it once.
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
           make_latest: true
