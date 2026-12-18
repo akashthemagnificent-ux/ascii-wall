@@ -223,19 +223,25 @@ def p4_after_wallpaper(proven):
         print("wallpaper active pill check skipped: the wallpaper was not proven on this image")
         return
     if find(desc="Current art") is None:
-        start_still()
-        time.sleep(2.0)
+        # Bring the app to the front without a force-stop: stopping the app
+        # that owns the live wallpaper can drop the wallpaper service.
+        adb("shell am start -W -n " + ACTIVITY + " --ez still true")
+        time.sleep(4)
     go("Home", marker_desc="Current art")
-    time.sleep(1.5)
+    time.sleep(2.0)
     node = find(desc="Wallpaper active") or find(text="Wallpaper active")
     if node is None:
-        # A fresh still launch refreshes the status from WallpaperManager.
-        start_still()
-        time.sleep(2.0)
+        print("pill check: bringing the app to the front again")
+        adb("shell am start -W -n " + ACTIVITY + " --ez still true")
+        time.sleep(4)
         go("Home", marker_desc="Current art")
-        time.sleep(1.5)
+        time.sleep(2.0)
         node = find(desc="Wallpaper active") or find(text="Wallpaper active")
     if node is None:
+        print("pill check log: " + " ".join(
+            log_lines("wallpaper status")[-3:]).strip()[:240])
+        d = adb("shell dumpsys wallpaper | grep -i asciiwall | head -3")
+        print("pill check dumpsys: " + " ".join(d.split())[:240])
         fail("the wallpaper was proven but Home shows no Wallpaper active pill")
     print("Home shows the Wallpaper active pill")
     shot(_shot_n(66, "wallpaper-active-pill"))

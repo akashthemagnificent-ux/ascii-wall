@@ -183,6 +183,9 @@ class MainActivity : Activity() {
         shell.updateReduceMotion()
         shell.screenAt(shell.currentTab).onShow(true)
         shell.home.refreshWallpaperStatus()
+        // The wallpaper service can bind a moment after the app resumes.
+        shell.home.postDelayed({ shell.home.refreshWallpaperStatus() }, 800)
+        shell.home.postDelayed({ shell.home.refreshWallpaperStatus() }, 2400)
         // The schedule picks the art for the hour; the playlist runs while the
         // app is in front, and the wallpaper service runs its own timer too.
         if (shell.repo.schedOn) shell.applySchedule()
@@ -193,6 +196,11 @@ class MainActivity : Activity() {
         shell.stopPlaylistTicker()
         shell.screenAt(shell.currentTab).onShow(false)
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::shell.isInitialized) shell.home.refreshWallpaperStatus()
     }
 
     // ------------------------------------------------------------- share

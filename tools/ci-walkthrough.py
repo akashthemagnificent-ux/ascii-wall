@@ -196,14 +196,19 @@ def live_wallpaper_check():
     else:
         print("WARNING: the wallpaper service logged no applied style")
 
+    # Bring the app to the front by starting it, with no force-stop: stopping
+    # the app that owns the live wallpaper can drop the wallpaper service.
     for _ in range(3):
-        here = any(n.get("content-desc") == "Show Style" for n in dump_once().iter("node"))
-        if here:
+        if any((n.get("content-desc") or "") in ("Show Style", "Current art")
+               for n in dump_once().iter("node")):
             break
-        print("wallpaper: the app is not in front, pressing Back")
-        adb("shell input keyevent 4")
-        time.sleep(2)
-    ensure_app(still=True)
+        adb("shell am start -n " + ACTIVITY + " --ez still true")
+        time.sleep(3)
+    here = any((n.get("content-desc") or "") in ("Show Style", "Current art")
+               for n in dump_once().iter("node"))
+    if not here:
+        print("wallpaper: the app is not in front after starting it")
+        ensure_app(still=True)
     return bool(tail)
 
 
