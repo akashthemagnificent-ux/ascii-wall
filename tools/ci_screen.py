@@ -83,9 +83,10 @@ def adb(cmd):
     return r.stdout
 
 
-def logcat_tag(limit=800):
-    """The app's tag log, with a line limit so a long run stays quick."""
-    return adb("shell logcat -d -t %d -s AsciiWall:I" % limit)
+def logcat_tag(limit=None):
+    """The app's tag log. Reads all lines so an earlier line never scrolls
+    out of the buffer. `limit` is kept for the callers that still pass it."""
+    return adb("shell logcat -d -s AsciiWall:I")
 
 
 def dump_ui(tries=3, delay=0.5):
