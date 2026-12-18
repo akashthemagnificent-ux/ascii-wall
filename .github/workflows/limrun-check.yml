@@ -50,6 +50,17 @@ jobs:
           npm install --global lim
           lim --version || true
 
+      - name: Put adb on PATH
+        run: |
+          adb=$(command -v adb || true)
+          if [ -z "$adb" ]; then
+            adb=$(find /usr/local/lib/android /opt /usr/lib/android-sdk -name adb -type f 2>/dev/null | head -1)
+          fi
+          echo "adb: $adb"
+          dir=$(dirname "$adb")
+          echo "$dir" >> "$GITHUB_PATH"
+          "$adb" version
+
       - name: Create the Limrun emulator and run the check
         id: limrun
         env:
