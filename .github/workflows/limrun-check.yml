@@ -74,17 +74,21 @@ jobs:
           id=$(python3 -c "import json; print(json.load(open('/tmp/lim.json'))['metadata']['id'])")
           echo "instance: $id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          lim android connect --id "$id" --detach
+          lim android connect --id "$id" --detach | tee /tmp/connect.txt
+          serial=$(grep -o '127\.0\.0\.1:[0-9]*' /tmp/connect.txt | head -1)
+          echo "serial: $serial"
+          echo "ANDROID_SERIAL=$serial" >> "$GITHUB_ENV"
+          export ANDROID_SERIAL="$serial"
           adb devices
-          adb wait-for-device
+          adb -s "$serial" wait-for-device
           for i in $(seq 1 30); do
-            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            boot=$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             [ "$boot" = "1" ] && break
             sleep 5
           done
           echo "boot_completed=$boot"
-          adb shell getprop ro.build.version.sdk
-          adb shell wm size
+          adb -s "$serial" shell getprop ro.build.version.sdk
+          adb -s "$serial" shell wm size
           set +e
           bash tools/ci-emulator-check.sh
           code=$?
