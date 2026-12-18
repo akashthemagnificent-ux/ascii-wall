@@ -77,6 +77,20 @@ def preview_mean_change(a_path, b_path):
     return sum(abs(a - b) for a, b in zip(pa, pb)) / float(len(pa))
 
 
+def preview_stats(path):
+    """Mean brightness and lit share of the preview crop of one screenshot.
+
+    WAVE lifts a band of glyphs by one level, so a wider band at a higher
+    intensity lights more of the preview. The frame diff only sees the band
+    edges move, which is almost the same at any intensity, so intensity is
+    checked on the lit picture itself.
+    """
+    vals = preview_brightness(path)
+    mean = sum(vals) / float(len(vals))
+    lit = sum(1 for v in vals if v > 40) / float(len(vals))
+    return mean, lit
+
+
 def _reach(desc, scrolls, low=1180, high=2080, contains=False):
     """Scrolls the open Studio sheet until the control sits inside it."""
     for i in range(10):
@@ -329,15 +343,22 @@ def motion_depth():
     print("slider low swipe to x=%d" % low_x)
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, low_x, y))
     time.sleep(1.5)
-    low_shares, low_means = [], []
+    low_shares, low_means, low_luma, low_lit = [], [], [], []
     for i in range(3):
-        ls, lm, _ = measure_full("intensity-low", None, i)
+        ls, lm, a = measure_full("intensity-low", None, i)
         low_shares.append(ls)
         low_means.append(lm)
+        bmean, blit = preview_stats(a)
+        low_luma.append(bmean)
+        low_lit.append(blit)
     low_shares.sort()
     low_means.sort()
+    low_luma.sort()
+    low_lit.sort()
     low_share = low_shares[1]
     low_mean = low_means[1]
+    low_luma_med = low_luma[1]
+    low_lit_med = low_lit[1]
     low_lines = log_lines(r"motion=wave intensity=")
     if not low_lines:
         fail("no 'motion=wave intensity=' line in logcat after the low slider swipe")
@@ -346,16 +367,23 @@ def motion_depth():
     print("slider high swipe to x=%d" % high_x)
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, high_x, y))
     time.sleep(2.5)
-    high_shares, high_means = [], []
+    high_shares, high_means, high_luma, high_lit = [], [], [], []
     for i in range(3):
         name = "motion-intensity" if i == 0 else None
-        hs, hm, _ = measure_full("intensity-high", name, i)
+        hs, hm, a = measure_full("intensity-high", name, i)
         high_shares.append(hs)
         high_means.append(hm)
+        bmean, blit = preview_stats(a)
+        high_luma.append(bmean)
+        high_lit.append(blit)
     high_shares.sort()
     high_means.sort()
+    high_luma.sort()
+    high_lit.sort()
     high_share = high_shares[1]
     high_mean = high_means[1]
+    high_luma_med = high_luma[1]
+    high_lit_med = high_lit[1]
     high_lines = log_lines(r"motion=wave intensity=")
     high_value = int(high_lines[-1].split("intensity=")[-1].strip())
 
@@ -367,11 +395,18 @@ def motion_depth():
         fail("the high slider position did not set a high intensity: logged %d" % high_value)
     if high_value - low_value < 50:
         fail("the slider barely changed the intensity: %d then %d" % (low_value, high_value))
-    if high_mean <= low_mean * 1.10 or high_share <= low_share:
-        fail("intensity low and high diffs do not differ: share %.4f vs %.4f, mean %.3f vs %.3f"
-             % (low_share, high_share, low_mean, high_mean))
-    print("motion intensity differs: mean %.3f low -> %.3f high (%.0f%% more), logged %d -> %d"
-          % (low_mean, high_mean, (high_mean / low_mean - 1.0) * 100.0, low_value, high_value))
+    print("motion intensity preview: brightness %.3f low -> %.3f high, lit share %.4f -> %.4f"
+          % (low_luma_med, high_luma_med, low_lit_med, high_lit_med))
+    # WAVE lifts a band of glyphs by one level, and intensity sets the band
+    # width. A higher intensity must light more of the preview (brighter crop
+    # or more lit pixels). The frame diff at 400 ms only sees the band edge
+    # move, so it is almost equal at both settings and is not used here.
+    if not (high_luma_med > low_luma_med * 1.03 or high_lit_med > low_lit_med * 1.10):
+        fail("the Wave band did not grow with intensity: brightness %.3f vs %.3f, lit share %.4f vs %.4f"
+             % (low_luma_med, high_luma_med, low_lit_med, high_lit_med))
+    print("motion intensity differs: brightness %.3f low -> %.3f high (%.0f%% more), lit share %.4f -> %.4f, logged %d -> %d"
+          % (low_luma_med, high_luma_med, (high_luma_med / low_luma_med - 1.0) * 100.0,
+             low_lit_med, high_lit_med, low_value, high_value))
 
     # ---- Battery saver: turn it on in Settings, then go back to Studio so
     # the live preview shows the frozen picture and logs its 10 fps cap.
