@@ -10,6 +10,33 @@ from your gallery. The colours are mono, amber, mint and pink.
 
 ![Three pictures at the new quality](docs/quality-3up.png)
 
+## Version 2.0.0
+
+ASCII Wall v2.0.0 is the P5 release. It keeps the locked dark theme.
+
+Download the APK: **https://ascii-wall-piex4m.freebuff.site/ascii-wall.apk**
+(release build on GitHub: **https://github.com/akashthemagnificent-ux/ascii-wall/releases/download/apk-latest/app-release.apk**).
+
+What v2.0.0 includes:
+
+- An intro on first launch (three pages, Skip or Next, Start on page 3), shown once.
+- Library with the Art grid, the Presets tab, rename, duplicate, reorder, delete, a
+  playlist with a timer and shuffle, and a day/night schedule.
+- Studio with fit FILL/FIT/TOP, five glyph sets, the ink colour, density, dither and
+  detail, scanlines, glow and vignette, undo/redo, reset and saved presets.
+- Motion DRIFT, WAVE and GLITCH with an intensity slider, a frame-rate cap up to
+  60 fps, a 10 fps battery saver, and Reduce motion in Settings.
+- Share art as a 1080x1920 PNG through the system chooser, or copy the ASCII text.
+- A live wallpaper that applies the same saved style as the app, with a Home
+  `Wallpaper active` pill.
+- A release APK that is signed with the test key (no minify) and is installed and
+  checked on Limrun for every push, next to the JVM screenshot tests.
+- A big-file stress check in the emulator run: a 3000x3000 PNG and a 6 s GIF are
+  imported through the share path, without a crash or ANR.
+
+The debug APK stays available for the site, and the release APK is attached to the
+same GitHub release. Both use the test key, not a store key.
+
 ## How the picture is made
 
 The picture is drawn with about 140 characters across, so a face keeps its shape.
@@ -45,12 +72,14 @@ offline. The hosted copy lives in `site/assets/index.html`.
 
 ## 2. Install the app
 
-The ready APK is at:
+The ready APK (v2.0.0) is at:
 
 **https://ascii-wall-piex4m.freebuff.site/ascii-wall.apk**
 
 Short link that does the same: **https://ascii-wall-piex4m.freebuff.site/apk**
 
+The release APK is also attached to GitHub:
+**https://github.com/akashthemagnificent-ux/ascii-wall/releases/download/apk-latest/app-release.apk**.
 The file in this project is [apk/ascii-wall.apk](apk/ascii-wall.apk).
 
 1. Tap one of the links above on your phone. The browser downloads `ascii-wall.apk`.
@@ -174,7 +203,8 @@ Your part:
    If the phone uploads no folders, use the GitHub app on a computer later.
 4. Open the **Actions** tab. Choose **Build APK**, then **Run workflow**.
 5. In about three minutes, open the **Releases** section on the repository page.
-   The file `app-debug.apk` is there. Download it on your phone and tap it.
+   `app-release.apk` (v2.0.0) and `app-debug.apk` are there. Download one on your
+   phone and tap it.
 
 The same workflow also puts the APK in the run's **Artifacts** section.
 
@@ -182,7 +212,7 @@ The same workflow also puts the APK in the run's **Artifacts** section.
 
 ```
 ./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease      # signed with the debug key, also installable
+./gradlew assembleRelease      # v2.0.0 release APK at app/build/outputs/apk/release/app-release.apk
 ./gradlew testDebugUnitTest    # draws the preview on the JVM, PNGs in screenshots/
 ```
 
@@ -225,5 +255,6 @@ the falling glyphs and the clock. That is what keeps the battery cost low.
 - The three built-in portraits were generated for this project. They ship inside the
   APK, so the wallpaper never needs the network.
 - The app asks for no permissions. It reads only the photo you pick.
-- The debug APK is signed with the standard Android test key. That is fine for
-  installing it yourself. It cannot go to Play Store like this.
+- Both the debug APK and the v2.0.0 release APK are signed with the standard
+  Android test key. That is fine for installing it yourself. It cannot go to
+  Play Store like this.

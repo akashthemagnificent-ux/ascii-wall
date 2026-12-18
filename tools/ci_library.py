@@ -171,6 +171,67 @@ def settings_row(desc, tries=8):
     fail("the Settings row is not on the screen: " + desc)
 
 
+def _schedule_row(label):
+    """Returns (row, hour) for a 'Day starts' / 'Day ends' row in the open
+    Schedule sheet. The row is the clickable parent that holds the label and
+    the 'HH:00' hint."""
+    root = dump()
+    nodes = list(root.iter("node"))
+    parent = {}
+    for p in nodes:
+        for c in p:
+            parent[c] = p
+    for n in nodes:
+        if (n.get("text") or "").strip() != label:
+            continue
+        row = n
+        while row is not None and row.get("clickable") != "true":
+            row = parent.get(row)
+        if row is None:
+            continue
+        hour = None
+        for c in row.iter("node"):
+            m = re.match(r"^(\d{1,2}):00$", (c.get("text") or "").strip())
+            if m:
+                hour = int(m.group(1))
+        return row, hour
+    return None, None
+
+
+def _schedule_hour(label, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        row, hour = _schedule_row(label)
+        if row is not None and hour is not None:
+            return row, hour
+        time.sleep(0.3)
+    fail("the Schedule sheet has no %s row" % label)
+
+
+def _schedule_set_hour(label, target):
+    """Taps one Schedule boundary up until it shows target. A lost tap is
+    sent again after the hour on screen did not change."""
+    row, hour = _schedule_hour(label)
+    for attempt in range(30):
+        if hour == target:
+            return
+        print("tap %s (%02d:00 -> %02d:00)" % (label, hour, target))
+        tap_node(row, label)
+        end = time.time() + 6
+        new_row = new_hour = None
+        while time.time() < end:
+            new_row, new_hour = _schedule_row(label)
+            if new_hour is not None and new_hour != hour:
+                break
+            time.sleep(0.3)
+        if new_hour is None or new_hour == hour:
+            print("the tap on %s did not take, trying again" % label)
+            continue
+        row, hour = new_row, new_hour
+    if hour != target:
+        fail("could not set %s to %02d:00 (it shows %02d:00)" % (label, target, hour))
+
+
 def library_depth():
     print("=== P2 Library depth, preview still ===")
     start_still()
@@ -341,33 +402,76 @@ def library_depth():
     check_selected("Playlist Off")
     tap_desc("Close")
     time.sleep(0.3)
+    before_sched = len(log_lines(r"schedule hour=\d+ item="))
     tap_node(settings_row("Schedule"), "Schedule")
     tap_desc("Schedule On")
     check_selected("Schedule On")
-    tap_desc("Close")
-    time.sleep(0.3)
-    out = adb("shell am broadcast -a com.ash.asciiwall.DEBUG_HOUR --ei hour 21")
-    print("debug hour broadcast: " + " ".join(out.split())[:160])
+
+    flags = adb("shell dumpsys package %s | grep pkgFlags | head -1" % PACKAGE)
+    debuggable = "DEBUGGABLE" in flags
+    print("schedule check build: " +
+          ("debug (debug hour broadcast)" if debuggable else "release (real clock)"))
+    if debuggable:
+        tap_desc("Close")
+        time.sleep(0.3)
+        out = adb("shell am broadcast -a com.ash.asciiwall.DEBUG_HOUR --ei hour 21")
+        print("debug hour broadcast: " + " ".join(out.split())[:160])
+        want_hour = 21
+        want_pattern = r"schedule hour=21 item="
+    else:
+        # The release build does not listen to the debug-only hour broadcast,
+        # so the Schedule boundaries are moved with the real controls until
+        # the device's own hour falls in the night range. Every tap is read
+        # back and retried when it was lost.
+        want_hour = int(re.search(r"\d{1,2}", adb("shell date +%H")).group(0))
+        start_row, start = _schedule_hour("Day starts")
+        end_row, end = _schedule_hour("Day ends")
+
+        def is_day(h, s, e):
+            return (s <= h < e) if s <= e else (h >= s or h < e)
+
+        print("schedule: device hour %02d, day range %02d:00-%02d:00"
+              % (want_hour, start, end))
+        if is_day(want_hour, start, end):
+            target_start = (want_hour + 1) % 24
+            target_end = want_hour
+            taps_start = (target_start - start) % 24
+            taps_end = (target_end - end) % 24
+            if taps_start <= taps_end:
+                _schedule_set_hour("Day starts", target_start)
+                start = target_start
+            else:
+                _schedule_set_hour("Day ends", target_end)
+                end = target_end
+            if is_day(want_hour, start, end):
+                fail("the schedule still puts hour %02d in the day range (%02d:00-%02d:00)"
+                     % (want_hour, start, end))
+        print("schedule: hour %02d is night (range %02d:00-%02d:00)"
+              % (want_hour, start, end))
+        tap_desc("Close")
+        want_pattern = r"schedule hour=%d item=" % want_hour
+
     sched = []
-    end = time.time() + 12
+    end = time.time() + 15
     while time.time() < end:
-        sched = log_lines(r"schedule hour=21 item=")
-        if sched:
+        lines = log_lines(want_pattern)
+        if len(lines) > before_sched:
+            sched = lines
             break
         time.sleep(0.5)
     if not sched:
-        fail("no schedule line for hour 21 in logcat")
+        fail("no new schedule line for hour %d in logcat" % want_hour)
     print("schedule log: " + sched[-1].split("AsciiWall: ")[-1])
     go("Home", marker_desc="Current art")
     night = ""
-    end = time.time() + 10
+    end = time.time() + 12
     while time.time() < end:
         night = current_art()
         if night == "NIGHT SHIFT":
             break
         time.sleep(0.5)
-    print("schedule: Home art at hour 21 is " + night)
+    print("schedule: Home art at hour %d is %s" % (want_hour, night))
     if night != "NIGHT SHIFT":
-        fail("Home art at hour 21 is %s, not NIGHT SHIFT" % night)
-    shot(step("schedule-21"))
+        fail("Home art at hour %d is %s, not NIGHT SHIFT" % (want_hour, night))
+    shot(step("schedule-night"))
     print("library depth done")

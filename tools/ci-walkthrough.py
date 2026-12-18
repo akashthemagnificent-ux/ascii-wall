@@ -19,6 +19,7 @@ from ci_screen import *          # noqa: F401,F403 - the shared driver
 from ci_library import library_depth   # P2: the Library depth steps
 from ci_motion import motion_depth     # P3: motion engine and performance
 from ci_p4 import p4_onboarding, p4_still_steps, p4_after_wallpaper  # P4
+from ci_stress import stress_check     # P5 big-file stress
 
 
 def preview_diff(before, after, label, live=False):
@@ -654,6 +655,10 @@ def depth_steps(fresh):
     # ---- P4: share sheet, copy text, share chooser, wallpaper pill state and
     # reduce motion. Starts still on Home (motion_depth leaves it there).
     p4_still_steps()
+
+    # ---- P5 big-file stress: a 3000x3000 PNG and a 6 s GIF through the
+    # real share path, polled, then the app is left still on Home.
+    stress_check()
     print("walkthrough done, %d steps" % STEP["n"])
 
     # ---- The wallpaper line, last of all and not fatal here. The style can

@@ -15,7 +15,31 @@ PART="${CI_PART:-all}"
 echo "walkthrough part: $PART"
 mkdir -p ci-output
 
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# The check installs the release APK, not the debug one, so the shipped build
+# path is what gets proven on the emulator.
+APK=app/build/outputs/apk/release/app-release.apk
+if [ ! -f "$APK" ]; then
+  echo "MISSING release APK: $APK"
+  exit 1
+fi
+echo "installing the release APK: $APK"
+adb install -r "$APK"
+version=$(timeout 30 adb shell dumpsys package com.ash.asciiwall | grep -m1 versionName | tr -d '\r' || true)
+echo "installed package: $version"
+case "$version" in
+  *versionName=2.0.0*) ;;
+  *)
+    echo "FAIL: the installed APK is not versionName 2.0.0 ($version)"
+    exit 1
+    ;;
+esac
+pkgflags=$(timeout 30 adb shell dumpsys package com.ash.asciiwall | grep -m1 pkgFlags | tr -d '\r' || true)
+echo "package flags: $pkgflags"
+if echo "$pkgflags" | grep -q DEBUGGABLE; then
+  echo "FAIL: the installed APK is debuggable, not a release build"
+  exit 1
+fi
+echo "release APK v2.0.0 installed (not debuggable)"
 
 # Keep the screen awake and past the lock screen.
 timeout 30 adb shell wm dismiss-keyguard || true
@@ -110,13 +134,14 @@ fi
 steps=$(ls ci-output/step*.png 2>/dev/null | wc -l)
 echo "step pictures: $steps"
 # The walk part saves steps 1-38 and 57-59; the depth part saves steps 39-56,
-# 57-59 (its own onboarding), 60-65 and 66 when the wallpaper is proven.
+# 57-59 (its own onboarding), 60-65, 66 when the wallpaper is proven, and the
+# three stress pictures 67-69.
 if [ "$PART" = "walk" ]; then
   min_steps=41
 elif [ "$PART" = "depth" ]; then
-  min_steps=27
+  min_steps=30
 else
-  min_steps=28
+  min_steps=31
 fi
 if [ "$steps" -lt "$min_steps" ]; then
   echo "MISSING: only $steps step pictures (need $min_steps for part $PART), the walkthrough did not finish"

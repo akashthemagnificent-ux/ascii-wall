@@ -43,6 +43,9 @@ the same reason: no dump runs on a moving screen.
 | 64 | P4 Settings Accessibility: `Reduce motion` On, log `reduce motion on`; live Studio preview diff under 0.002 |
 | 65 | P4 Settings Accessibility: `Reduce motion` Off, log `reduce motion off` |
 | 66 | P4 Home after the wallpaper is proven: `Wallpaper active` pill (when the walkthrough proves the wallpaper) |
+| 67 | P5 stress: a generated 3000x3000 PNG imported through the share intent; Home shows `STRESS-PHOTO` and the preview renders it (lit crop and changed from the old art); no crash or ANR |
+| 68 | P5 stress: a generated 6 s GIF imported through the share intent; Home shows `STRESS-LOOP` and the preview renders it |
+| 69 | P5 stress: the same GIF with the preview live and Motion Off; two pictures 400 ms apart differ by over 0.002 (so the GIF frames move, not the motion effect), the frame-rate log line shows the frame counter running, and logcat has no FATAL EXCEPTION or ANR |
 | last | Home again, the 15 s effects clip, and the P3 clips `motion-drift-home.mp4` and `motion-wave.mp4` |
 
 The P3 motion controls are found once with the preview still, then the app is
@@ -60,7 +63,14 @@ The Limrun workflow runs two parts at the same time, each on its own Android
   fps check, steps 1-38 and the 15 s home video with its three frames.
 * `depth`: onboarding (57-59) on its own emulator, P2 Library depth (39-50),
   P3 motion (51-55), P4 share/copy/chooser and reduce motion (60-65), the
-  wallpaper proof (56) and the Home wallpaper pill (66).
+  wallpaper proof (56), the Home wallpaper pill (66) and the P5 big-file
+  stress steps (67-69).
+
+Both parts use the release APK (`app/build/outputs/apk/release/app-release.apk`).
+The script reads `versionName=2.0.0` and checks that the installed package is
+not debuggable. The release build does not listen to the debug-only hour
+broadcast, so the schedule step moves the day/night boundaries with the real
+Settings controls until the device's own hour is night.
 
 Both parts wait for the UI node or the log line they need instead of sleeping a
 fixed time. The view tree is read in one adb call, and the effect state is read
