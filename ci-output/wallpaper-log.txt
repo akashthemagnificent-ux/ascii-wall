@@ -1,0 +1,50 @@
+--------- beginning of main
+12-18 21:13:29.852 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:29.852 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:30.418 56795 56795 I AsciiWall: battery saver off cap=30
+12-18 21:13:30.418 56795 56795 I AsciiWall: reduce motion off
+12-18 21:13:30.424 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:30.634 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:31.275 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:32.839 56795 56795 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:33.539 56795 56795 I AsciiWall: preview fps=18.4 cap=30
+12-18 21:13:36.540 56795 56795 I AsciiWall: preview fps=24.3 cap=30
+12-18 21:13:39.539 56795 56795 I AsciiWall: preview fps=24.0 cap=30
+12-18 21:13:42.538 56795 56795 I AsciiWall: preview fps=23.7 cap=30
+12-18 21:13:43.401 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:43.401 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:43.971 57085 57085 I AsciiWall: battery saver off cap=30
+12-18 21:13:43.971 57085 57085 I AsciiWall: reduce motion off
+12-18 21:13:43.976 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:44.187 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:44.781 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:46.381 57085 57085 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:47.069 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:47.069 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:47.643 57223 57223 I AsciiWall: battery saver off cap=30
+12-18 21:13:47.643 57223 57223 I AsciiWall: reduce motion off
+12-18 21:13:47.649 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:47.855 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:48.455 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:50.054 57223 57223 I AsciiWall: wallpaper status active=false spec=true
+12-18 21:13:55.396 57223 57223 I AsciiWall: motion=off intensity=91
+12-18 21:13:55.396 57223 57223 I AsciiWall: battery saver off cap=30
+12-18 21:13:55.396 57223 57223 I AsciiWall: applied fit=0 scan=true/55 glow=true/40 vignette=false/50 art=uri:file:///data/user/0/com.ash.asciiwall/files/imports/e54c3305-80c9-4a9f-90d7-5ecd861f8f33.gif
+12-18 21:13:55.396 57223 57223 I AsciiWall: wallpaper active
+12-18 21:13:58.579 57223 57508 I AsciiWall: engine frames=71 fps=23.4
+12-18 21:13:58.982 57223 57223 I AsciiWall: motion=off intensity=91
+12-18 21:13:58.982 57223 57223 I AsciiWall: battery saver off cap=30
+12-18 21:13:58.982 57223 57223 I AsciiWall: applied fit=0 scan=true/55 glow=true/40 vignette=false/50 art=uri:file:///data/user/0/com.ash.asciiwall/files/imports/e54c3305-80c9-4a9f-90d7-5ecd861f8f33.gif
+12-18 21:13:58.982 57223 57223 I AsciiWall: wallpaper active
+12-18 21:13:59.019 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.044 57223 57223 I AsciiWall: preview fps=0.3 cap=30
+12-18 21:13:59.100 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.100 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.174 57223 57223 I AsciiWall: battery saver off cap=30
+12-18 21:13:59.174 57223 57223 I AsciiWall: reduce motion off
+12-18 21:13:59.177 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.366 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.820 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:13:59.979 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:14:01.421 57223 57223 I AsciiWall: wallpaper status active=true spec=true
+12-18 21:14:01.580 57223 57223 I AsciiWall: wallpaper status active=true spec=true

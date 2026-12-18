@@ -1,0 +1,1 @@
+last=29.3 cap=30 samples=62

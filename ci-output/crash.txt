@@ -1,0 +1,4 @@
+--------- beginning of crash
+12-18 21:02:20.943  5686  5692 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x7fd44a6622b8)
+12-18 21:06:28.737 11882 11883 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x7f8ab4aff2b8)
+12-18 21:07:55.513 13599 13600 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x7f427ddf22b8)

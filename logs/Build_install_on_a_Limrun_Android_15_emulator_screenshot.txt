@@ -1,0 +1,1646 @@
+﻿2026-12-18T20:58:51.3345025Z Current runner version: '2.338.2'
+2026-12-18T20:58:51.3370259Z ##[group]Runner Image Provisioner
+2026-12-18T20:58:51.3371146Z Hosted Compute Agent
+2026-12-18T20:58:51.3371757Z Version: 20261207.648
+2026-12-18T20:58:51.3372550Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-18T20:58:51.3373367Z Build Date: 2026-12-07T12:11:09Z
+2026-12-18T20:58:51.3374106Z Worker ID: {ccc9c59f-c0c3-4d01-8f87-afdf16826642}
+2026-12-18T20:58:51.3374861Z Region: centralus
+2026-12-18T20:58:51.3375464Z Cloud: Azure
+2026-12-18T20:58:51.3376387Z ##[endgroup]
+2026-12-18T20:58:51.3377896Z ##[group]Operating System
+2026-12-18T20:58:51.3378952Z Ubuntu
+2026-12-18T20:58:51.3379552Z 26.04.1
+2026-12-18T20:58:51.3380143Z LTS
+2026-12-18T20:58:51.3380729Z ##[endgroup]
+2026-12-18T20:58:51.3381337Z ##[group]Runner Image
+2026-12-18T20:58:51.3381926Z Image: ubuntu-26.04
+2026-12-18T20:58:51.3382604Z Version: 20261214.36.1
+2026-12-18T20:58:51.3383857Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-18T20:58:51.3385482Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-18T20:58:51.3386526Z ##[endgroup]
+2026-12-18T20:58:51.3387754Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T20:58:51.3390339Z Actions: read
+2026-12-18T20:58:51.3391003Z Contents: write
+2026-12-18T20:58:51.3391589Z Metadata: read
+2026-12-18T20:58:51.3392207Z ##[endgroup]
+2026-12-18T20:58:51.3394956Z Secret source: Actions
+2026-12-18T20:58:51.3396016Z Cache mode: write
+2026-12-18T20:58:51.3397113Z Prepare workflow directory
+2026-12-18T20:58:51.3754855Z Prepare all required actions
+2026-12-18T20:58:51.3804612Z Getting action download info
+2026-12-18T20:58:51.7543845Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-18T20:58:51.8624674Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+2026-12-18T20:58:52.2855062Z Download action repository 'gradle/actions@v4' (SHA:ed408507eac070d1f99cc633dbcf757c94c7933a)
+2026-12-18T20:58:52.9332055Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-18T20:58:53.1728921Z Complete job name: Build, install on a Limrun Android 15 emulator, screenshot
+2026-12-18T20:58:53.2831585Z ##[group]Run actions/checkout@v4
+2026-12-18T20:58:53.2833256Z with:
+2026-12-18T20:58:53.2834340Z   repository: akashthemagnificent-ux/ascii-wall
+2026-12-18T20:58:53.2843361Z   token: ***
+2026-12-18T20:58:53.2844350Z   ssh-strict: true
+2026-12-18T20:58:53.2845332Z   ssh-user: git
+2026-12-18T20:58:53.2846438Z   persist-credentials: true
+2026-12-18T20:58:53.2847565Z   clean: true
+2026-12-18T20:58:53.2848725Z   sparse-checkout-cone-mode: true
+2026-12-18T20:58:53.2849941Z   fetch-depth: 1
+2026-12-18T20:58:53.2850924Z   fetch-tags: false
+2026-12-18T20:58:53.2851974Z   show-progress: true
+2026-12-18T20:58:53.2853049Z   lfs: false
+2026-12-18T20:58:53.2854026Z   submodules: false
+2026-12-18T20:58:53.2855076Z   set-safe-directory: true
+2026-12-18T20:58:53.2856208Z   allow-unsafe-pr-checkout: false
+2026-12-18T20:58:53.2857757Z ##[endgroup]
+2026-12-18T20:58:53.4139612Z Syncing repository: akashthemagnificent-ux/ascii-wall
+2026-12-18T20:58:53.4144438Z ##[group]Getting Git version info
+2026-12-18T20:58:53.4147145Z Working directory is '/home/runner/work/ascii-wall/ascii-wall'
+2026-12-18T20:58:53.4151175Z [command]/usr/bin/git version
+2026-12-18T20:58:53.4162145Z git version 2.56.1
+2026-12-18T20:58:53.4175827Z ##[endgroup]
+2026-12-18T20:58:53.4190556Z Temporarily overriding HOME='/home/runner/work/_temp/936d27f6-e9bf-49c3-9923-786afebc0c53' before making global git config changes
+2026-12-18T20:58:53.4195879Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T20:58:53.4211616Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ascii-wall/ascii-wall
+2026-12-18T20:58:53.4285451Z Deleting the contents of '/home/runner/work/ascii-wall/ascii-wall'
+2026-12-18T20:58:53.4290609Z ##[group]Initializing the repository
+2026-12-18T20:58:53.4297551Z [command]/usr/bin/git init /home/runner/work/ascii-wall/ascii-wall
+2026-12-18T20:58:53.4451453Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-18T20:58:53.4455044Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-18T20:58:53.4458039Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-18T20:58:53.4460533Z hint: call:
+2026-12-18T20:58:53.4461639Z hint:
+2026-12-18T20:58:53.4462948Z hint: 	git config --global init.defaultBranch <name>
+2026-12-18T20:58:53.4464641Z hint:
+2026-12-18T20:58:53.4466633Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-18T20:58:53.4470335Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-18T20:58:53.4473062Z hint:
+2026-12-18T20:58:53.4474604Z hint: 	git branch -m <name>
+2026-12-18T20:58:53.4476325Z hint:
+2026-12-18T20:58:53.4478989Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-18T20:58:53.4482927Z Initialized empty Git repository in /home/runner/work/ascii-wall/ascii-wall/.git/
+2026-12-18T20:58:53.4487712Z [command]/usr/bin/git remote add origin https://github.com/akashthemagnificent-ux/ascii-wall
+2026-12-18T20:58:53.4554102Z ##[endgroup]
+2026-12-18T20:58:53.4555972Z ##[group]Disabling automatic garbage collection
+2026-12-18T20:58:53.4558070Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-18T20:58:53.4610961Z ##[endgroup]
+2026-12-18T20:58:53.4612702Z ##[group]Setting up auth
+2026-12-18T20:58:53.4618938Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T20:58:53.4669094Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T20:58:53.5183335Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T20:58:53.5233243Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T20:58:53.5554615Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T20:58:53.5603420Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T20:58:53.5882082Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-18T20:58:53.5923023Z ##[endgroup]
+2026-12-18T20:58:53.5924643Z ##[group]Fetching the repository
+2026-12-18T20:58:53.5934348Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +a3e0fa712a4d1b42afa445ff57937b3e2d65f688:refs/remotes/origin/main
+2026-12-18T20:58:55.0812986Z From https://github.com/akashthemagnificent-ux/ascii-wall
+2026-12-18T20:58:55.0814955Z  * [new ref]         a3e0fa712a4d1b42afa445ff57937b3e2d65f688 -> origin/main
+2026-12-18T20:58:55.0829769Z ##[endgroup]
+2026-12-18T20:58:55.0830946Z ##[group]Determining the checkout info
+2026-12-18T20:58:55.0831915Z ##[endgroup]
+2026-12-18T20:58:55.0832618Z [command]/usr/bin/git sparse-checkout disable
+2026-12-18T20:58:55.0888824Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-18T20:58:55.0923093Z ##[group]Checking out the ref
+2026-12-18T20:58:55.0927361Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-18T20:58:55.2679558Z Switched to a new branch 'main'
+2026-12-18T20:58:55.2684832Z branch 'main' set up to track 'origin/main'.
+2026-12-18T20:58:55.2699313Z ##[endgroup]
+2026-12-18T20:58:55.2755781Z [command]/usr/bin/git log -1 --format=%H
+2026-12-18T20:58:55.2783840Z a3e0fa712a4d1b42afa445ff57937b3e2d65f688
+2026-12-18T20:58:55.3096822Z ##[group]Run actions/setup-java@v4
+2026-12-18T20:58:55.3097218Z with:
+2026-12-18T20:58:55.3097485Z   distribution: temurin
+2026-12-18T20:58:55.3097782Z   java-version: 17
+2026-12-18T20:58:55.3098052Z   java-package: jdk
+2026-12-18T20:58:55.3098335Z   check-latest: false
+2026-12-18T20:58:55.3098849Z   server-id: github
+2026-12-18T20:58:55.3099164Z   server-username: GITHUB_ACTOR
+2026-12-18T20:58:55.3099493Z   server-password: GITHUB_TOKEN
+2026-12-18T20:58:55.3099805Z   overwrite-settings: true
+2026-12-18T20:58:55.3100096Z   job-status: success
+2026-12-18T20:58:55.3102590Z   token: ***
+2026-12-18T20:58:55.3102856Z ##[endgroup]
+2026-12-18T20:58:55.4875788Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+2026-12-18T20:58:55.4887498Z ##[group]Installed distributions
+2026-12-18T20:58:55.4919860Z Resolved Java 17.0.21+2 from tool-cache
+2026-12-18T20:58:55.4920577Z Setting Java 17.0.21+2 as the default
+2026-12-18T20:58:55.4932604Z (node:2346) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T20:58:55.4933900Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T20:58:55.4937057Z Creating toolchains.xml for JDK version 17 from temurin
+2026-12-18T20:58:55.5037965Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-18T20:58:55.5063261Z 
+2026-12-18T20:58:55.5063822Z Java configuration:
+2026-12-18T20:58:55.5064779Z   Distribution: temurin
+2026-12-18T20:58:55.5065314Z   Version: 17.0.21+2
+2026-12-18T20:58:55.5065990Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:58:55.5066542Z 
+2026-12-18T20:58:55.5067207Z ##[endgroup]
+2026-12-18T20:58:55.5095434Z Creating settings.xml with server-id: github
+2026-12-18T20:58:55.5096624Z Writing to /home/runner/.m2/settings.xml
+2026-12-18T20:58:55.5537276Z ##[group]Run gradle/actions/setup-gradle@v4
+2026-12-18T20:58:55.5537896Z with:
+2026-12-18T20:58:55.5538379Z   cache-disabled: false
+2026-12-18T20:58:55.5539055Z   cache-read-only: false
+2026-12-18T20:58:55.5539563Z   cache-write-only: false
+2026-12-18T20:58:55.5540056Z   cache-overwrite-existing: false
+2026-12-18T20:58:55.5540583Z   cache-cleanup: on-success
+2026-12-18T20:58:55.5541150Z   gradle-home-cache-includes: caches
+notifications
+
+2026-12-18T20:58:55.5541777Z   add-job-summary: always
+2026-12-18T20:58:55.5542289Z   add-job-summary-as-pr-comment: never
+2026-12-18T20:58:55.5542840Z   dependency-graph: disabled
+2026-12-18T20:58:55.5543434Z   dependency-graph-report-dir: dependency-graph-reports
+2026-12-18T20:58:55.5544132Z   dependency-graph-continue-on-failure: true
+2026-12-18T20:58:55.5544728Z   build-scan-publish: false
+2026-12-18T20:58:55.5545224Z   validate-wrappers: true
+2026-12-18T20:58:55.5545719Z   allow-snapshot-wrappers: false
+2026-12-18T20:58:55.5546297Z   gradle-home-cache-strict-match: false
+2026-12-18T20:58:55.5547496Z   workflow-job-context: {
+  "part": "walk",
+  "job_suffix": "",
+  "artifact": "ascii-wall-emulator-check",
+  "artifact_upload": "ascii-wall-emulator-check"
+}
+2026-12-18T20:58:55.5552980Z   github-token: ***
+2026-12-18T20:58:55.5553319Z env:
+2026-12-18T20:58:55.5553697Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:58:55.5554654Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:58:55.5555401Z ##[endgroup]
+2026-12-18T20:58:55.9794884Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+2026-12-18T20:58:55.9796616Z Preparing cache for cleanup.
+2026-12-18T20:58:55.9801720Z ##[group]Restore Gradle state from cache
+2026-12-18T20:58:56.1889679Z Cache hit for restore-key: gradle-home-v1|Linux-X64|limrun[5a8b476643ca1c15029faf26294cde33]-3f4b1e0e1ec8f3ef8db0036d8c7d74ad28a63dbf
+2026-12-18T20:58:56.7793999Z Received 7143920 of 7143920 (100.0%), 15.4 MBs/sec
+2026-12-18T20:58:56.7795951Z Cache Size: ~7 MB (7143920 B)
+2026-12-18T20:58:56.7831626Z [command]/usr/bin/tar -xf /home/runner/work/_temp/78687a93-aecd-43d2-9b5d-fd55f8c6fe3f/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:56.8703641Z Cache restored successfully
+2026-12-18T20:58:56.8713714Z Restored cache entry with key gradle-home-v1|Linux-X64|limrun[5a8b476643ca1c15029faf26294cde33]-a3e0fa712a4d1b42afa445ff57937b3e2d65f688 to /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 890ms
+2026-12-18T20:58:57.0083661Z Cache hit for: gradle-groovy-dsl-v1-4f022db6acf09e49a1736cc15719b7c6
+2026-12-18T20:58:57.0109444Z Cache hit for: gradle-instrumented-jars-v1-0cd92f43a1a5ff3bf04086cdc4406985
+2026-12-18T20:58:57.0185557Z Cache hit for: gradle-dependencies-v1-bb931ad262dbf39990cd27aeb4e98669
+2026-12-18T20:58:57.0283739Z Cache hit for: gradle-generated-gradle-jars-v1-26cfecc158c44513d188405a5d2d0d9c
+2026-12-18T20:58:57.0312716Z Cache hit for: gradle-kotlin-dsl-v1-f424593ca48a3fccb0d274c813f09e42
+2026-12-18T20:58:57.0382886Z Cache hit for: gradle-wrapper-zips-v1-df6ecc383658ce44d9cbac4d1bfd12bf
+2026-12-18T20:58:57.0729473Z Cache hit for: gradle-transforms-v1-7dea0e321ff0714240c57a0af8aea305
+2026-12-18T20:58:57.0828187Z Received 122549 of 122549 (100.0%), 3.1 MBs/sec
+2026-12-18T20:58:57.0829183Z Cache Size: ~0 MB (122549 B)
+2026-12-18T20:58:57.0852577Z [command]/usr/bin/tar -xf /home/runner/work/_temp/917f3dd4-1582-4bfb-bc8b-43df2f76754f/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:57.0993920Z Cache restored successfully
+2026-12-18T20:58:57.0995893Z Restored cache entry with key gradle-instrumented-jars-v1-0cd92f43a1a5ff3bf04086cdc4406985 to /home/runner/.gradle/caches/jars-*/*/ in 226ms
+2026-12-18T20:58:57.4233617Z Received 196114 of 196114 (100.0%), 0.7 MBs/sec
+2026-12-18T20:58:57.4234640Z Cache Size: ~0 MB (196114 B)
+2026-12-18T20:58:57.4269310Z [command]/usr/bin/tar -xf /home/runner/work/_temp/d81af2da-0380-4ce9-a8e1-a2556f3ed2ff/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:57.4582682Z Received 118457 of 118457 (100.0%), 0.4 MBs/sec
+2026-12-18T20:58:57.4583614Z Cache Size: ~0 MB (118457 B)
+2026-12-18T20:58:57.4590953Z Cache restored successfully
+2026-12-18T20:58:57.4593924Z Restored cache entry with key gradle-groovy-dsl-v1-4f022db6acf09e49a1736cc15719b7c6 to /home/runner/.gradle/caches/*/groovy-dsl/*/ in 586ms
+2026-12-18T20:58:57.4615367Z [command]/usr/bin/tar -xf /home/runner/work/_temp/8446a356-cfab-4b43-93ae-3a9e923694ac/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:57.5292144Z Cache restored successfully
+2026-12-18T20:58:57.5295575Z Restored cache entry with key gradle-kotlin-dsl-v1-f424593ca48a3fccb0d274c813f09e42 to /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 656ms
+2026-12-18T20:58:58.1626411Z Received 35425595 of 39619899 (89.4%), 33.5 MBs/sec
+2026-12-18T20:58:58.1746634Z Received 39619899 of 39619899 (100.0%), 37.0 MBs/sec
+2026-12-18T20:58:58.1749426Z Cache Size: ~38 MB (39619899 B)
+2026-12-18T20:58:58.2079005Z Received 79691776 of 468438988 (17.0%), 73.1 MBs/sec
+2026-12-18T20:58:58.2079879Z Received 71303168 of 135414883 (52.7%), 66.4 MBs/sec
+2026-12-18T20:58:58.2737084Z Received 54525952 of 113168444 (48.2%), 50.5 MBs/sec
+2026-12-18T20:58:58.5293259Z [command]/usr/bin/tar -xf /home/runner/work/_temp/98d82365-e570-4a16-a73f-051daa69ce0f/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:58.7279112Z Received 113168444 of 113168444 (100.0%), 72.7 MBs/sec
+2026-12-18T20:58:58.7280073Z Cache Size: ~108 MB (113168444 B)
+2026-12-18T20:58:58.7829871Z Received 135414883 of 135414883 (100.0%), 80.9 MBs/sec
+2026-12-18T20:58:58.7831107Z Cache Size: ~129 MB (135414883 B)
+2026-12-18T20:58:58.8551048Z [command]/usr/bin/tar -xf /home/runner/work/_temp/d69057b8-80a0-49c6-b438-4d9c340c5798/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:58.8804534Z [command]/usr/bin/tar -xf /home/runner/work/_temp/39533924-624b-4b4e-9747-fbc73c39e9aa/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:58:58.9038384Z Cache restored successfully
+2026-12-18T20:58:58.9115112Z Restored cache entry with key gradle-generated-gradle-jars-v1-26cfecc158c44513d188405a5d2d0d9c to /home/runner/.gradle/caches/8.9/generated-gradle-jars/gradle-api-8.9.jar in 2040ms
+2026-12-18T20:58:59.2290978Z Received 239075328 of 468438988 (51.0%), 110.6 MBs/sec
+2026-12-18T20:58:59.3636390Z Cache restored successfully
+2026-12-18T20:58:59.3762068Z Restored cache entry with key gradle-wrapper-zips-v1-df6ecc383658ce44d9cbac4d1bfd12bf to /home/runner/.gradle/wrapper/dists/gradle-8.9-bin/90cnw93cvbtalezasaz0blq0a in 2501ms
+2026-12-18T20:59:00.2287000Z Received 444596224 of 468438988 (94.9%), 138.5 MBs/sec
+2026-12-18T20:59:00.3189990Z Cache restored successfully
+2026-12-18T20:59:00.3621837Z Received 468438988 of 468438988 (100.0%), 139.9 MBs/sec
+2026-12-18T20:59:00.3628955Z Cache Size: ~447 MB (468438988 B)
+2026-12-18T20:59:00.3652970Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0fc3cffc-a17b-4261-86ea-5ff2a1f2c0a7/cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --use-compress-program unzstd
+2026-12-18T20:59:00.6157332Z Restored cache entry with key gradle-transforms-v1-7dea0e321ff0714240c57a0af8aea305 to /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 3741ms
+2026-12-18T20:59:01.0867310Z Cache restored successfully
+2026-12-18T20:59:01.1669161Z Restored cache entry with key gradle-dependencies-v1-bb931ad262dbf39990cd27aeb4e98669 to /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 4294ms
+2026-12-18T20:59:01.5323862Z ##[endgroup]
+2026-12-18T20:59:01.5396258Z ##[group]All Gradle Wrapper jars are valid
+2026-12-18T20:59:01.5397860Z ✓ Found known Gradle Wrapper JAR files:
+2026-12-18T20:59:01.5398904Z   498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17 gradle/wrapper/gradle-wrapper.jar
+2026-12-18T20:59:01.5399707Z ##[endgroup]
+2026-12-18T20:59:01.7217697Z ##[group]Run set -o pipefail
+2026-12-18T20:59:01.7218178Z [36;1mset -o pipefail[0m
+2026-12-18T20:59:01.7218768Z [36;1mchmod +x gradlew[0m
+2026-12-18T20:59:01.7219308Z [36;1m./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log[0m
+2026-12-18T20:59:01.7259566Z shell: /usr/bin/bash -e {0}
+2026-12-18T20:59:01.7259901Z env:
+2026-12-18T20:59:01.7260301Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:01.7260898Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:01.7261399Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T20:59:01.7261781Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T20:59:01.7262149Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T20:59:01.7262521Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T20:59:01.7263049Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T20:59:01.7263661Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T20:59:01.7264067Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T20:59:01.7264404Z ##[endgroup]
+2026-12-18T20:59:03.8740800Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-12-18T20:59:05.0699836Z Daemon will be stopped at the end of the build 
+2026-12-18T20:59:15.6741976Z > Task :app:buildKotlinToolingMetadata
+2026-12-18T20:59:15.6764360Z > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+2026-12-18T20:59:15.6765034Z > Task :app:preBuild UP-TO-DATE
+2026-12-18T20:59:15.6765554Z > Task :app:preReleaseBuild UP-TO-DATE
+2026-12-18T20:59:15.8700088Z > Task :app:checkReleaseAarMetadata
+2026-12-18T20:59:15.8713487Z > Task :app:generateReleaseResValues FROM-CACHE
+2026-12-18T20:59:15.9702286Z > Task :app:mapReleaseSourceSetPaths
+2026-12-18T20:59:15.9705140Z > Task :app:generateReleaseResources FROM-CACHE
+2026-12-18T20:59:16.0700791Z > Task :app:mergeReleaseResources FROM-CACHE
+2026-12-18T20:59:16.0703606Z > Task :app:packageReleaseResources FROM-CACHE
+2026-12-18T20:59:16.7726811Z > Task :app:parseReleaseLocalResources FROM-CACHE
+2026-12-18T20:59:16.7727779Z > Task :app:createReleaseCompatibleScreenManifests
+2026-12-18T20:59:16.7728834Z > Task :app:extractDeepLinksRelease FROM-CACHE
+2026-12-18T20:59:16.8707330Z > Task :app:processReleaseMainManifest FROM-CACHE
+2026-12-18T20:59:16.8708969Z > Task :app:processReleaseManifest FROM-CACHE
+2026-12-18T20:59:16.8710210Z > Task :app:processReleaseManifestForPackage FROM-CACHE
+2026-12-18T20:59:16.9700784Z > Task :app:processReleaseResources FROM-CACHE
+2026-12-18T20:59:17.1699223Z > Task :app:compileReleaseKotlin FROM-CACHE
+2026-12-18T20:59:17.1709994Z > Task :app:javaPreCompileRelease FROM-CACHE
+2026-12-18T20:59:17.1710836Z > Task :app:compileReleaseJavaWithJavac NO-SOURCE
+2026-12-18T20:59:17.1711808Z > Task :app:extractProguardFiles
+2026-12-18T20:59:17.5727069Z > Task :app:generateReleaseLintVitalReportModel
+2026-12-18T20:59:17.6737390Z > Task :app:lintVitalAnalyzeRelease FROM-CACHE
+2026-12-18T20:59:17.7707940Z > Task :app:mergeReleaseJniLibFolders
+2026-12-18T20:59:17.7739373Z > Task :app:mergeReleaseNativeLibs NO-SOURCE
+2026-12-18T20:59:17.7769214Z > Task :app:stripReleaseDebugSymbols NO-SOURCE
+2026-12-18T20:59:17.7793123Z > Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+2026-12-18T20:59:17.7812565Z > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+2026-12-18T20:59:17.8719937Z > Task :app:checkReleaseDuplicateClasses
+2026-12-18T20:59:17.8779289Z > Task :app:dexBuilderRelease FROM-CACHE
+2026-12-18T20:59:17.8839312Z > Task :app:desugarReleaseFileDependencies FROM-CACHE
+2026-12-18T20:59:17.8859402Z > Task :app:mergeReleaseStartupProfile
+2026-12-18T20:59:17.9710506Z > Task :app:mergeExtDexRelease FROM-CACHE
+2026-12-18T20:59:18.0727429Z > Task :app:mergeDexRelease FROM-CACHE
+2026-12-18T20:59:18.0750407Z > Task :app:mergeReleaseArtProfile
+2026-12-18T20:59:18.0771169Z > Task :app:mergeReleaseGlobalSynthetics FROM-CACHE
+2026-12-18T20:59:18.0772059Z > Task :app:compileReleaseArtProfile FROM-CACHE
+2026-12-18T20:59:18.1749959Z > Task :app:mergeReleaseShaders
+2026-12-18T20:59:18.1751327Z > Task :app:compileReleaseShaders NO-SOURCE
+2026-12-18T20:59:18.1752296Z > Task :app:generateReleaseAssets UP-TO-DATE
+2026-12-18T20:59:18.1753227Z > Task :app:mergeReleaseAssets
+2026-12-18T20:59:18.1754082Z > Task :app:compressReleaseAssets FROM-CACHE
+2026-12-18T20:59:18.2722085Z > Task :app:extractReleaseVersionControlInfo
+2026-12-18T20:59:18.2757404Z > Task :app:processReleaseJavaRes
+2026-12-18T20:59:18.2770789Z > Task :app:optimizeReleaseResources FROM-CACHE
+2026-12-18T20:59:18.3705826Z > Task :app:collectReleaseDependencies
+2026-12-18T20:59:18.4724319Z > Task :app:sdkReleaseDependencyData
+2026-12-18T20:59:18.7719533Z > Task :app:mergeReleaseJavaResource
+2026-12-18T20:59:19.5729731Z > Task :app:validateSigningRelease
+2026-12-18T20:59:19.5789189Z > Task :app:writeReleaseAppMetadata
+2026-12-18T20:59:19.5819310Z > Task :app:writeReleaseSigningConfigVersions
+2026-12-18T20:59:19.6710653Z > Task :app:lintVitalReportRelease
+2026-12-18T20:59:19.7701737Z > Task :app:lintVitalRelease
+2026-12-18T20:59:20.0701166Z > Task :app:packageRelease
+2026-12-18T20:59:20.0709375Z > Task :app:createReleaseApkListingFileRedirect
+2026-12-18T20:59:20.0710503Z > Task :app:assembleRelease
+2026-12-18T20:59:20.0711801Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797627547373.json
+2026-12-18T20:59:20.0712897Z 
+2026-12-18T20:59:20.0713296Z BUILD SUCCESSFUL in 18s
+2026-12-18T20:59:20.0714069Z 45 actionable tasks: 24 executed, 21 from cache
+2026-12-18T20:59:20.3317670Z ##[group]Run set -o pipefail
+2026-12-18T20:59:20.3318096Z [36;1mset -o pipefail[0m
+2026-12-18T20:59:20.3318880Z [36;1m./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee test.log[0m
+2026-12-18T20:59:20.3355578Z shell: /usr/bin/bash -e {0}
+2026-12-18T20:59:20.3356084Z env:
+2026-12-18T20:59:20.3356468Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:20.3357052Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:20.3357562Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T20:59:20.3357954Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T20:59:20.3358324Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T20:59:20.3358947Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T20:59:20.3359467Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T20:59:20.3360021Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T20:59:20.3360440Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T20:59:20.3360779Z ##[endgroup]
+2026-12-18T20:59:21.0323593Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-12-18T20:59:22.1294189Z Daemon will be stopped at the end of the build 
+2026-12-18T20:59:30.3308929Z > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+2026-12-18T20:59:30.3330729Z > Task :app:preBuild UP-TO-DATE
+2026-12-18T20:59:30.3331657Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-18T20:59:30.6293600Z > Task :app:checkDebugAarMetadata
+2026-12-18T20:59:30.6315582Z > Task :app:generateDebugResValues FROM-CACHE
+2026-12-18T20:59:30.6316572Z > Task :app:mapDebugSourceSetPaths
+2026-12-18T20:59:30.6317389Z > Task :app:generateDebugResources FROM-CACHE
+2026-12-18T20:59:30.7311993Z > Task :app:mergeDebugResources FROM-CACHE
+2026-12-18T20:59:30.8290779Z > Task :app:packageDebugResources FROM-CACHE
+2026-12-18T20:59:30.8300541Z > Task :app:parseDebugLocalResources FROM-CACHE
+2026-12-18T20:59:30.8319431Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-18T20:59:30.8321120Z > Task :app:extractDeepLinksDebug FROM-CACHE
+2026-12-18T20:59:30.8322002Z > Task :app:processDebugMainManifest FROM-CACHE
+2026-12-18T20:59:30.8322821Z > Task :app:processDebugManifest FROM-CACHE
+2026-12-18T20:59:30.8323675Z > Task :app:processDebugManifestForPackage FROM-CACHE
+2026-12-18T20:59:30.9325781Z > Task :app:processDebugResources FROM-CACHE
+2026-12-18T20:59:31.0291084Z > Task :app:compileDebugKotlin FROM-CACHE
+2026-12-18T20:59:31.1292468Z > Task :app:javaPreCompileDebug FROM-CACHE
+2026-12-18T20:59:31.1306500Z > Task :app:compileDebugJavaWithJavac NO-SOURCE
+2026-12-18T20:59:31.1307459Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-12-18T20:59:31.1308211Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+2026-12-18T20:59:31.1309144Z > Task :app:bundleDebugClassesToCompileJar
+2026-12-18T20:59:31.1309808Z > Task :app:bundleDebugClassesToRuntimeJar
+2026-12-18T20:59:31.2307209Z > Task :app:mergeDebugShaders
+2026-12-18T20:59:31.4326312Z > Task :app:compileDebugUnitTestKotlin FROM-CACHE
+2026-12-18T20:59:31.4331619Z > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+2026-12-18T20:59:31.4376991Z > Task :app:compileDebugShaders NO-SOURCE
+2026-12-18T20:59:31.4384051Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-18T20:59:31.4394359Z > Task :app:mergeDebugAssets
+2026-12-18T20:59:31.5291252Z > Task :app:packageDebugUnitTestForUnitTest
+2026-12-18T20:59:31.5323506Z > Task :app:generateDebugUnitTestConfig
+2026-12-18T20:59:31.5356939Z > Task :app:processDebugJavaRes
+2026-12-18T20:59:31.5364151Z > Task :app:processDebugUnitTestJavaRes
+2026-12-18T20:59:31.6292329Z > Task :app:testDebugUnitTest FROM-CACHE
+2026-12-18T20:59:31.7300493Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797627564012.json
+2026-12-18T20:59:31.7302083Z 
+2026-12-18T20:59:31.7303910Z BUILD SUCCESSFUL in 11s
+2026-12-18T20:59:31.7323255Z 26 actionable tasks: 11 executed, 15 from cache
+2026-12-18T20:59:31.9095716Z ##[group]Run if ! command -v ffmpeg >/dev/null 2>&1; then
+2026-12-18T20:59:31.9096991Z [36;1mif ! command -v ffmpeg >/dev/null 2>&1; then[0m
+2026-12-18T20:59:31.9097734Z [36;1m  sudo apt-get update -qq[0m
+2026-12-18T20:59:31.9098409Z [36;1m  sudo apt-get install -y -qq ffmpeg[0m
+2026-12-18T20:59:31.9099271Z [36;1mfi[0m
+2026-12-18T20:59:31.9099754Z [36;1mcommand -v ffmpeg[0m
+2026-12-18T20:59:31.9153922Z shell: /usr/bin/bash -e {0}
+2026-12-18T20:59:31.9154480Z env:
+2026-12-18T20:59:31.9155150Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:31.9156282Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:31.9157229Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T20:59:31.9157952Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T20:59:31.9158912Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T20:59:31.9159597Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T20:59:31.9160606Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T20:59:31.9161654Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T20:59:31.9162389Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T20:59:31.9163113Z ##[endgroup]
+2026-12-18T20:59:37.3689533Z Selecting previously unselected package libva2:amd64.
+2026-12-18T20:59:37.3963212Z (Reading database ... 
+2026-12-18T20:59:37.3963769Z (Reading database ... 5%
+2026-12-18T20:59:37.3964288Z (Reading database ... 10%
+2026-12-18T20:59:37.3964790Z (Reading database ... 15%
+2026-12-18T20:59:37.3965213Z (Reading database ... 20%
+2026-12-18T20:59:37.3965688Z (Reading database ... 25%
+2026-12-18T20:59:37.3966211Z (Reading database ... 30%
+2026-12-18T20:59:37.3966744Z (Reading database ... 35%
+2026-12-18T20:59:37.3967245Z (Reading database ... 40%
+2026-12-18T20:59:37.3967728Z (Reading database ... 45%
+2026-12-18T20:59:37.3968068Z (Reading database ... 50%
+2026-12-18T20:59:37.4726324Z (Reading database ... 55%
+2026-12-18T20:59:37.5344379Z (Reading database ... 60%
+2026-12-18T20:59:37.5829584Z (Reading database ... 65%
+2026-12-18T20:59:37.6161958Z (Reading database ... 70%
+2026-12-18T20:59:37.6470515Z (Reading database ... 75%
+2026-12-18T20:59:37.7711536Z (Reading database ... 80%
+2026-12-18T20:59:37.9189962Z (Reading database ... 85%
+2026-12-18T20:59:38.1249035Z (Reading database ... 90%
+2026-12-18T20:59:38.2781361Z (Reading database ... 95%
+2026-12-18T20:59:38.2782106Z (Reading database ... 100%
+2026-12-18T20:59:38.2783002Z (Reading database ... 214874 files and directories currently installed.)
+2026-12-18T20:59:38.2822987Z Preparing to unpack .../00-libva2_2.23.0-1ubuntu1.1_amd64v3.deb ...
+2026-12-18T20:59:38.2852448Z Unpacking libva2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:38.3096638Z Selecting previously unselected package libva-drm2:amd64.
+2026-12-18T20:59:38.3234640Z Preparing to unpack .../01-libva-drm2_2.23.0-1ubuntu1.1_amd64v3.deb ...
+2026-12-18T20:59:38.3242284Z Unpacking libva-drm2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:38.3467583Z Selecting previously unselected package libva-x11-2:amd64.
+2026-12-18T20:59:38.3601954Z Preparing to unpack .../02-libva-x11-2_2.23.0-1ubuntu1.1_amd64v3.deb ...
+2026-12-18T20:59:38.3608043Z Unpacking libva-x11-2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:38.3825603Z Selecting previously unselected package libvdpau1:amd64.
+2026-12-18T20:59:38.3961937Z Preparing to unpack .../03-libvdpau1_1.5-4_amd64v3.deb ...
+2026-12-18T20:59:38.3968917Z Unpacking libvdpau1:amd64 (1.5-4) ...
+2026-12-18T20:59:38.4191273Z Selecting previously unselected package libvpl2.
+2026-12-18T20:59:38.4324804Z Preparing to unpack .../04-libvpl2_1%3a2.16.0-1_amd64v3.deb ...
+2026-12-18T20:59:38.4330872Z Unpacking libvpl2 (1:2.16.0-1) ...
+2026-12-18T20:59:38.4561985Z Selecting previously unselected package ocl-icd-libopencl1:amd64.
+2026-12-18T20:59:38.4695521Z Preparing to unpack .../05-ocl-icd-libopencl1_2.3.4-1_amd64v3.deb ...
+2026-12-18T20:59:38.4702022Z Unpacking ocl-icd-libopencl1:amd64 (2.3.4-1) ...
+2026-12-18T20:59:38.4958899Z Selecting previously unselected package libavutil60:amd64.
+2026-12-18T20:59:38.5092538Z Preparing to unpack .../06-libavutil60_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:38.5099192Z Unpacking libavutil60:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:38.5370664Z Selecting previously unselected package libcodec2-1.2:amd64.
+2026-12-18T20:59:38.5504032Z Preparing to unpack .../07-libcodec2-1.2_1.2.0-4_amd64v3.deb ...
+2026-12-18T20:59:38.5511499Z Unpacking libcodec2-1.2:amd64 (1.2.0-4) ...
+2026-12-18T20:59:38.6267015Z Selecting previously unselected package libdav1d7:amd64.
+2026-12-18T20:59:38.6404134Z Preparing to unpack .../08-libdav1d7_1.5.3-1_amd64v3.deb ...
+2026-12-18T20:59:38.6412778Z Unpacking libdav1d7:amd64 (1.5.3-1) ...
+2026-12-18T20:59:38.6690747Z Selecting previously unselected package libgsm1:amd64.
+2026-12-18T20:59:38.6827864Z Preparing to unpack .../09-libgsm1_1.0.23-2_amd64v3.deb ...
+2026-12-18T20:59:38.6834804Z Unpacking libgsm1:amd64 (1.0.23-2) ...
+2026-12-18T20:59:38.7053529Z Selecting previously unselected package libmpg123-0t64:amd64.
+2026-12-18T20:59:38.7191440Z Preparing to unpack .../10-libmpg123-0t64_1.33.3-2_amd64v3.deb ...
+2026-12-18T20:59:38.7198776Z Unpacking libmpg123-0t64:amd64 (1.33.3-2) ...
+2026-12-18T20:59:38.7439945Z Selecting previously unselected package libmp3lame0:amd64.
+2026-12-18T20:59:38.7575678Z Preparing to unpack .../11-libmp3lame0_3.101~svn6525+dfsg-2ubuntu0.1_amd64v3.deb ...
+2026-12-18T20:59:38.7582592Z Unpacking libmp3lame0:amd64 (3.101~svn6525+dfsg-2ubuntu0.1) ...
+2026-12-18T20:59:38.7804963Z Selecting previously unselected package libopus0:amd64.
+2026-12-18T20:59:38.7941271Z Preparing to unpack .../12-libopus0_1.6.1-1_amd64v3.deb ...
+2026-12-18T20:59:38.7949013Z Unpacking libopus0:amd64 (1.6.1-1) ...
+2026-12-18T20:59:38.8338836Z Selecting previously unselected package librav1e0.8:amd64.
+2026-12-18T20:59:38.8474702Z Preparing to unpack .../13-librav1e0.8_0.8.1-7_amd64v3.deb ...
+2026-12-18T20:59:38.8481496Z Unpacking librav1e0.8:amd64 (0.8.1-7) ...
+2026-12-18T20:59:38.8824071Z Selecting previously unselected package libshine3:amd64.
+2026-12-18T20:59:38.8963183Z Preparing to unpack .../14-libshine3_3.1.1-3build1_amd64v3.deb ...
+2026-12-18T20:59:38.8970486Z Unpacking libshine3:amd64 (3.1.1-3build1) ...
+2026-12-18T20:59:38.9183674Z Selecting previously unselected package libspeex1:amd64.
+2026-12-18T20:59:38.9318608Z Preparing to unpack .../15-libspeex1_1.2.1-3ubuntu0.26.04.1_amd64v3.deb ...
+2026-12-18T20:59:38.9325015Z Unpacking libspeex1:amd64 (1.2.1-3ubuntu0.26.04.1) ...
+2026-12-18T20:59:38.9543904Z Selecting previously unselected package libsvtav1enc2:amd64.
+2026-12-18T20:59:38.9676283Z Preparing to unpack .../16-libsvtav1enc2_2.3.0+dfsg-1build1_amd64v3.deb ...
+2026-12-18T20:59:38.9682956Z Unpacking libsvtav1enc2:amd64 (2.3.0+dfsg-1build1) ...
+2026-12-18T20:59:39.0243352Z Selecting previously unselected package libsoxr0:amd64.
+2026-12-18T20:59:39.0380825Z Preparing to unpack .../17-libsoxr0_0.1.3-4.1_amd64v3.deb ...
+2026-12-18T20:59:39.0387300Z Unpacking libsoxr0:amd64 (0.1.3-4.1) ...
+2026-12-18T20:59:39.0616260Z Selecting previously unselected package libswresample6:amd64.
+2026-12-18T20:59:39.0754757Z Preparing to unpack .../18-libswresample6_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:39.0762544Z Unpacking libswresample6:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:39.0997815Z Selecting previously unselected package libtheoradec2:amd64.
+2026-12-18T20:59:39.1134017Z Preparing to unpack .../19-libtheoradec2_1.2.0+dfsg-6_amd64v3.deb ...
+2026-12-18T20:59:39.1196322Z Unpacking libtheoradec2:amd64 (1.2.0+dfsg-6) ...
+2026-12-18T20:59:39.1423236Z Selecting previously unselected package libtheoraenc2:amd64.
+2026-12-18T20:59:39.1560137Z Preparing to unpack .../20-libtheoraenc2_1.2.0+dfsg-6_amd64v3.deb ...
+2026-12-18T20:59:39.1566410Z Unpacking libtheoraenc2:amd64 (1.2.0+dfsg-6) ...
+2026-12-18T20:59:39.1790094Z Selecting previously unselected package libtwolame0:amd64.
+2026-12-18T20:59:39.1927638Z Preparing to unpack .../21-libtwolame0_0.4.0-2build4_amd64v3.deb ...
+2026-12-18T20:59:39.1934444Z Unpacking libtwolame0:amd64 (0.4.0-2build4) ...
+2026-12-18T20:59:39.2164563Z Selecting previously unselected package libvorbisenc2:amd64.
+2026-12-18T20:59:39.2302246Z Preparing to unpack .../22-libvorbisenc2_1.3.7-3build2_amd64v3.deb ...
+2026-12-18T20:59:39.2310558Z Unpacking libvorbisenc2:amd64 (1.3.7-3build2) ...
+2026-12-18T20:59:39.2548351Z Selecting previously unselected package libvpx12:amd64.
+2026-12-18T20:59:39.2684528Z Preparing to unpack .../23-libvpx12_1.16.0-3_amd64v3.deb ...
+2026-12-18T20:59:39.2694742Z Unpacking libvpx12:amd64 (1.16.0-3) ...
+2026-12-18T20:59:39.3084496Z Selecting previously unselected package libx264-165:amd64.
+2026-12-18T20:59:39.3224519Z Preparing to unpack .../24-libx264-165_2%3a0.165.3222+gitb35605ac-3build1_amd64v3.deb ...
+2026-12-18T20:59:39.3232009Z Unpacking libx264-165:amd64 (2:0.165.3222+gitb35605ac-3build1) ...
+2026-12-18T20:59:39.3544218Z Selecting previously unselected package libx265-215:amd64.
+2026-12-18T20:59:39.3682889Z Preparing to unpack .../25-libx265-215_4.1-4_amd64v3.deb ...
+2026-12-18T20:59:39.3689955Z Unpacking libx265-215:amd64 (4.1-4) ...
+2026-12-18T20:59:39.4388776Z Selecting previously unselected package libxvidcore4:amd64.
+2026-12-18T20:59:39.4533845Z Preparing to unpack .../26-libxvidcore4_2%3a1.3.7-3_amd64v3.deb ...
+2026-12-18T20:59:39.4540389Z Unpacking libxvidcore4:amd64 (2:1.3.7-3) ...
+2026-12-18T20:59:39.4775361Z Selecting previously unselected package libzvbi-common.
+2026-12-18T20:59:39.4912243Z Preparing to unpack .../27-libzvbi-common_0.2.44-1ubuntu2_all.deb ...
+2026-12-18T20:59:39.4918908Z Unpacking libzvbi-common (0.2.44-1ubuntu2) ...
+2026-12-18T20:59:39.5258030Z Selecting previously unselected package libzvbi0t64:amd64.
+2026-12-18T20:59:39.5394442Z Preparing to unpack .../28-libzvbi0t64_0.2.44-1ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:39.5401826Z Unpacking libzvbi0t64:amd64 (0.2.44-1ubuntu2) ...
+2026-12-18T20:59:39.5662076Z Selecting previously unselected package libavcodec62:amd64.
+2026-12-18T20:59:39.5796558Z Preparing to unpack .../29-libavcodec62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:39.5804265Z Unpacking libavcodec62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:39.7072261Z Selecting previously unselected package libraw1394-11:amd64.
+2026-12-18T20:59:39.7210571Z Preparing to unpack .../30-libraw1394-11_2.1.2-2build4_amd64v3.deb ...
+2026-12-18T20:59:39.7218213Z Unpacking libraw1394-11:amd64 (2.1.2-2build4) ...
+2026-12-18T20:59:39.7437290Z Selecting previously unselected package libavc1394-0:amd64.
+2026-12-18T20:59:39.7574270Z Preparing to unpack .../31-libavc1394-0_0.5.4-5build4_amd64v3.deb ...
+2026-12-18T20:59:39.7581719Z Unpacking libavc1394-0:amd64 (0.5.4-5build4) ...
+2026-12-18T20:59:39.7807569Z Selecting previously unselected package libunibreak6:amd64.
+2026-12-18T20:59:39.7944455Z Preparing to unpack .../32-libunibreak6_6.1-3build1_amd64v3.deb ...
+2026-12-18T20:59:39.7951182Z Unpacking libunibreak6:amd64 (6.1-3build1) ...
+2026-12-18T20:59:39.8176487Z Selecting previously unselected package libass9:amd64.
+2026-12-18T20:59:39.8313835Z Preparing to unpack .../33-libass9_1%3a0.17.4-2_amd64v3.deb ...
+2026-12-18T20:59:39.8321017Z Unpacking libass9:amd64 (1:0.17.4-2) ...
+2026-12-18T20:59:39.8551869Z Selecting previously unselected package libudfread3:amd64.
+2026-12-18T20:59:39.8686499Z Preparing to unpack .../34-libudfread3_1.2.0-2_amd64v3.deb ...
+2026-12-18T20:59:39.8692652Z Unpacking libudfread3:amd64 (1.2.0-2) ...
+2026-12-18T20:59:39.8906089Z Selecting previously unselected package libbluray3:amd64.
+2026-12-18T20:59:39.9041543Z Preparing to unpack .../35-libbluray3_1%3a1.4.1-1_amd64v3.deb ...
+2026-12-18T20:59:39.9048319Z Unpacking libbluray3:amd64 (1:1.4.1-1) ...
+2026-12-18T20:59:39.9274085Z Selecting previously unselected package libchromaprint1:amd64.
+2026-12-18T20:59:39.9409046Z Preparing to unpack .../36-libchromaprint1_1.6.0-2build1_amd64v3.deb ...
+2026-12-18T20:59:39.9415123Z Unpacking libchromaprint1:amd64 (1.6.0-2build1) ...
+2026-12-18T20:59:39.9631607Z Selecting previously unselected package libdvdread8t64:amd64.
+2026-12-18T20:59:39.9768930Z Preparing to unpack .../37-libdvdread8t64_7.0.1-1_amd64v3.deb ...
+2026-12-18T20:59:39.9855302Z Unpacking libdvdread8t64:amd64 (7.0.1-1) ...
+2026-12-18T20:59:40.0081838Z Selecting previously unselected package libdvdnav4:amd64.
+2026-12-18T20:59:40.0217554Z Preparing to unpack .../38-libdvdnav4_7.0.0-2_amd64v3.deb ...
+2026-12-18T20:59:40.0224363Z Unpacking libdvdnav4:amd64 (7.0.0-2) ...
+2026-12-18T20:59:40.0443472Z Selecting previously unselected package libgme0:amd64.
+2026-12-18T20:59:40.0579820Z Preparing to unpack .../39-libgme0_0.6.4-1_amd64v3.deb ...
+2026-12-18T20:59:40.0586791Z Unpacking libgme0:amd64 (0.6.4-1) ...
+2026-12-18T20:59:40.0817541Z Selecting previously unselected package libopenmpt0t64:amd64.
+2026-12-18T20:59:40.0954165Z Preparing to unpack .../40-libopenmpt0t64_0.8.4-1_amd64v3.deb ...
+2026-12-18T20:59:40.0961584Z Unpacking libopenmpt0t64:amd64 (0.8.4-1) ...
+2026-12-18T20:59:40.1260700Z Selecting previously unselected package libcjson1:amd64.
+2026-12-18T20:59:40.1395720Z Preparing to unpack .../41-libcjson1_1.7.19-2_amd64v3.deb ...
+2026-12-18T20:59:40.1402892Z Unpacking libcjson1:amd64 (1.7.19-2) ...
+2026-12-18T20:59:40.1620881Z Selecting previously unselected package libmbedcrypto16:amd64.
+2026-12-18T20:59:40.1756197Z Preparing to unpack .../42-libmbedcrypto16_3.6.5-0.1ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:40.1763740Z Unpacking libmbedcrypto16:amd64 (3.6.5-0.1ubuntu2) ...
+2026-12-18T20:59:40.2004177Z Selecting previously unselected package librist4:amd64.
+2026-12-18T20:59:40.2142385Z Preparing to unpack .../43-librist4_0.2.11+dfsg-1build1_amd64v3.deb ...
+2026-12-18T20:59:40.2150505Z Unpacking librist4:amd64 (0.2.11+dfsg-1build1) ...
+2026-12-18T20:59:40.2373799Z Selecting previously unselected package libsrt1.5-gnutls:amd64.
+2026-12-18T20:59:40.2510208Z Preparing to unpack .../44-libsrt1.5-gnutls_1.5.4-3_amd64v3.deb ...
+2026-12-18T20:59:40.2517716Z Unpacking libsrt1.5-gnutls:amd64 (1.5.4-3) ...
+2026-12-18T20:59:40.2764855Z Selecting previously unselected package libssh-4:amd64.
+2026-12-18T20:59:40.2900291Z Preparing to unpack .../45-libssh-4_0.11.3-1ubuntu2.1_amd64v3.deb ...
+2026-12-18T20:59:40.2907071Z Unpacking libssh-4:amd64 (0.11.3-1ubuntu2.1) ...
+2026-12-18T20:59:40.3151259Z Selecting previously unselected package libavformat62:amd64.
+2026-12-18T20:59:40.3286634Z Preparing to unpack .../46-libavformat62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:40.3293643Z Unpacking libavformat62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:40.3647478Z Selecting previously unselected package libbs2b0:amd64.
+2026-12-18T20:59:40.3784222Z Preparing to unpack .../47-libbs2b0_3.1.0+dfsg-8build1_amd64v3.deb ...
+2026-12-18T20:59:40.3791568Z Unpacking libbs2b0:amd64 (3.1.0+dfsg-8build1) ...
+2026-12-18T20:59:40.4032078Z Selecting previously unselected package libflite1:amd64.
+2026-12-18T20:59:40.4169519Z Preparing to unpack .../48-libflite1_2.2-7build1_amd64v3.deb ...
+2026-12-18T20:59:40.4176754Z Unpacking libflite1:amd64 (2.2-7build1) ...
+2026-12-18T20:59:40.5351944Z Selecting previously unselected package libserd-0-0:amd64.
+2026-12-18T20:59:40.5489766Z Preparing to unpack .../49-libserd-0-0_0.32.6-1_amd64v3.deb ...
+2026-12-18T20:59:40.5507239Z Unpacking libserd-0-0:amd64 (0.32.6-1) ...
+2026-12-18T20:59:40.5725219Z Selecting previously unselected package libzix-0-0:amd64.
+2026-12-18T20:59:40.5862086Z Preparing to unpack .../50-libzix-0-0_0.8.0-1_amd64v3.deb ...
+2026-12-18T20:59:40.5868287Z Unpacking libzix-0-0:amd64 (0.8.0-1) ...
+2026-12-18T20:59:40.6081118Z Selecting previously unselected package libsord-0-0:amd64.
+2026-12-18T20:59:40.6216146Z Preparing to unpack .../51-libsord-0-0_0.16.20-1_amd64v3.deb ...
+2026-12-18T20:59:40.6224892Z Unpacking libsord-0-0:amd64 (0.16.20-1) ...
+2026-12-18T20:59:40.6435756Z Selecting previously unselected package libsratom-0-0:amd64.
+2026-12-18T20:59:40.6571428Z Preparing to unpack .../52-libsratom-0-0_0.6.20-1_amd64v3.deb ...
+2026-12-18T20:59:40.6579433Z Unpacking libsratom-0-0:amd64 (0.6.20-1) ...
+2026-12-18T20:59:40.7423169Z Selecting previously unselected package liblilv-0-0:amd64.
+2026-12-18T20:59:40.7559647Z Preparing to unpack .../53-liblilv-0-0_0.26.2-1_amd64v3.deb ...
+2026-12-18T20:59:40.7566143Z Unpacking liblilv-0-0:amd64 (0.26.2-1) ...
+2026-12-18T20:59:40.7780133Z Selecting previously unselected package libmysofa1:amd64.
+2026-12-18T20:59:40.7914628Z Preparing to unpack .../54-libmysofa1_1.3.3+dfsg-1ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:40.7921482Z Unpacking libmysofa1:amd64 (1.3.3+dfsg-1ubuntu2) ...
+2026-12-18T20:59:40.8180410Z Selecting previously unselected package libplacebo360:amd64.
+2026-12-18T20:59:40.8315807Z Preparing to unpack .../55-libplacebo360_7.360.0-3_amd64v3.deb ...
+2026-12-18T20:59:40.8322938Z Unpacking libplacebo360:amd64 (7.360.0-3) ...
+2026-12-18T20:59:40.8915151Z Selecting previously unselected package libsamplerate0:amd64.
+2026-12-18T20:59:40.9052076Z Preparing to unpack .../56-libsamplerate0_0.2.2-4build2_amd64v3.deb ...
+2026-12-18T20:59:40.9059624Z Unpacking libsamplerate0:amd64 (0.2.2-4build2) ...
+2026-12-18T20:59:40.9336455Z Selecting previously unselected package librubberband3:amd64.
+2026-12-18T20:59:40.9473833Z Preparing to unpack .../57-librubberband3_4.0.0+dfsg-2ubuntu1_amd64v3.deb ...
+2026-12-18T20:59:40.9482079Z Unpacking librubberband3:amd64 (4.0.0+dfsg-2ubuntu1) ...
+2026-12-18T20:59:40.9713912Z Selecting previously unselected package libswscale9:amd64.
+2026-12-18T20:59:40.9849449Z Preparing to unpack .../58-libswscale9_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:40.9857151Z Unpacking libswscale9:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:41.0140094Z Selecting previously unselected package libvidstab1.1:amd64.
+2026-12-18T20:59:41.0277220Z Preparing to unpack .../59-libvidstab1.1_1.1.0-2.1_amd64v3.deb ...
+2026-12-18T20:59:41.0284363Z Unpacking libvidstab1.1:amd64 (1.1.0-2.1) ...
+2026-12-18T20:59:41.0499970Z Selecting previously unselected package libzimg2:amd64.
+2026-12-18T20:59:41.0636007Z Preparing to unpack .../60-libzimg2_3.0.6+ds1-1_amd64v3.deb ...
+2026-12-18T20:59:41.0642793Z Unpacking libzimg2:amd64 (3.0.6+ds1-1) ...
+2026-12-18T20:59:41.0886036Z Selecting previously unselected package libavfilter11:amd64.
+2026-12-18T20:59:41.1023004Z Preparing to unpack .../61-libavfilter11_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:41.1030709Z Unpacking libavfilter11:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:41.1832855Z Selecting previously unselected package libcdio19t64:amd64.
+2026-12-18T20:59:41.1971082Z Preparing to unpack .../62-libcdio19t64_2.2.0-4build1_amd64v3.deb ...
+2026-12-18T20:59:41.1977377Z Unpacking libcdio19t64:amd64 (2.2.0-4build1) ...
+2026-12-18T20:59:41.2202137Z Selecting previously unselected package libcdio-cdda2t64:amd64.
+2026-12-18T20:59:41.2339919Z Preparing to unpack .../63-libcdio-cdda2t64_10.2+2.0.2-2_amd64v3.deb ...
+2026-12-18T20:59:41.2346309Z Unpacking libcdio-cdda2t64:amd64 (10.2+2.0.2-2) ...
+2026-12-18T20:59:41.2560476Z Selecting previously unselected package libcdio-paranoia2t64:amd64.
+2026-12-18T20:59:41.2697008Z Preparing to unpack .../64-libcdio-paranoia2t64_10.2+2.0.2-2_amd64v3.deb ...
+2026-12-18T20:59:41.2703580Z Unpacking libcdio-paranoia2t64:amd64 (10.2+2.0.2-2) ...
+2026-12-18T20:59:41.2923929Z Selecting previously unselected package libdc1394-25:amd64.
+2026-12-18T20:59:41.3059402Z Preparing to unpack .../65-libdc1394-25_2.2.6-6_amd64v3.deb ...
+2026-12-18T20:59:41.3065897Z Unpacking libdc1394-25:amd64 (2.2.6-6) ...
+2026-12-18T20:59:41.3296578Z Selecting previously unselected package libiec61883-0:amd64.
+2026-12-18T20:59:41.3432479Z Preparing to unpack .../66-libiec61883-0_1.2.0-8_amd64v3.deb ...
+2026-12-18T20:59:41.3440210Z Unpacking libiec61883-0:amd64 (1.2.0-8) ...
+2026-12-18T20:59:41.3652651Z Selecting previously unselected package libjack-jackd2-0:amd64.
+2026-12-18T20:59:41.3789283Z Preparing to unpack .../67-libjack-jackd2-0_1.9.22~dfsg-5build1_amd64v3.deb ...
+2026-12-18T20:59:41.3795584Z Unpacking libjack-jackd2-0:amd64 (1.9.22~dfsg-5build1) ...
+2026-12-18T20:59:41.4049704Z Selecting previously unselected package libopenal-data.
+2026-12-18T20:59:41.4185379Z Preparing to unpack .../68-libopenal-data_1%3a1.25.1-2_all.deb ...
+2026-12-18T20:59:41.4193534Z Unpacking libopenal-data (1:1.25.1-2) ...
+2026-12-18T20:59:41.4431101Z Selecting previously unselected package libopenal1:amd64.
+2026-12-18T20:59:41.4572533Z Preparing to unpack .../69-libopenal1_1%3a1.25.1-2_amd64v3.deb ...
+2026-12-18T20:59:41.4579025Z Unpacking libopenal1:amd64 (1:1.25.1-2) ...
+2026-12-18T20:59:41.4868707Z Selecting previously unselected package libasyncns0:amd64.
+2026-12-18T20:59:41.5004516Z Preparing to unpack .../70-libasyncns0_0.8-7_amd64v3.deb ...
+2026-12-18T20:59:41.5011216Z Unpacking libasyncns0:amd64 (0.8-7) ...
+2026-12-18T20:59:41.5229101Z Selecting previously unselected package libflac14:amd64.
+2026-12-18T20:59:41.5369611Z Preparing to unpack .../71-libflac14_1.5.0+ds-5_amd64v3.deb ...
+2026-12-18T20:59:41.5376151Z Unpacking libflac14:amd64 (1.5.0+ds-5) ...
+2026-12-18T20:59:41.5611614Z Selecting previously unselected package libsndfile1:amd64.
+2026-12-18T20:59:41.5749002Z Preparing to unpack .../72-libsndfile1_1.2.2-4ubuntu0.26.04.2_amd64v3.deb ...
+2026-12-18T20:59:41.5756261Z Unpacking libsndfile1:amd64 (1.2.2-4ubuntu0.26.04.2) ...
+2026-12-18T20:59:41.5997867Z Selecting previously unselected package libpulse0:amd64.
+2026-12-18T20:59:41.6132923Z Preparing to unpack .../73-libpulse0_1%3a17.0+dfsg1-2ubuntu4_amd64v3.deb ...
+2026-12-18T20:59:41.6139435Z Unpacking libpulse0:amd64 (1:17.0+dfsg1-2ubuntu4) ...
+2026-12-18T20:59:41.6395135Z Selecting previously unselected package libxcb-shape0:amd64.
+2026-12-18T20:59:41.6531423Z Preparing to unpack .../74-libxcb-shape0_1.17.0-2ubuntu1_amd64v3.deb ...
+2026-12-18T20:59:41.6537762Z Unpacking libxcb-shape0:amd64 (1.17.0-2ubuntu1) ...
+2026-12-18T20:59:41.6746651Z Selecting previously unselected package libxv1:amd64.
+2026-12-18T20:59:41.6881623Z Preparing to unpack .../75-libxv1_2%3a1.0.13-1_amd64v3.deb ...
+2026-12-18T20:59:41.6888788Z Unpacking libxv1:amd64 (2:1.0.13-1) ...
+2026-12-18T20:59:41.7153283Z Selecting previously unselected package libavdevice62:amd64.
+2026-12-18T20:59:41.7287827Z Preparing to unpack .../76-libavdevice62_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:41.7294295Z Unpacking libavdevice62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:41.7514109Z Selecting previously unselected package libdecor-0-0:amd64.
+2026-12-18T20:59:41.7649494Z Preparing to unpack .../77-libdecor-0-0_0.2.5-1_amd64v3.deb ...
+2026-12-18T20:59:41.7656282Z Unpacking libdecor-0-0:amd64 (0.2.5-1) ...
+2026-12-18T20:59:41.7866771Z Selecting previously unselected package libsdl2-classic:amd64.
+2026-12-18T20:59:41.8000966Z Preparing to unpack .../78-libsdl2-classic_2.32.10+dfsg-6_amd64v3.deb ...
+2026-12-18T20:59:41.8007552Z Unpacking libsdl2-classic:amd64 (2.32.10+dfsg-6) ...
+2026-12-18T20:59:41.8301896Z Selecting previously unselected package libsdl2-2.0-0:amd64.
+2026-12-18T20:59:41.8436547Z Preparing to unpack .../79-libsdl2-2.0-0_2.32.10+dfsg-6_amd64v3.deb ...
+2026-12-18T20:59:41.8444177Z Unpacking libsdl2-2.0-0:amd64 (2.32.10+dfsg-6) ...
+2026-12-18T20:59:41.8657649Z Selecting previously unselected package ffmpeg.
+2026-12-18T20:59:41.8792822Z Preparing to unpack .../80-ffmpeg_7%3a8.0.1-3ubuntu2_amd64v3.deb ...
+2026-12-18T20:59:41.8799920Z Unpacking ffmpeg (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:41.9187437Z Selecting previously unselected package libaacs0:amd64.
+2026-12-18T20:59:41.9322564Z Preparing to unpack .../81-libaacs0_0.11.1-4build1_amd64v3.deb ...
+2026-12-18T20:59:41.9334018Z Unpacking libaacs0:amd64 (0.11.1-4build1) ...
+2026-12-18T20:59:41.9557191Z Selecting previously unselected package libbdplus0:amd64.
+2026-12-18T20:59:41.9692098Z Preparing to unpack .../82-libbdplus0_0.2.0-4build1_amd64v3.deb ...
+2026-12-18T20:59:41.9700815Z Unpacking libbdplus0:amd64 (0.2.0-4build1) ...
+2026-12-18T20:59:42.0208323Z Selecting previously unselected package libdecor-0-plugin-1-gtk:amd64.
+2026-12-18T20:59:42.0344472Z Preparing to unpack .../83-libdecor-0-plugin-1-gtk_0.2.5-1_amd64v3.deb ...
+2026-12-18T20:59:42.0351660Z Unpacking libdecor-0-plugin-1-gtk:amd64 (0.2.5-1) ...
+2026-12-18T20:59:42.0587829Z Selecting previously unselected package libfftw3-single3:amd64.
+2026-12-18T20:59:42.0723454Z Preparing to unpack .../84-libfftw3-single3_3.3.10-2fakesync1build3_amd64v3.deb ...
+2026-12-18T20:59:42.0730435Z Unpacking libfftw3-single3:amd64 (3.3.10-2fakesync1build3) ...
+2026-12-18T20:59:42.1044532Z Selecting previously unselected package libwebrtc-audio-processing-1-3:amd64.
+2026-12-18T20:59:42.1180224Z Preparing to unpack .../85-libwebrtc-audio-processing-1-3_1.3-3build2_amd64v3.deb ...
+2026-12-18T20:59:42.1187029Z Unpacking libwebrtc-audio-processing-1-3:amd64 (1.3-3build2) ...
+2026-12-18T20:59:42.1497196Z Selecting previously unselected package libspa-0.2-modules:amd64.
+2026-12-18T20:59:42.1632673Z Preparing to unpack .../86-libspa-0.2-modules_1.6.2-1ubuntu1.3_amd64v3.deb ...
+2026-12-18T20:59:42.1647191Z Unpacking libspa-0.2-modules:amd64 (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.2109474Z Selecting previously unselected package libpipewire-0.3-0t64:amd64.
+2026-12-18T20:59:42.2245992Z Preparing to unpack .../87-libpipewire-0.3-0t64_1.6.2-1ubuntu1.3_amd64v3.deb ...
+2026-12-18T20:59:42.2253385Z Unpacking libpipewire-0.3-0t64:amd64 (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.2560217Z Selecting previously unselected package libpipewire-0.3-common.
+2026-12-18T20:59:42.2695873Z Preparing to unpack .../88-libpipewire-0.3-common_1.6.2-1ubuntu1.3_all.deb ...
+2026-12-18T20:59:42.2702287Z Unpacking libpipewire-0.3-common (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.3237490Z Setting up libgme0:amd64 (0.6.4-1) ...
+2026-12-18T20:59:42.3260147Z Setting up libchromaprint1:amd64 (1.6.0-2build1) ...
+2026-12-18T20:59:42.3283350Z Setting up libpipewire-0.3-common (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.3332092Z Setting up libdvdread8t64:amd64 (7.0.1-1) ...
+2026-12-18T20:59:42.3435086Z Setting up libraw1394-11:amd64 (2.1.2-2build4) ...
+2026-12-18T20:59:42.3492955Z Setting up libfftw3-single3:amd64 (3.3.10-2fakesync1build3) ...
+2026-12-18T20:59:42.3598875Z Setting up libudfread3:amd64 (1.2.0-2) ...
+2026-12-18T20:59:42.3665634Z Setting up libspeex1:amd64 (1.2.1-3ubuntu0.26.04.1) ...
+2026-12-18T20:59:42.3823595Z Setting up libshine3:amd64 (3.1.1-3build1) ...
+2026-12-18T20:59:42.3881722Z Setting up libvpl2 (1:2.16.0-1) ...
+2026-12-18T20:59:42.3988375Z Setting up libtwolame0:amd64 (0.4.0-2build4) ...
+2026-12-18T20:59:42.4046747Z Setting up libgsm1:amd64 (1.0.23-2) ...
+2026-12-18T20:59:42.4107606Z Setting up libsoxr0:amd64 (0.1.3-4.1) ...
+2026-12-18T20:59:42.4127577Z Setting up libzix-0-0:amd64 (0.8.0-1) ...
+2026-12-18T20:59:42.4147870Z Setting up libx264-165:amd64 (2:0.165.3222+gitb35605ac-3build1) ...
+2026-12-18T20:59:42.4166401Z Setting up libcodec2-1.2:amd64 (1.2.0-4) ...
+2026-12-18T20:59:42.4183070Z Setting up libmysofa1:amd64 (1.3.3+dfsg-1ubuntu2) ...
+2026-12-18T20:59:42.4198861Z Setting up libxcb-shape0:amd64 (1.17.0-2ubuntu1) ...
+2026-12-18T20:59:42.4218682Z Setting up libcdio19t64:amd64 (2.2.0-4build1) ...
+2026-12-18T20:59:42.4235025Z Setting up libmpg123-0t64:amd64 (1.33.3-2) ...
+2026-12-18T20:59:42.4252455Z Setting up libcjson1:amd64 (1.7.19-2) ...
+2026-12-18T20:59:42.4270206Z Setting up libxvidcore4:amd64 (2:1.3.7-3) ...
+2026-12-18T20:59:42.4287162Z Setting up libwebrtc-audio-processing-1-3:amd64 (1.3-3build2) ...
+2026-12-18T20:59:42.4318916Z Setting up libtheoraenc2:amd64 (1.2.0+dfsg-6) ...
+2026-12-18T20:59:42.4337253Z Setting up libcdio-cdda2t64:amd64 (10.2+2.0.2-2) ...
+2026-12-18T20:59:42.4355512Z Setting up librav1e0.8:amd64 (0.8.1-7) ...
+2026-12-18T20:59:42.4372644Z Setting up libtheoradec2:amd64 (1.2.0+dfsg-6) ...
+2026-12-18T20:59:42.4393219Z Setting up libvpx12:amd64 (1.16.0-3) ...
+2026-12-18T20:59:42.4410149Z Setting up libva2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:42.4425320Z Setting up libsvtav1enc2:amd64 (2.3.0+dfsg-1build1) ...
+2026-12-18T20:59:42.4444558Z Setting up libopus0:amd64 (1.6.1-1) ...
+2026-12-18T20:59:42.4465506Z Setting up libcdio-paranoia2t64:amd64 (10.2+2.0.2-2) ...
+2026-12-18T20:59:42.4483687Z Setting up libdc1394-25:amd64 (2.2.6-6) ...
+2026-12-18T20:59:42.4500563Z Setting up libxv1:amd64 (2:1.0.13-1) ...
+2026-12-18T20:59:42.4517512Z Setting up libflac14:amd64 (1.5.0+ds-5) ...
+2026-12-18T20:59:42.4536268Z Setting up libaacs0:amd64 (0.11.1-4build1) ...
+2026-12-18T20:59:42.4555535Z Setting up libssh-4:amd64 (0.11.3-1ubuntu2.1) ...
+2026-12-18T20:59:42.4574394Z Setting up libplacebo360:amd64 (7.360.0-3) ...
+2026-12-18T20:59:42.4590506Z Setting up libbdplus0:amd64 (0.2.0-4build1) ...
+2026-12-18T20:59:42.4608704Z Setting up libvidstab1.1:amd64 (1.1.0-2.1) ...
+2026-12-18T20:59:42.4667384Z Setting up libsrt1.5-gnutls:amd64 (1.5.4-3) ...
+2026-12-18T20:59:42.4683923Z Setting up libflite1:amd64 (2.2-7build1) ...
+2026-12-18T20:59:42.4704024Z Setting up libdav1d7:amd64 (1.5.3-1) ...
+2026-12-18T20:59:42.4721730Z Setting up libva-drm2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:42.4738945Z Setting up ocl-icd-libopencl1:amd64 (2.3.4-1) ...
+2026-12-18T20:59:42.4757071Z Setting up libasyncns0:amd64 (0.8-7) ...
+2026-12-18T20:59:42.4776208Z Setting up libvdpau1:amd64 (1.5-4) ...
+2026-12-18T20:59:42.4802095Z Setting up libbs2b0:amd64 (3.1.0+dfsg-8build1) ...
+2026-12-18T20:59:42.4819074Z Setting up libdecor-0-0:amd64 (0.2.5-1) ...
+2026-12-18T20:59:42.4838632Z Setting up libzimg2:amd64 (3.0.6+ds1-1) ...
+2026-12-18T20:59:42.4855547Z Setting up libopenal-data (1:1.25.1-2) ...
+2026-12-18T20:59:42.4877325Z Setting up libbluray3:amd64 (1:1.4.1-1) ...
+2026-12-18T20:59:42.4896407Z Setting up libunibreak6:amd64 (6.1-3build1) ...
+2026-12-18T20:59:42.4914103Z Setting up libmbedcrypto16:amd64 (3.6.5-0.1ubuntu2) ...
+2026-12-18T20:59:42.4933445Z Setting up libx265-215:amd64 (4.1-4) ...
+2026-12-18T20:59:42.4949550Z Setting up libsamplerate0:amd64 (0.2.2-4build2) ...
+2026-12-18T20:59:42.4966832Z Setting up libva-x11-2:amd64 (2.23.0-1ubuntu1.1) ...
+2026-12-18T20:59:42.4984025Z Setting up libdecor-0-plugin-1-gtk:amd64 (0.2.5-1) ...
+2026-12-18T20:59:42.5002155Z Setting up libopenmpt0t64:amd64 (0.8.4-1) ...
+2026-12-18T20:59:42.5020004Z Setting up libzvbi-common (0.2.44-1ubuntu2) ...
+2026-12-18T20:59:42.5035710Z Setting up libmp3lame0:amd64 (3.101~svn6525+dfsg-2ubuntu0.1) ...
+2026-12-18T20:59:42.5060773Z Setting up libvorbisenc2:amd64 (1.3.7-3build2) ...
+2026-12-18T20:59:42.5076396Z Setting up libdvdnav4:amd64 (7.0.0-2) ...
+2026-12-18T20:59:42.5094813Z Setting up libiec61883-0:amd64 (1.2.0-8) ...
+2026-12-18T20:59:42.5113309Z Setting up libserd-0-0:amd64 (0.32.6-1) ...
+2026-12-18T20:59:42.5130297Z Setting up libavc1394-0:amd64 (0.5.4-5build4) ...
+2026-12-18T20:59:42.5152043Z Setting up libzvbi0t64:amd64 (0.2.44-1ubuntu2) ...
+2026-12-18T20:59:42.5170578Z Setting up libavutil60:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5188091Z Setting up libopenal1:amd64 (1:1.25.1-2) ...
+2026-12-18T20:59:42.5205867Z Setting up librist4:amd64 (0.2.11+dfsg-1build1) ...
+2026-12-18T20:59:42.5222442Z Setting up libass9:amd64 (1:0.17.4-2) ...
+2026-12-18T20:59:42.5242643Z Setting up libswscale9:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5261467Z Setting up librubberband3:amd64 (4.0.0+dfsg-2ubuntu1) ...
+2026-12-18T20:59:42.5278789Z Setting up libswresample6:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5296754Z Setting up libjack-jackd2-0:amd64 (1.9.22~dfsg-5build1) ...
+2026-12-18T20:59:42.5313653Z Setting up libsord-0-0:amd64 (0.16.20-1) ...
+2026-12-18T20:59:42.5334215Z Setting up libsratom-0-0:amd64 (0.6.20-1) ...
+2026-12-18T20:59:42.5352629Z Setting up libsndfile1:amd64 (1.2.2-4ubuntu0.26.04.2) ...
+2026-12-18T20:59:42.5369371Z Setting up liblilv-0-0:amd64 (0.26.2-1) ...
+2026-12-18T20:59:42.5387401Z Setting up libpulse0:amd64 (1:17.0+dfsg1-2ubuntu4) ...
+2026-12-18T20:59:42.5464727Z Setting up libspa-0.2-modules:amd64 (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.5484191Z Setting up libavcodec62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5501601Z Setting up libpipewire-0.3-0t64:amd64 (1.6.2-1ubuntu1.3) ...
+2026-12-18T20:59:42.5754190Z Setting up libsdl2-classic:amd64 (2.32.10+dfsg-6) ...
+2026-12-18T20:59:42.5770888Z Setting up libavformat62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5793507Z Setting up libavfilter11:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5809849Z Setting up libsdl2-2.0-0:amd64 (2.32.10+dfsg-6) ...
+2026-12-18T20:59:42.5825508Z Setting up libavdevice62:amd64 (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5844553Z Setting up ffmpeg (7:8.0.1-3ubuntu2) ...
+2026-12-18T20:59:42.5863278Z Processing triggers for man-db (2.13.1-1build1) ...
+2026-12-18T20:59:42.5889195Z Not building database; man-db/auto-update is not 'true'.
+2026-12-18T20:59:42.5900170Z Processing triggers for libc-bin (2.43-2ubuntu2.8) ...
+2026-12-18T20:59:43.2543200Z 
+2026-12-18T20:59:43.2543601Z Running kernel seems to be up-to-date.
+2026-12-18T20:59:43.2544067Z 
+2026-12-18T20:59:43.2544270Z Restarting services...
+2026-12-18T20:59:43.2636908Z 
+2026-12-18T20:59:43.2637507Z Service restarts being deferred:
+2026-12-18T20:59:43.2640369Z  systemctl restart hosted-compute-agent.service
+2026-12-18T20:59:43.2640675Z 
+2026-12-18T20:59:43.2641612Z No containers need to be restarted.
+2026-12-18T20:59:43.2641855Z 
+2026-12-18T20:59:43.2642046Z No user sessions are running outdated binaries.
+2026-12-18T20:59:43.2642412Z 
+2026-12-18T20:59:43.2642853Z No VM guests are running outdated hypervisor (qemu) binaries on this host.
+2026-12-18T20:59:44.1097035Z /usr/bin/ffmpeg
+2026-12-18T20:59:44.1144126Z ##[group]Run npm install --global lim
+2026-12-18T20:59:44.1144566Z [36;1mnpm install --global lim[0m
+2026-12-18T20:59:44.1144910Z [36;1mlim --version || true[0m
+2026-12-18T20:59:44.1181494Z shell: /usr/bin/bash -e {0}
+2026-12-18T20:59:44.1181813Z env:
+2026-12-18T20:59:44.1182191Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:44.1182773Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:44.1183262Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T20:59:44.1183635Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T20:59:44.1183998Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T20:59:44.1184360Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T20:59:44.1184872Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T20:59:44.1185441Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T20:59:44.1185855Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T20:59:44.1186203Z ##[endgroup]
+2026-12-18T20:59:48.1325409Z 
+2026-12-18T20:59:48.1326035Z added 83 packages in 4s
+2026-12-18T20:59:48.6747670Z lim/0.85.0 linux-x64 node-v24.24.0
+2026-12-18T20:59:48.6922011Z ##[group]Run adb=$(command -v adb || true)
+2026-12-18T20:59:48.6922459Z [36;1madb=$(command -v adb || true)[0m
+2026-12-18T20:59:48.6922818Z [36;1mif [ -z "$adb" ]; then[0m
+2026-12-18T20:59:48.6923379Z [36;1m  adb=$(find /usr/local/lib/android /opt /usr/lib/android-sdk -name adb -type f 2>/dev/null | head -1)[0m
+2026-12-18T20:59:48.6923934Z [36;1mfi[0m
+2026-12-18T20:59:48.6924199Z [36;1mecho "adb: $adb"[0m
+2026-12-18T20:59:48.6924498Z [36;1mdir=$(dirname "$adb")[0m
+2026-12-18T20:59:48.6924813Z [36;1mecho "$dir" >> "$GITHUB_PATH"[0m
+2026-12-18T20:59:48.6925142Z [36;1m"$adb" version[0m
+2026-12-18T20:59:48.6962131Z shell: /usr/bin/bash -e {0}
+2026-12-18T20:59:48.6962448Z env:
+2026-12-18T20:59:48.6962825Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:48.6963427Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T20:59:48.6963921Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T20:59:48.6964321Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T20:59:48.6964674Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T20:59:48.6965060Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T20:59:48.6965569Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T20:59:48.6966118Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T20:59:48.6966545Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T20:59:48.6966882Z ##[endgroup]
+2026-12-18T21:01:11.4772771Z adb: /usr/local/lib/android/sdk/platform-tools/adb
+2026-12-18T21:01:12.0783111Z Android Debug Bridge version 1.0.41
+2026-12-18T21:01:12.0783913Z Version 37.0.3-16887417
+2026-12-18T21:01:12.0784333Z Installed as /usr/local/lib/android/sdk/platform-tools/adb
+2026-12-18T21:01:12.0784819Z Running on Linux 7.0.0-1024-azure (x86_64)
+2026-12-18T21:01:12.0830770Z ##[group]Run set -u
+2026-12-18T21:01:12.0831135Z [36;1mset -u[0m
+2026-12-18T21:01:12.0831425Z [36;1mmkdir -p ci-output[0m
+2026-12-18T21:01:12.0831877Z [36;1mlim android create --os-version 15 --model phone --no-open --json \[0m
+2026-12-18T21:01:12.0832486Z [36;1m  --hard-timeout 45m --display-name "ascii-wall-ci-$CI_PART" > /tmp/lim.json[0m
+2026-12-18T21:01:12.0832997Z [36;1mcat /tmp/lim.json | head -c 1200; echo[0m
+2026-12-18T21:01:12.0833529Z [36;1mid=$(python3 -c "import json; print(json.load(open('/tmp/lim.json'))['metadata']['id'])")[0m
+2026-12-18T21:01:12.0834039Z [36;1mecho "instance: $id"[0m
+2026-12-18T21:01:12.0834420Z [36;1mecho "id=$id" >> "$GITHUB_OUTPUT"[0m
+2026-12-18T21:01:12.0834861Z [36;1mlim android connect --id "$id" --detach | tee /tmp/connect.txt[0m
+2026-12-18T21:01:12.0835407Z [36;1mserial=$(grep -o '127\.0\.0\.1:[0-9]*' /tmp/connect.txt | head -1)[0m
+2026-12-18T21:01:12.0835836Z [36;1mecho "serial: $serial"[0m
+2026-12-18T21:01:12.0836237Z [36;1mecho "ANDROID_SERIAL=$serial" >> "$GITHUB_ENV"[0m
+2026-12-18T21:01:12.0836635Z [36;1mexport ANDROID_SERIAL="$serial"[0m
+2026-12-18T21:01:12.0836972Z [36;1madb devices[0m
+2026-12-18T21:01:12.0837279Z [36;1madb -s "$serial" wait-for-device[0m
+2026-12-18T21:01:12.0837630Z [36;1mfor i in $(seq 1 30); do[0m
+2026-12-18T21:01:12.0838101Z [36;1m  boot=$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')[0m
+2026-12-18T21:01:12.0838879Z [36;1m  [ "$boot" = "1" ] && break[0m
+2026-12-18T21:01:12.0839215Z [36;1m  sleep 5[0m
+2026-12-18T21:01:12.0839491Z [36;1mdone[0m
+2026-12-18T21:01:12.0839772Z [36;1mecho "boot_completed=$boot"[0m
+2026-12-18T21:01:12.0840176Z [36;1madb -s "$serial" shell getprop ro.build.version.sdk[0m
+2026-12-18T21:01:12.0840699Z [36;1m# The scripts use Pixel 6 coordinates (1080x2400), so set that size.[0m
+2026-12-18T21:01:12.0841182Z [36;1madb -s "$serial" shell wm size 1080x2400[0m
+2026-12-18T21:01:12.0841574Z [36;1madb -s "$serial" shell wm density 420[0m
+2026-12-18T21:01:12.0842022Z [36;1madb -s "$serial" shell input keyevent KEYCODE_WAKEUP || true[0m
+2026-12-18T21:01:12.0842497Z [36;1madb -s "$serial" shell wm dismiss-keyguard || true[0m
+2026-12-18T21:01:12.0842931Z [36;1madb -s "$serial" shell input keyevent 82 || true[0m
+2026-12-18T21:01:12.0843320Z [36;1madb -s "$serial" shell wm size[0m
+2026-12-18T21:01:12.0843672Z [36;1madb -s "$serial" shell wm density[0m
+2026-12-18T21:01:12.0844002Z [36;1mset +e[0m
+2026-12-18T21:01:12.0844284Z [36;1mbash tools/ci-emulator-check.sh[0m
+2026-12-18T21:01:12.0844625Z [36;1mcode=$?[0m
+2026-12-18T21:01:12.0844886Z [36;1mset -e[0m
+2026-12-18T21:01:12.0845158Z [36;1mecho "check exit code: $code"[0m
+2026-12-18T21:01:12.0845495Z [36;1mexit $code[0m
+2026-12-18T21:01:12.0881934Z shell: /usr/bin/bash -e {0}
+2026-12-18T21:01:12.0882249Z env:
+2026-12-18T21:01:12.0882621Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:01:12.0883190Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:01:12.0883678Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T21:01:12.0884061Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T21:01:12.0884416Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T21:01:12.0884780Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T21:01:12.0885297Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T21:01:12.0885850Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T21:01:12.0886242Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T21:01:12.0886965Z   LIM_API_KEY: ***
+2026-12-18T21:01:12.0887249Z   CI_PART: walk
+2026-12-18T21:01:12.0887509Z ##[endgroup]
+2026-12-18T21:01:14.2647728Z {
+2026-12-18T21:01:14.2648720Z   "metadata": {
+2026-12-18T21:01:14.2649251Z     "createdAt": "2026-12-18T21:01:12Z",
+2026-12-18T21:01:14.2649870Z     "displayName": "ascii-wall-ci-walk",
+2026-12-18T21:01:14.2650722Z     "id": "android_usea_01ma5fay8tfptv6p9fp1yjy1nk",
+2026-12-18T21:01:14.2651323Z     "name": "users/user_01ma3cjr72fw4vzz6c6njfcppm/android_usea_01ma5fay8tfptv6p9fp1yjy1nk",
+2026-12-18T21:01:14.2651903Z     "organizationId": "org_01ma3cjr7bfw4van9nd2v31t8d"
+2026-12-18T21:01:14.2652269Z   },
+2026-12-18T21:01:14.2652507Z   "spec": {
+2026-12-18T21:01:14.2652765Z     "hardTimeout": "45m0s",
+2026-12-18T21:01:14.2653082Z     "inactivityTimeout": "3m0s",
+2026-12-18T21:01:14.2653400Z     "region": "us-east1",
+2026-12-18T21:01:14.2653679Z     "role": {
+2026-12-18T21:01:14.2653937Z       "permissions": []
+2026-12-18T21:01:14.2654216Z     }
+2026-12-18T21:01:14.2654448Z   },
+2026-12-18T21:01:14.2654693Z   "status": {
+2026-12-18T21:01:14.2655618Z     "adbWebSocketUrl": "wss://instances.us-east1.limrun.net/v1/organizations/org_01ma3cjr7bfw4van9nd2v31t8d/android.limrun.com/v1/instances/android_usea_01ma5fay8tfptv6p9fp1yjy1nk/adbWebSocket",
+2026-12-18T21:01:14.2656748Z     "apiUrl": "https://instances.us-east1.limrun.net/v1/android_usea_01ma5fay8tfptv6p9fp1yjy1nk/api",
+2026-12-18T21:01:14.2657875Z     "endpointWebSocketUrl": "wss://instances.us-east1.limrun.net/v1/organizations/org_01ma3cjr7bfw4van9nd2v31t8d/android.limrun.com/v1/instances/android_usea_01ma5fay8tfptv6p9fp1yjy1nk/endpointWebSocket",
+2026-12-18T21:01:14.2659333Z     "mcpUrl": "https://instances.us-east1.limrun.net/v1/android_usea_01ma5fay8tfptv6p9fp1yjy1nk/mcp",
+2026-12-18T21:01:14.2660071Z     "state": "ready",
+2026-12-18T21:01:14.2661051Z     "streamToken": "lim_st_eyJhbGciOiJFZERTQSIsImRsZyI6ImV5SnphV2R1WlhJaU9pSnpkSE11ZFhObFlTSXNJbXRsZVNJNkl
+2026-12-18T21:01:14.2868230Z instance: android_usea_01ma5fay8tfptv6p9fp1yjy1nk
+2026-12-18T21:01:15.5760489Z Tunnel started on 127.0.0.1:44647 in the background. Stop it with kill 3902.
+2026-12-18T21:01:15.5944748Z serial: 127.0.0.1:44647
+2026-12-18T21:01:15.5964027Z List of devices attached
+2026-12-18T21:01:15.5964543Z 127.0.0.1:44423	device
+2026-12-18T21:01:15.5964969Z 127.0.0.1:44647	device
+2026-12-18T21:01:15.5965153Z 
+2026-12-18T21:01:15.6413277Z boot_completed=1
+2026-12-18T21:01:15.7091722Z 35
+2026-12-18T21:01:16.1962586Z Physical size: 720x1616
+2026-12-18T21:01:16.1963597Z Override size: 1080x2400
+2026-12-18T21:01:16.2652002Z Physical density: 280
+2026-12-18T21:01:16.2652963Z Override density: 420
+2026-12-18T21:01:16.2750631Z walkthrough part: walk
+2026-12-18T21:01:16.2777590Z installing the release APK: app/build/outputs/apk/release/app-release.apk
+2026-12-18T21:01:16.8710135Z Performing Streamed Install
+2026-12-18T21:01:16.8710610Z Success
+2026-12-18T21:01:16.9417109Z installed package:     versionName=2.0.0
+2026-12-18T21:01:17.0117748Z package flags:     pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+2026-12-18T21:01:17.0135937Z release APK v2.0.0 installed (not debuggable)
+2026-12-18T21:01:18.1963982Z Broadcasting: Intent { act=android.intent.action.CLOSE_SYSTEM_DIALOGS flg=0x400000 }
+2026-12-18T21:01:18.1964799Z Broadcast completed: result=0
+2026-12-18T21:01:20.4684849Z --- starting the app ---
+2026-12-18T21:01:20.5164845Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity }
+2026-12-18T21:01:20.5863833Z focus after start:   mCurrentFocus=null
+2026-12-18T21:01:20.5864809Z   ResumedActivity: ActivityRecord{20370701 u0 com.ash.asciiwall/.MainActivity t8}
+2026-12-18T21:01:30.6492679Z focus before screenshot:   mCurrentFocus=null
+2026-12-18T21:01:30.6493724Z     topResumedActivity=ActivityRecord{20370701 u0 com.ash.asciiwall/.MainActivity t8}
+2026-12-18T21:01:30.6494713Z The app window is in front.
+2026-12-18T21:01:32.6295664Z --- screenshot ---
+2026-12-18T21:01:32.6334951Z -rw-r--r-- 1 runner runner 883158 Dec 18 21:01 ci-output/screen.png
+2026-12-18T21:01:34.2312028Z size        1080x2400
+2026-12-18T21:01:34.2312532Z mean        31.61  (need >= 6.0)
+2026-12-18T21:01:34.2312989Z lit share   0.1345  (need >= 0.0050)
+2026-12-18T21:01:34.2316381Z brightest   255  (need >= 120)
+2026-12-18T21:01:34.2316993Z levels      62
+2026-12-18T21:01:34.2317663Z OK: the screenshot shows the app and its picture
+2026-12-18T21:01:34.2340864Z --- walkthrough ---
+2026-12-18T21:01:34.2834513Z === P4 onboarding: first launch shows three pages ===
+2026-12-18T21:01:34.8323998Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity (has extras) }
+2026-12-18T21:01:39.9482451Z saved ci-output/step57-onboarding-1.png (883158 bytes)
+2026-12-18T21:01:41.0129678Z tap Next onboarding page at (540, 2200)
+2026-12-18T21:01:45.4668663Z saved ci-output/step58-onboarding-2.png (432135 bytes)
+2026-12-18T21:01:46.5513503Z tap Next onboarding page at (540, 2200)
+2026-12-18T21:01:51.7463532Z saved ci-output/step59-onboarding-3.png (722387 bytes)
+2026-12-18T21:01:52.8356439Z tap Start onboarding at (540, 2200)
+2026-12-18T21:01:54.4206344Z onboarding finished on Home
+2026-12-18T21:01:54.8414620Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity (has extras) }
+2026-12-18T21:01:58.3620929Z second launch: no onboarding
+2026-12-18T21:01:58.8332658Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity (has extras) }
+2026-12-18T21:02:01.2615986Z first launch: choosing a sample
+2026-12-18T21:02:01.2616451Z tap Start with a sample at (540, 951)
+2026-12-18T21:02:04.2503998Z saved ci-output/step1-home.png (830960 bytes)
+2026-12-18T21:02:05.2694332Z tap Library at (417, 2221)
+2026-12-18T21:02:06.6586658Z on the Library screen
+2026-12-18T21:02:07.7369653Z saved ci-output/step2-library.png (564158 bytes)
+2026-12-18T21:02:08.7457737Z long press on the built-in sample (286, 962)
+2026-12-18T21:02:11.2892359Z saved ci-output/step3-sheet-builtin.png (271385 bytes)
+2026-12-18T21:02:12.3057629Z tap Close at (964, 1437)
+2026-12-18T21:02:16.7057447Z tap Studio at (661, 2221)
+2026-12-18T21:02:18.0938331Z on the Studio screen
+2026-12-18T21:02:20.9654996Z saved ci-output/step4-studio.png (436015 bytes)
+2026-12-18T21:02:20.9655640Z --- style steps, preview still: the strict check ---
+2026-12-18T21:02:24.6734335Z tap Fit FILL at (250, 1957)
+2026-12-18T21:02:26.0630553Z selected: Fit FILL
+2026-12-18T21:02:27.5004614Z saved ci-output/step5-fit-fill.png (437140 bytes)
+2026-12-18T21:02:28.5172616Z tap Fit FIT at (539, 1957)
+2026-12-18T21:02:29.9472175Z selected: Fit FIT
+2026-12-18T21:02:30.6860158Z saved ci-output/step6-fit-fit.png (188242 bytes)
+2026-12-18T21:02:31.8203320Z tap Fit TOP at (829, 1957)
+2026-12-18T21:02:33.2379603Z selected: Fit TOP
+2026-12-18T21:02:34.0956975Z saved ci-output/step7-fit-top.png (198488 bytes)
+2026-12-18T21:02:35.1891231Z glyph row not on screen, scrolling the sheet up
+2026-12-18T21:02:38.9571003Z tap Glyphs ASCII at (138, 1951)
+2026-12-18T21:02:40.5825267Z selected: Glyphs ASCII
+2026-12-18T21:02:41.3034273Z saved ci-output/step8-ramp-ascii.png (189825 bytes)
+2026-12-18T21:02:42.3306903Z tap Glyphs TECHNICAL at (293, 1951)
+2026-12-18T21:02:43.7217778Z selected: Glyphs TECHNICAL
+2026-12-18T21:02:44.4743934Z saved ci-output/step9-ramp-technical.png (206839 bytes)
+2026-12-18T21:02:45.5019606Z tap Glyphs BLOCKS at (468, 1951)
+2026-12-18T21:02:46.8876646Z selected: Glyphs BLOCKS
+2026-12-18T21:02:47.6756364Z saved ci-output/step10-ramp-blocks.png (226149 bytes)
+2026-12-18T21:02:48.7087655Z tap Glyphs DOTS at (595, 1951)
+2026-12-18T21:02:50.1475978Z selected: Glyphs DOTS
+2026-12-18T21:02:50.8463914Z saved ci-output/step11-ramp-dots.png (181327 bytes)
+2026-12-18T21:02:51.8883683Z tap Glyphs BRAILLE at (724, 1951)
+2026-12-18T21:02:53.5276144Z selected: Glyphs BRAILLE
+2026-12-18T21:02:54.2178184Z saved ci-output/step12-ramp-braille.png (179756 bytes)
+2026-12-18T21:03:03.5264117Z tap Show Effect at (865, 1044)
+2026-12-18T21:03:20.7203074Z effects at start: scanlines on, glow on, vignette off
+2026-12-18T21:03:21.7381310Z tap Scanlines Off at (323, 1272)
+2026-12-18T21:03:23.1776862Z selected: Scanlines Off
+2026-12-18T21:03:25.3668968Z tap Glow Off at (323, 1704)
+2026-12-18T21:03:26.7526212Z selected: Glow Off
+2026-12-18T21:03:27.1238670Z saved ci-output/step13-effect-off.png (156643 bytes)
+2026-12-18T21:03:28.1649394Z tap Scanlines On at (757, 1272)
+2026-12-18T21:03:29.6012049Z selected: Scanlines On
+2026-12-18T21:03:31.6207592Z drag Scanlines strength slider from 391 to 940
+2026-12-18T21:03:33.0065974Z drag Scanlines strength slider from 391 to 940
+2026-12-18T21:03:34.3956234Z drag Scanlines strength slider from 391 to 940
+2026-12-18T21:03:36.4405203Z saved ci-output/step14-scanlines.png (161420 bytes)
+2026-12-18T21:03:37.4868653Z tap Glow On at (757, 1704)
+2026-12-18T21:03:39.1336890Z selected: Glow On
+2026-12-18T21:03:40.2913939Z drag Glow strength slider from 391 to 940
+2026-12-18T21:03:41.6729458Z drag Glow strength slider from 391 to 940
+2026-12-18T21:03:43.0599864Z drag Glow strength slider from 391 to 940
+2026-12-18T21:03:45.1971399Z saved ci-output/step15-glow.png (186322 bytes)
+2026-12-18T21:03:54.2948397Z tap Vignette On at (757, 1678)
+2026-12-18T21:03:55.7544427Z selected: Vignette On
+2026-12-18T21:03:56.7843282Z drag Vignette strength slider from 391 to 940
+2026-12-18T21:03:58.1561202Z drag Vignette strength slider from 391 to 940
+2026-12-18T21:03:59.5389508Z drag Vignette strength slider from 391 to 940
+2026-12-18T21:04:01.6274573Z saved ci-output/step16-vignette.png (190482 bytes)
+2026-12-18T21:04:33.0210211Z effects at end: scanlines ?, glow on, vignette on
+2026-12-18T21:04:33.0210925Z preview check: fit FIT
+2026-12-18T21:04:35.1721456Z   preview crop 940x560, tolerance 10, changed 82384 pixels, share 0.1565
+2026-12-18T21:04:35.1722043Z   OK: the preview changed
+2026-12-18T21:04:35.1722369Z preview check: fit TOP
+2026-12-18T21:04:37.3346846Z   preview crop 940x560, tolerance 10, changed 19323 pixels, share 0.0367
+2026-12-18T21:04:37.3347536Z   OK: the preview changed
+2026-12-18T21:04:37.3347879Z preview check: glyphs ASCII
+2026-12-18T21:04:39.5099210Z   preview crop 940x560, tolerance 10, changed 9874 pixels, share 0.0188
+2026-12-18T21:04:39.5099907Z   OK: the preview changed
+2026-12-18T21:04:39.5100251Z preview check: glyphs TECHNICAL
+2026-12-18T21:04:41.7127315Z   preview crop 940x560, tolerance 10, changed 9806 pixels, share 0.0186
+2026-12-18T21:04:41.7128073Z   OK: the preview changed
+2026-12-18T21:04:41.7128812Z preview check: glyphs BLOCKS
+2026-12-18T21:04:43.8452386Z   preview crop 940x560, tolerance 10, changed 24985 pixels, share 0.0475
+2026-12-18T21:04:43.8453201Z   OK: the preview changed
+2026-12-18T21:04:43.8453742Z preview check: glyphs DOTS
+2026-12-18T21:04:46.1190465Z   preview crop 940x560, tolerance 10, changed 23012 pixels, share 0.0437
+2026-12-18T21:04:46.1191080Z   OK: the preview changed
+2026-12-18T21:04:46.1191422Z preview check: glyphs BRAILLE
+2026-12-18T21:04:48.2880697Z   preview crop 940x560, tolerance 10, changed 8010 pixels, share 0.0152
+2026-12-18T21:04:48.2881522Z   OK: the preview changed
+2026-12-18T21:04:48.2882036Z preview check: scanlines
+2026-12-18T21:04:50.3486060Z   preview crop 940x560, lit pixels 10537, tolerance 5, changed 2084, share 0.1978
+2026-12-18T21:04:50.3486961Z   OK: the effect reached the lit pixels
+2026-12-18T21:04:50.3487541Z preview check: glow
+2026-12-18T21:04:52.4601905Z   preview crop 940x560, lit pixels 10503, tolerance 5, changed 2413, share 0.2297
+2026-12-18T21:04:52.4602797Z   OK: the effect reached the lit pixels
+2026-12-18T21:04:52.4603417Z preview check: vignette
+2026-12-18T21:04:54.6375975Z   preview crop 940x560, lit ring 9674 mean drop 4.87 changed 1309, lit middle 2719 mean drop 0.46 changed 19
+2026-12-18T21:04:54.6376937Z   OK: the vignette darkened the ring and left the middle alone
+2026-12-18T21:04:54.6377625Z --- put the effects back to the start state ---
+2026-12-18T21:04:55.6492294Z already Scanlines On
+2026-12-18T21:04:56.6620480Z already Glow On
+2026-12-18T21:05:06.0794112Z tap Vignette Off at (323, 1678)
+2026-12-18T21:05:07.4724585Z selected: Vignette Off
+2026-12-18T21:05:07.4725126Z restored Vignette Off
+2026-12-18T21:05:32.0370419Z effects before the live replay: scanlines on, glow on, vignette off
+2026-12-18T21:05:32.0371436Z --- the Studio tab: to Library and back ---
+2026-12-18T21:05:33.0597175Z tap Library at (417, 2221)
+2026-12-18T21:05:34.4373686Z on the Library screen
+2026-12-18T21:05:35.4503109Z tap Studio at (661, 2221)
+2026-12-18T21:05:36.8322671Z on the Studio screen
+2026-12-18T21:05:36.8323689Z the Studio tab opened the sheet with its pill row
+2026-12-18T21:05:48.3325690Z tap Save preset at (859, 2064)
+2026-12-18T21:05:51.2033029Z tap Preset name at (540, 2003)
+2026-12-18T21:05:54.1720485Z the preset name field reads LOOK1
+2026-12-18T21:05:54.6003841Z saved ci-output/step17-name-preset.png (152605 bytes)
+2026-12-18T21:05:55.7324570Z tap Confirm save preset at (540, 2179)
+2026-12-18T21:05:57.1422572Z the save sheet closed
+2026-12-18T21:05:59.2363924Z tap Show Style at (214, 1044)
+2026-12-18T21:06:03.7979855Z the preset keeps Fit TOP
+2026-12-18T21:06:04.8148961Z tap Fit FILL at (250, 1957)
+2026-12-18T21:06:06.2041617Z selected: Fit FILL
+2026-12-18T21:06:06.8912738Z saved ci-output/step18-fit-away-from-preset.png (327540 bytes)
+2026-12-18T21:06:07.9330967Z tap Library at (417, 2221)
+2026-12-18T21:06:09.3163176Z on the Library screen
+2026-12-18T21:06:10.3444705Z tap Show Presets at (778, 426)
+2026-12-18T21:06:12.1732728Z saved ci-output/step19-library-presets.png (188648 bytes)
+2026-12-18T21:06:13.1989493Z tap Library at (417, 2221)
+2026-12-18T21:06:14.5864224Z on the Library screen
+2026-12-18T21:06:16.6097151Z tap LOOK1 at (540, 1413)
+2026-12-18T21:06:17.9985023Z tap Studio at (661, 2221)
+2026-12-18T21:06:19.3914962Z on the Studio screen
+2026-12-18T21:06:20.7844295Z saved ci-output/step20-preset-applied.png (181051 bytes)
+2026-12-18T21:06:22.8876743Z   preview crop 940x560, tolerance 10, changed 60172 pixels, share 0.1143
+2026-12-18T21:06:22.8877270Z   OK: the preview changed
+2026-12-18T21:06:23.9090292Z tap Undo at (805, 257)
+2026-12-18T21:06:25.2943527Z undo label: Undo
+2026-12-18T21:06:25.9253042Z saved ci-output/step21-undo.png (326345 bytes)
+2026-12-18T21:06:26.9561966Z tap Redo at (953, 257)
+2026-12-18T21:06:28.3473960Z redo label: Redo
+2026-12-18T21:06:28.7599653Z saved ci-output/step22-redo.png (182967 bytes)
+2026-12-18T21:06:30.8025800Z tap Sheet handle at (540, 949)
+2026-12-18T21:06:32.1845951Z preview caption moved from y=817 to y=1679 when folded
+2026-12-18T21:06:33.2654276Z saved ci-output/step23-sheet-collapsed.png (557760 bytes)
+2026-12-18T21:06:34.2825986Z tap Sheet handle at (540, 1811)
+2026-12-18T21:06:35.7028114Z preview caption moved back to y=817
+2026-12-18T21:06:36.0898826Z saved ci-output/step24-sheet-expanded.png (182088 bytes)
+2026-12-18T21:06:37.1244514Z tap Settings at (905, 2221)
+2026-12-18T21:06:38.5175109Z on the Settings screen
+2026-12-18T21:06:38.9028934Z saved ci-output/step25-settings.png (172217 bytes)
+2026-12-18T21:06:38.9029630Z --- open the sheet at its top for the live replay ---
+2026-12-18T21:06:39.9281853Z tap Studio at (661, 2221)
+2026-12-18T21:06:41.3031462Z on the Studio screen
+2026-12-18T21:06:49.3367294Z --- the same steps with the preview live ---
+2026-12-18T21:06:49.7458043Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity }
+2026-12-18T21:06:53.8357564Z video: tap the Home tab at (174, 2221)
+2026-12-18T21:07:00.4600974Z saved ci-output/step26-fit-fill.png (324372 bytes)
+2026-12-18T21:07:01.7849828Z saved ci-output/step27-fit-fit.png (176073 bytes)
+2026-12-18T21:07:03.8830233Z   preview crop 940x560, tolerance 10, changed 57904 pixels, share 0.1100
+2026-12-18T21:07:03.8830907Z   OK: the preview changed
+2026-12-18T21:07:05.1844163Z saved ci-output/step28-fit-top.png (178102 bytes)
+2026-12-18T21:07:07.3186404Z   preview crop 940x560, tolerance 10, changed 14192 pixels, share 0.0270
+2026-12-18T21:07:07.3186990Z   OK: the preview changed
+2026-12-18T21:07:10.8214267Z saved ci-output/step29-ramp-ascii.png (194173 bytes)
+2026-12-18T21:07:12.9905088Z   preview crop 940x560, tolerance 10, changed 10917 pixels, share 0.0207
+2026-12-18T21:07:12.9905687Z   OK: the preview changed
+2026-12-18T21:07:14.4157259Z saved ci-output/step30-ramp-technical.png (217284 bytes)
+2026-12-18T21:07:16.6286876Z   preview crop 940x560, tolerance 10, changed 12505 pixels, share 0.0238
+2026-12-18T21:07:16.6287815Z   OK: the preview changed
+2026-12-18T21:07:18.0308111Z saved ci-output/step31-ramp-blocks.png (231104 bytes)
+2026-12-18T21:07:20.2026724Z   preview crop 940x560, tolerance 10, changed 28185 pixels, share 0.0535
+2026-12-18T21:07:20.2027569Z   OK: the preview changed
+2026-12-18T21:07:21.5320237Z saved ci-output/step32-ramp-dots.png (185870 bytes)
+2026-12-18T21:07:23.7570311Z   preview crop 940x560, tolerance 10, changed 24642 pixels, share 0.0468
+2026-12-18T21:07:23.7570888Z   OK: the preview changed
+2026-12-18T21:07:25.0905348Z saved ci-output/step33-ramp-braille.png (186472 bytes)
+2026-12-18T21:07:27.2717343Z   preview crop 940x560, tolerance 10, changed 10155 pixels, share 0.0193
+2026-12-18T21:07:27.2718310Z   OK: the preview changed
+2026-12-18T21:07:47.5997156Z saved ci-output/step34-effect-off.png (156662 bytes)
+2026-12-18T21:07:55.5540072Z saved ci-output/step35-scanlines.png (161193 bytes)
+2026-12-18T21:07:57.6365211Z   preview crop 940x560, lit pixels 10462, tolerance 5, changed 1958, share 0.1872
+2026-12-18T21:07:57.6365816Z   OK: the effect reached the lit pixels
+2026-12-18T21:08:05.4552847Z saved ci-output/step36-glow.png (186732 bytes)
+2026-12-18T21:08:07.5533045Z   preview crop 940x560, lit pixels 10397, tolerance 5, changed 2331, share 0.2242
+2026-12-18T21:08:07.5533657Z   OK: the effect reached the lit pixels
+2026-12-18T21:08:19.7144516Z saved ci-output/step37-vignette.png (191804 bytes)
+2026-12-18T21:08:21.8792271Z   preview crop 940x560, lit ring 9741 mean drop 5.14 changed 1302, lit middle 2718 mean drop 0.00 changed 0
+2026-12-18T21:08:21.8793062Z   OK: the vignette darkened the ring and left the middle alone
+2026-12-18T21:08:41.5257752Z preview frame rate on the emulator: 29.3 fps (cap 30), 62 samples
+2026-12-18T21:08:41.9576832Z Starting: Intent { cmp=com.ash.asciiwall/.MainActivity }
+2026-12-18T21:08:49.0880514Z video: to Home
+2026-12-18T21:08:49.0880980Z video: tap the Home tab at (174, 2221)
+2026-12-18T21:08:50.6395610Z video: to the Studio
+2026-12-18T21:08:50.6396115Z video: tap the Studio tab at (661, 2221)
+2026-12-18T21:08:52.6928387Z video: effect group
+2026-12-18T21:08:52.6929268Z video: tap the Show Effect pill at (865, 1044)
+2026-12-18T21:08:54.2469766Z video: scanlines off and on
+2026-12-18T21:08:54.2470677Z video: tap the Scanlines switch at (323, 1272)
+2026-12-18T21:08:56.2985437Z video: tap the Scanlines switch at (323, 1272)
+2026-12-18T21:08:58.3542939Z video: fold the sheet, then open it
+2026-12-18T21:08:58.3543753Z video: tap the sheet handle at (540, 949)
+2026-12-18T21:09:00.4062606Z video: tap the sheet handle at (540, 949)
+2026-12-18T21:09:02.4599153Z video: back Home
+2026-12-18T21:09:02.4599609Z video: tap the Home tab at (174, 2221)
+2026-12-18T21:09:08.7233943Z video seconds: 15.027233
+2026-12-18T21:09:09.0611667Z saved ci-output/motion-frame1.png (682846 bytes)
+2026-12-18T21:09:09.4781666Z saved ci-output/motion-frame2.png (298163 bytes)
+2026-12-18T21:09:09.6729885Z saved ci-output/motion-frame3.png (245756 bytes)
+2026-12-18T21:09:10.9437981Z saved ci-output/step38-home-after.png (619671 bytes)
+2026-12-18T21:09:10.9439048Z walk part done, 38 steps
+2026-12-18T21:09:10.9556451Z step pictures: 41
+2026-12-18T21:09:10.9557369Z --- ci-output/step1-home.png ---
+2026-12-18T21:09:12.2527523Z size        1080x2400
+2026-12-18T21:09:12.2528134Z mean        28.94  (need >= 6.0)
+2026-12-18T21:09:12.2528834Z lit share   0.1243  (need >= 0.0050)
+2026-12-18T21:09:12.2529248Z brightest   255  (need >= 120)
+2026-12-18T21:09:12.2529709Z levels      64
+2026-12-18T21:09:12.2530149Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:12.2555354Z --- ci-output/step10-ramp-blocks.png ---
+2026-12-18T21:09:13.3454027Z size        1080x2400
+2026-12-18T21:09:13.3458107Z mean        25.12  (need >= 6.0)
+2026-12-18T21:09:13.3458965Z lit share   0.0768  (need >= 0.0050)
+2026-12-18T21:09:13.3459555Z brightest   255  (need >= 120)
+2026-12-18T21:09:13.3460246Z levels      64
+2026-12-18T21:09:13.3460935Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:13.3482480Z --- ci-output/step11-ramp-dots.png ---
+2026-12-18T21:09:14.4517574Z size        1080x2400
+2026-12-18T21:09:14.4518069Z mean        24.26  (need >= 6.0)
+2026-12-18T21:09:14.4518853Z lit share   0.0705  (need >= 0.0050)
+2026-12-18T21:09:14.4519688Z brightest   255  (need >= 120)
+2026-12-18T21:09:14.4520059Z levels      64
+2026-12-18T21:09:14.4520420Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:14.4546863Z --- ci-output/step12-ramp-braille.png ---
+2026-12-18T21:09:15.5530620Z size        1080x2400
+2026-12-18T21:09:15.5531196Z mean        24.39  (need >= 6.0)
+2026-12-18T21:09:15.5531737Z lit share   0.0712  (need >= 0.0050)
+2026-12-18T21:09:15.5532349Z brightest   255  (need >= 120)
+2026-12-18T21:09:15.5532834Z levels      64
+2026-12-18T21:09:15.5533319Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:15.5559759Z --- ci-output/step13-effect-off.png ---
+2026-12-18T21:09:16.5383127Z size        1080x2400
+2026-12-18T21:09:16.5383582Z mean        20.96  (need >= 6.0)
+2026-12-18T21:09:16.5384057Z lit share   0.0537  (need >= 0.0050)
+2026-12-18T21:09:16.5384489Z brightest   255  (need >= 120)
+2026-12-18T21:09:16.5384879Z levels      64
+2026-12-18T21:09:16.5385285Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:16.5411518Z --- ci-output/step14-scanlines.png ---
+2026-12-18T21:09:17.5826252Z size        1080x2400
+2026-12-18T21:09:17.5826709Z mean        21.62  (need >= 6.0)
+2026-12-18T21:09:17.5827185Z lit share   0.0553  (need >= 0.0050)
+2026-12-18T21:09:17.5827578Z brightest   255  (need >= 120)
+2026-12-18T21:09:17.5828055Z levels      64
+2026-12-18T21:09:17.5828423Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:17.5854321Z --- ci-output/step15-glow.png ---
+2026-12-18T21:09:18.6409213Z size        1080x2400
+2026-12-18T21:09:18.6409696Z mean        22.44  (need >= 6.0)
+2026-12-18T21:09:18.6410158Z lit share   0.0577  (need >= 0.0050)
+2026-12-18T21:09:18.6410618Z brightest   255  (need >= 120)
+2026-12-18T21:09:18.6411034Z levels      64
+2026-12-18T21:09:18.6411484Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:18.6436998Z --- ci-output/step16-vignette.png ---
+2026-12-18T21:09:19.7202147Z size        1080x2400
+2026-12-18T21:09:19.7202629Z mean        22.19  (need >= 6.0)
+2026-12-18T21:09:19.7203071Z lit share   0.0576  (need >= 0.0050)
+2026-12-18T21:09:19.7203509Z brightest   255  (need >= 120)
+2026-12-18T21:09:19.7203920Z levels      63
+2026-12-18T21:09:19.7204332Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:19.7231452Z --- ci-output/step17-name-preset.png ---
+2026-12-18T21:09:20.7934586Z size        1080x2400
+2026-12-18T21:09:20.7935003Z mean        95.22  (need >= 6.0)
+2026-12-18T21:09:20.7935409Z lit share   0.3894  (need >= 0.0050)
+2026-12-18T21:09:20.7935809Z brightest   255  (need >= 120)
+2026-12-18T21:09:20.7936176Z levels      64
+2026-12-18T21:09:20.7936539Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:20.7963306Z --- ci-output/step18-fit-away-from-preset.png ---
+2026-12-18T21:09:21.8394425Z size        1080x2400
+2026-12-18T21:09:21.8395010Z mean        25.54  (need >= 6.0)
+2026-12-18T21:09:21.8395555Z lit share   0.0809  (need >= 0.0050)
+2026-12-18T21:09:21.8396087Z brightest   255  (need >= 120)
+2026-12-18T21:09:21.8396600Z levels      63
+2026-12-18T21:09:21.8397108Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:21.8424322Z --- ci-output/step19-library-presets.png ---
+2026-12-18T21:09:22.8561751Z size        1080x2400
+2026-12-18T21:09:22.8562492Z mean        19.30  (need >= 6.0)
+2026-12-18T21:09:22.8563223Z lit share   0.0528  (need >= 0.0050)
+2026-12-18T21:09:22.8563978Z brightest   255  (need >= 120)
+2026-12-18T21:09:22.8564660Z levels      62
+2026-12-18T21:09:22.8565337Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:22.8589991Z --- ci-output/step2-library.png ---
+2026-12-18T21:09:23.9846765Z size        1080x2400
+2026-12-18T21:09:23.9847510Z mean        21.70  (need >= 6.0)
+2026-12-18T21:09:23.9848104Z lit share   0.0749  (need >= 0.0050)
+2026-12-18T21:09:23.9849354Z brightest   255  (need >= 120)
+2026-12-18T21:09:23.9849809Z levels      64
+2026-12-18T21:09:23.9850253Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:23.9876244Z --- ci-output/step20-preset-applied.png ---
+2026-12-18T21:09:25.0707207Z size        1080x2400
+2026-12-18T21:09:25.0707950Z mean        24.33  (need >= 6.0)
+2026-12-18T21:09:25.0708804Z lit share   0.0701  (need >= 0.0050)
+2026-12-18T21:09:25.0709329Z brightest   255  (need >= 120)
+2026-12-18T21:09:25.0709790Z levels      63
+2026-12-18T21:09:25.0710235Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:25.0735439Z --- ci-output/step21-undo.png ---
+2026-12-18T21:09:26.0792757Z size        1080x2400
+2026-12-18T21:09:26.0793703Z mean        25.56  (need >= 6.0)
+2026-12-18T21:09:26.0794466Z lit share   0.0809  (need >= 0.0050)
+2026-12-18T21:09:26.0795062Z brightest   255  (need >= 120)
+2026-12-18T21:09:26.0795575Z levels      63
+2026-12-18T21:09:26.0796069Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:26.0823641Z --- ci-output/step22-redo.png ---
+2026-12-18T21:09:27.1326779Z size        1080x2400
+2026-12-18T21:09:27.1327220Z mean        24.39  (need >= 6.0)
+2026-12-18T21:09:27.1327641Z lit share   0.0704  (need >= 0.0050)
+2026-12-18T21:09:27.1328048Z brightest   255  (need >= 120)
+2026-12-18T21:09:27.1328408Z levels      63
+2026-12-18T21:09:27.1329149Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:27.1356634Z --- ci-output/step23-sheet-collapsed.png ---
+2026-12-18T21:09:28.3237662Z size        1080x2400
+2026-12-18T21:09:28.3238234Z mean        18.62  (need >= 6.0)
+2026-12-18T21:09:28.3238993Z lit share   0.0721  (need >= 0.0050)
+2026-12-18T21:09:28.3239546Z brightest   255  (need >= 120)
+2026-12-18T21:09:28.3240031Z levels      62
+2026-12-18T21:09:28.3240548Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:28.3267420Z --- ci-output/step24-sheet-expanded.png ---
+2026-12-18T21:09:29.3992069Z size        1080x2400
+2026-12-18T21:09:29.3992792Z mean        24.39  (need >= 6.0)
+2026-12-18T21:09:29.3993579Z lit share   0.0705  (need >= 0.0050)
+2026-12-18T21:09:29.4004288Z brightest   255  (need >= 120)
+2026-12-18T21:09:29.4004849Z levels      63
+2026-12-18T21:09:29.4005361Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:29.4019918Z --- ci-output/step25-settings.png ---
+2026-12-18T21:09:30.4833561Z size        1080x2400
+2026-12-18T21:09:30.4834299Z mean        18.26  (need >= 6.0)
+2026-12-18T21:09:30.4834991Z lit share   0.0433  (need >= 0.0050)
+2026-12-18T21:09:30.4835691Z brightest   255  (need >= 120)
+2026-12-18T21:09:30.4836324Z levels      62
+2026-12-18T21:09:30.4836961Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:30.4861392Z --- ci-output/step26-fit-fill.png ---
+2026-12-18T21:09:31.5121002Z size        1080x2400
+2026-12-18T21:09:31.5121697Z mean        25.37  (need >= 6.0)
+2026-12-18T21:09:31.5122167Z lit share   0.0804  (need >= 0.0050)
+2026-12-18T21:09:31.5122605Z brightest   255  (need >= 120)
+2026-12-18T21:09:31.5123038Z levels      63
+2026-12-18T21:09:31.5123441Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:31.5148845Z --- ci-output/step27-fit-fit.png ---
+2026-12-18T21:09:32.5739828Z size        1080x2400
+2026-12-18T21:09:32.5740432Z mean        24.18  (need >= 6.0)
+2026-12-18T21:09:32.5740998Z lit share   0.0698  (need >= 0.0050)
+2026-12-18T21:09:32.5741570Z brightest   255  (need >= 120)
+2026-12-18T21:09:32.5742088Z levels      64
+2026-12-18T21:09:32.5742611Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:32.5768107Z --- ci-output/step28-fit-top.png ---
+2026-12-18T21:09:33.6522760Z size        1080x2400
+2026-12-18T21:09:33.6523497Z mean        24.16  (need >= 6.0)
+2026-12-18T21:09:33.6524007Z lit share   0.0696  (need >= 0.0050)
+2026-12-18T21:09:33.6524506Z brightest   255  (need >= 120)
+2026-12-18T21:09:33.6524968Z levels      64
+2026-12-18T21:09:33.6525437Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:33.6551380Z --- ci-output/step29-ramp-ascii.png ---
+2026-12-18T21:09:34.7365648Z size        1080x2400
+2026-12-18T21:09:34.7366100Z mean        24.31  (need >= 6.0)
+2026-12-18T21:09:34.7366535Z lit share   0.0716  (need >= 0.0050)
+2026-12-18T21:09:34.7367396Z brightest   255  (need >= 120)
+2026-12-18T21:09:34.7367796Z levels      64
+2026-12-18T21:09:34.7368179Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:34.7395076Z --- ci-output/step3-sheet-builtin.png ---
+2026-12-18T21:09:35.7844950Z size        1080x2400
+2026-12-18T21:09:35.7845525Z mean        27.69  (need >= 6.0)
+2026-12-18T21:09:35.7846108Z lit share   0.1040  (need >= 0.0050)
+2026-12-18T21:09:35.7846679Z brightest   255  (need >= 120)
+2026-12-18T21:09:35.7847177Z levels      63
+2026-12-18T21:09:35.7847660Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:35.7875456Z --- ci-output/step30-ramp-technical.png ---
+2026-12-18T21:09:36.8714298Z size        1080x2400
+2026-12-18T21:09:36.8714778Z mean        24.80  (need >= 6.0)
+2026-12-18T21:09:36.8715232Z lit share   0.0740  (need >= 0.0050)
+2026-12-18T21:09:36.8715735Z brightest   255  (need >= 120)
+2026-12-18T21:09:36.8716156Z levels      64
+2026-12-18T21:09:36.8716571Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:36.8742716Z --- ci-output/step31-ramp-blocks.png ---
+2026-12-18T21:09:37.9480807Z size        1080x2400
+2026-12-18T21:09:37.9481277Z mean        25.15  (need >= 6.0)
+2026-12-18T21:09:37.9481751Z lit share   0.0772  (need >= 0.0050)
+2026-12-18T21:09:37.9482206Z brightest   255  (need >= 120)
+2026-12-18T21:09:37.9482620Z levels      64
+2026-12-18T21:09:37.9483056Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:37.9511077Z --- ci-output/step32-ramp-dots.png ---
+2026-12-18T21:09:39.0617336Z size        1080x2400
+2026-12-18T21:09:39.0618059Z mean        24.24  (need >= 6.0)
+2026-12-18T21:09:39.0618972Z lit share   0.0708  (need >= 0.0050)
+2026-12-18T21:09:39.0619684Z brightest   255  (need >= 120)
+2026-12-18T21:09:39.0620360Z levels      64
+2026-12-18T21:09:39.0620921Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:39.0645533Z --- ci-output/step33-ramp-braille.png ---
+2026-12-18T21:09:40.1135195Z size        1080x2400
+2026-12-18T21:09:40.1135800Z mean        24.36  (need >= 6.0)
+2026-12-18T21:09:40.1136346Z lit share   0.0713  (need >= 0.0050)
+2026-12-18T21:09:40.1136986Z brightest   255  (need >= 120)
+2026-12-18T21:09:40.1137489Z levels      64
+2026-12-18T21:09:40.1138009Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:40.1165316Z --- ci-output/step34-effect-off.png ---
+2026-12-18T21:09:41.1203118Z size        1080x2400
+2026-12-18T21:09:41.1203877Z mean        21.21  (need >= 6.0)
+2026-12-18T21:09:41.1204568Z lit share   0.0574  (need >= 0.0050)
+2026-12-18T21:09:41.1205285Z brightest   255  (need >= 120)
+2026-12-18T21:09:41.1205926Z levels      64
+2026-12-18T21:09:41.1206566Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:41.1231704Z --- ci-output/step35-scanlines.png ---
+2026-12-18T21:09:42.1997596Z size        1080x2400
+2026-12-18T21:09:42.1998337Z mean        21.77  (need >= 6.0)
+2026-12-18T21:09:42.1999276Z lit share   0.0575  (need >= 0.0050)
+2026-12-18T21:09:42.1999746Z brightest   255  (need >= 120)
+2026-12-18T21:09:42.2000179Z levels      64
+2026-12-18T21:09:42.2000591Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:42.2027209Z --- ci-output/step36-glow.png ---
+2026-12-18T21:09:43.2514934Z size        1080x2400
+2026-12-18T21:09:43.2515594Z mean        22.46  (need >= 6.0)
+2026-12-18T21:09:43.2516200Z lit share   0.0578  (need >= 0.0050)
+2026-12-18T21:09:43.2516669Z brightest   255  (need >= 120)
+2026-12-18T21:09:43.2517095Z levels      63
+2026-12-18T21:09:43.2517517Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:43.2544494Z --- ci-output/step37-vignette.png ---
+2026-12-18T21:09:44.3026993Z size        1080x2400
+2026-12-18T21:09:44.3027437Z mean        22.20  (need >= 6.0)
+2026-12-18T21:09:44.3027846Z lit share   0.0577  (need >= 0.0050)
+2026-12-18T21:09:44.3028255Z brightest   255  (need >= 120)
+2026-12-18T21:09:44.3029632Z levels      63
+2026-12-18T21:09:44.3030034Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:44.3057279Z --- ci-output/step38-home-after.png ---
+2026-12-18T21:09:45.4621085Z size        1080x2400
+2026-12-18T21:09:45.4621688Z mean        25.34  (need >= 6.0)
+2026-12-18T21:09:45.4622239Z lit share   0.0987  (need >= 0.0050)
+2026-12-18T21:09:45.4622769Z brightest   255  (need >= 120)
+2026-12-18T21:09:45.4623249Z levels      64
+2026-12-18T21:09:45.4623759Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:45.4649313Z --- ci-output/step4-studio.png ---
+2026-12-18T21:09:46.5176683Z size        1080x2400
+2026-12-18T21:09:46.5177251Z mean        25.87  (need >= 6.0)
+2026-12-18T21:09:46.5177868Z lit share   0.0860  (need >= 0.0050)
+2026-12-18T21:09:46.5178649Z brightest   255  (need >= 120)
+2026-12-18T21:09:46.5179148Z levels      64
+2026-12-18T21:09:46.5179698Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:46.5207190Z --- ci-output/step5-fit-fill.png ---
+2026-12-18T21:09:47.5702648Z size        1080x2400
+2026-12-18T21:09:47.5703218Z mean        26.61  (need >= 6.0)
+2026-12-18T21:09:47.5703761Z lit share   0.0896  (need >= 0.0050)
+2026-12-18T21:09:47.5704414Z brightest   255  (need >= 120)
+2026-12-18T21:09:47.5704907Z levels      64
+2026-12-18T21:09:47.5705415Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:47.5731554Z --- ci-output/step57-onboarding-1.png ---
+2026-12-18T21:09:49.1820551Z size        1080x2400
+2026-12-18T21:09:49.1821130Z mean        31.61  (need >= 6.0)
+2026-12-18T21:09:49.1821674Z lit share   0.1345  (need >= 0.0050)
+2026-12-18T21:09:49.1822205Z brightest   255  (need >= 120)
+2026-12-18T21:09:49.1822699Z levels      62
+2026-12-18T21:09:49.1823199Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:49.1850287Z --- ci-output/step58-onboarding-2.png ---
+2026-12-18T21:09:50.8273383Z size        1080x2400
+2026-12-18T21:09:50.8274126Z mean        27.52  (need >= 6.0)
+2026-12-18T21:09:50.8274899Z lit share   0.0989  (need >= 0.0050)
+2026-12-18T21:09:50.8275657Z brightest   255  (need >= 120)
+2026-12-18T21:09:50.8276340Z levels      62
+2026-12-18T21:09:50.8277034Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:50.8302702Z --- ci-output/step59-onboarding-3.png ---
+2026-12-18T21:09:52.4176842Z size        1080x2400
+2026-12-18T21:09:52.4177749Z mean        32.13  (need >= 6.0)
+2026-12-18T21:09:52.4178660Z lit share   0.1317  (need >= 0.0050)
+2026-12-18T21:09:52.4179246Z brightest   255  (need >= 120)
+2026-12-18T21:09:52.4179761Z levels      62
+2026-12-18T21:09:52.4180267Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:52.4207085Z --- ci-output/step6-fit-fit.png ---
+2026-12-18T21:09:53.4949517Z size        1080x2400
+2026-12-18T21:09:53.4950244Z mean        24.49  (need >= 6.0)
+2026-12-18T21:09:53.4950715Z lit share   0.0711  (need >= 0.0050)
+2026-12-18T21:09:53.4951177Z brightest   255  (need >= 120)
+2026-12-18T21:09:53.4951607Z levels      64
+2026-12-18T21:09:53.4952054Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:53.4978952Z --- ci-output/step7-fit-top.png ---
+2026-12-18T21:09:54.5664303Z size        1080x2400
+2026-12-18T21:09:54.5664897Z mean        24.50  (need >= 6.0)
+2026-12-18T21:09:54.5665457Z lit share   0.0710  (need >= 0.0050)
+2026-12-18T21:09:54.5665987Z brightest   255  (need >= 120)
+2026-12-18T21:09:54.5666307Z levels      64
+2026-12-18T21:09:54.5666610Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:54.5694472Z --- ci-output/step8-ramp-ascii.png ---
+2026-12-18T21:09:55.6755330Z size        1080x2400
+2026-12-18T21:09:55.6755887Z mean        24.32  (need >= 6.0)
+2026-12-18T21:09:55.6756442Z lit share   0.0714  (need >= 0.0050)
+2026-12-18T21:09:55.6757035Z brightest   255  (need >= 120)
+2026-12-18T21:09:55.6757520Z levels      64
+2026-12-18T21:09:55.6758030Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:55.6784119Z --- ci-output/step9-ramp-technical.png ---
+2026-12-18T21:09:56.7572847Z size        1080x2400
+2026-12-18T21:09:56.7573436Z mean        24.84  (need >= 6.0)
+2026-12-18T21:09:56.7574060Z lit share   0.0739  (need >= 0.0050)
+2026-12-18T21:09:56.7574604Z brightest   255  (need >= 120)
+2026-12-18T21:09:56.7575582Z levels      64
+2026-12-18T21:09:56.7576111Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:58.1559645Z --- motion-frame1 ---
+2026-12-18T21:09:59.9857379Z size        1080x2400
+2026-12-18T21:09:59.9857946Z mean        23.54  (need >= 6.0)
+2026-12-18T21:09:59.9858725Z lit share   0.0972  (need >= 0.0050)
+2026-12-18T21:09:59.9859282Z brightest   255  (need >= 120)
+2026-12-18T21:09:59.9859846Z levels      64
+2026-12-18T21:09:59.9860339Z OK: the screenshot shows the app and its picture
+2026-12-18T21:09:59.9899078Z --- motion-frame2 ---
+2026-12-18T21:10:01.7883029Z size        1080x2400
+2026-12-18T21:10:01.7883609Z mean        21.10  (need >= 6.0)
+2026-12-18T21:10:01.7884148Z lit share   0.0577  (need >= 0.0050)
+2026-12-18T21:10:01.7884716Z brightest   255  (need >= 120)
+2026-12-18T21:10:01.7885253Z levels      64
+2026-12-18T21:10:01.7885741Z OK: the screenshot shows the app and its picture
+2026-12-18T21:10:01.7927391Z --- motion-frame3 ---
+2026-12-18T21:10:03.6003736Z size        1080x2400
+2026-12-18T21:10:03.6004325Z mean        20.58  (need >= 6.0)
+2026-12-18T21:10:03.6004969Z lit share   0.0576  (need >= 0.0050)
+2026-12-18T21:10:03.6005517Z brightest   255  (need >= 120)
+2026-12-18T21:10:03.6005997Z levels      64
+2026-12-18T21:10:03.6006504Z OK: the screenshot shows the app and its picture
+2026-12-18T21:10:04.9744134Z no FATAL EXCEPTION in logcat
+2026-12-18T21:10:04.9760695Z No instrumented tests in app/src/androidTest, skipping.
+2026-12-18T21:10:04.9763844Z check exit code: 0
+2026-12-18T21:10:04.9838248Z ##[group]Run id="android_usea_01ma5fay8tfptv6p9fp1yjy1nk"
+2026-12-18T21:10:04.9839022Z [36;1mid="android_usea_01ma5fay8tfptv6p9fp1yjy1nk"[0m
+2026-12-18T21:10:04.9839417Z [36;1mif [ -n "$id" ]; then[0m
+2026-12-18T21:10:04.9839767Z [36;1m  lim android delete "$id" || true[0m
+2026-12-18T21:10:04.9840120Z [36;1mfi[0m
+2026-12-18T21:10:04.9876218Z shell: /usr/bin/bash -e {0}
+2026-12-18T21:10:04.9876530Z env:
+2026-12-18T21:10:04.9876912Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:10:04.9877472Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:10:04.9877961Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T21:10:04.9878333Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T21:10:04.9878884Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T21:10:04.9879259Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T21:10:04.9879807Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T21:10:04.9880353Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T21:10:04.9880733Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T21:10:04.9881074Z   ANDROID_SERIAL: 127.0.0.1:44647
+2026-12-18T21:10:04.9881550Z   LIM_API_KEY: ***
+2026-12-18T21:10:04.9881855Z ##[endgroup]
+2026-12-18T21:10:05.7989657Z Deleted Android instance: android_usea_01ma5fay8tfptv6p9fp1yjy1nk
+2026-12-18T21:10:05.8554654Z ##[group]Run actions/upload-artifact@v4
+2026-12-18T21:10:05.8555045Z with:
+2026-12-18T21:10:05.8555315Z   name: ascii-wall-emulator-check
+2026-12-18T21:10:05.8555950Z   path: app/build/outputs/apk/release/app-release.apk
+ci-output/*.png
+ci-output/*.mp4
+ci-output/*.txt
+build.log
+test.log
+
+2026-12-18T21:10:05.8556572Z   if-no-files-found: warn
+2026-12-18T21:10:05.8556872Z   compression-level: 6
+2026-12-18T21:10:05.8557157Z   overwrite: false
+2026-12-18T21:10:05.8557462Z   include-hidden-files: false
+2026-12-18T21:10:05.8557758Z env:
+2026-12-18T21:10:05.8558124Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:10:05.8558862Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-18T21:10:05.8559352Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-18T21:10:05.8559912Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-18T21:10:05.8560281Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-18T21:10:05.8560677Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-18T21:10:05.8561185Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-18T21:10:05.8561950Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-18T21:10:05.8562355Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-18T21:10:05.8562703Z   ANDROID_SERIAL: 127.0.0.1:44647
+2026-12-18T21:10:05.8563012Z ##[endgroup]
+2026-12-18T21:10:06.0296165Z (node:5913) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T21:10:06.0297167Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T21:10:06.0498012Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-18T21:10:06.0501524Z The least common ancestor is /home/runner/work/ascii-wall/ascii-wall. This will be the root directory of the artifact
+2026-12-18T21:10:06.0502706Z With the provided path, there will be 53 files uploaded
+2026-12-18T21:10:06.0509411Z Artifact name is valid!
+2026-12-18T21:10:06.0510001Z Root directory input is valid!
+2026-12-18T21:10:06.3527956Z Beginning upload of artifact content to blob storage
+2026-12-18T21:10:06.7555485Z (node:5913) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-18T21:10:07.3107780Z Uploaded bytes 8388608
+2026-12-18T21:10:07.6378617Z Uploaded bytes 16777216
+2026-12-18T21:10:07.8195551Z Uploaded bytes 21044496
+2026-12-18T21:10:07.8692250Z Finished uploading artifact content to blob storage!
+2026-12-18T21:10:07.8693268Z SHA256 digest of uploaded artifact zip is afe4ffe8dc385cc1f687c7192fbdc87685fc839a6759a8c06f235564f0932cac
+2026-12-18T21:10:07.8695473Z Finalizing artifact upload
+2026-12-18T21:10:08.2161123Z Artifact ascii-wall-emulator-check.zip successfully finalized. Artifact ID 17266648032
+2026-12-18T21:10:08.2162309Z Artifact ascii-wall-emulator-check has been successfully uploaded! Final size is 21044496 bytes. Artifact ID is 17266648032
+2026-12-18T21:10:08.2168255Z Artifact download URL: https://github.com/akashthemagnificent-ux/ascii-wall/actions/runs/50387062386/artifacts/17266648032
+2026-12-18T21:10:08.2512010Z Post job cleanup.
+2026-12-18T21:10:08.5033377Z In post-action step
+2026-12-18T21:10:08.5048405Z ##[group]Stopping Gradle daemons
+2026-12-18T21:10:08.5049879Z Stopping Gradle daemons for /home/runner/.gradle/wrapper/dists/gradle-8.9-bin/90cnw93cvbtalezasaz0blq0a/gradle-8.9
+2026-12-18T21:10:08.5066566Z [command]/home/runner/.gradle/wrapper/dists/gradle-8.9-bin/90cnw93cvbtalezasaz0blq0a/gradle-8.9/bin/gradle --stop
+2026-12-18T21:10:09.1883717Z No Gradle daemons are running.
+2026-12-18T21:10:09.2020657Z ##[endgroup]
+2026-12-18T21:10:09.2048363Z ##[group]Provision Gradle >= 8.11
+2026-12-18T21:10:15.5027208Z Gradle version 9.9.4 is available at /usr/bin/gradle and >= 8.11. Not installing.
+2026-12-18T21:10:15.5028351Z ##[endgroup]
+2026-12-18T21:10:15.5031877Z ##[group]Executing Gradle to clean up caches
+2026-12-18T21:10:15.5032676Z Cleaning up caches last used before 1797627535979
+2026-12-18T21:10:15.5036096Z [command]/usr/bin/gradle -g /home/runner/.gradle -I init.gradle --info --no-daemon --no-scan --build-cache -DGITHUB_DEPENDENCY_GRAPH_ENABLED=false -DGRADLE_ACTIONS_SKIP_BUILD_RESULT_CAPTURE=true noop
+2026-12-18T21:10:15.9517328Z Initialized native services in: /home/runner/.gradle/native
+2026-12-18T21:10:15.9529953Z Initialized jansi services in: /home/runner/.gradle/native
+2026-12-18T21:10:16.0892006Z The current JVM process isn't compatible with build requirement. The maximum heap size is insufficient.
+2026-12-18T21:10:16.0892658Z 
+2026-12-18T21:10:16.3929749Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-12-18T21:10:16.3946176Z Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.9.4 Command: /usr/lib/jvm/temurin-17-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -XX:MaxMetaspaceSize=384m -XX:+HeapDumpOnOutOfMemoryError -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /usr/share/gradle-9.9.4/lib/gradle-daemon-main-9.9.4.jar -javaagent:/usr/share/gradle-9.9.4/lib/agents/gradle-instrumentation-agent-9.9.4.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.9.4
+2026-12-18T21:10:16.3954327Z Successfully started process 'Gradle build daemon'
+2026-12-18T21:10:22.8886335Z An attempt to start the daemon took 6.499 secs.
+2026-12-18T21:10:22.9887690Z The client will now receive all logging from the daemon (pid: 6051). The daemon log file: /home/runner/.gradle/daemon/9.9.4/daemon-6051.out.log
+2026-12-18T21:10:22.9888864Z Daemon will be stopped at the end of the build 
+2026-12-18T21:10:24.0881324Z Using 4 worker leases.
+2026-12-18T21:10:24.2883189Z Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=false, vintage=true}
+2026-12-18T21:10:25.2884819Z Received JVM installation metadata from '/usr/lib/jvm/temurin-17-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64, JAVA_VERSION=17.0.21.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=17.0.21.1+2, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=17.0.21.1+2, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+2026-12-18T21:10:25.8883009Z Watching the file system is configured to be enabled if available
+2026-12-18T21:10:25.8884441Z Now considering [/home/runner/work/_temp/dummy-cleanup-project] as hierarchies to watch
+2026-12-18T21:10:25.8885379Z File system watching is active
+2026-12-18T21:10:26.6882085Z Caching disabled for Groovy DSL script compilation (cp_init) because:
+2026-12-18T21:10:26.6883290Z   Build cache is disabled
+2026-12-18T21:10:26.6884113Z   Not worth caching.
+2026-12-18T21:10:26.6884832Z Compiling initialization script '/home/runner/work/_temp/dummy-cleanup-project/init.gradle' using SubsetScriptTransformer.
+2026-12-18T21:10:27.7881953Z Caching disabled for Groovy DSL script compilation (init) because:
+2026-12-18T21:10:27.7882522Z   Build cache is disabled
+2026-12-18T21:10:27.7882871Z   Not worth caching.
+2026-12-18T21:10:27.7883490Z Compiling initialization script '/home/runner/work/_temp/dummy-cleanup-project/init.gradle' using BuildScriptTransformer.
+2026-12-18T21:10:28.5886804Z gradle/actions: Not capturing build results
+2026-12-18T21:10:28.8883864Z Starting Build
+2026-12-18T21:10:28.9885966Z Settings evaluated using settings file '/home/runner/work/_temp/dummy-cleanup-project/settings.gradle'.
+2026-12-18T21:10:28.9889108Z Using local directory build cache for the root build (location = /home/runner/.gradle/caches/build-cache-1, remove unused entries = older than 2026-12-18 20:58:55 UTC).
+2026-12-18T21:10:29.0884172Z Projects loaded. Root project using build file '/home/runner/work/_temp/dummy-cleanup-project/build.gradle'.
+2026-12-18T21:10:29.0885573Z Included projects: [root project 'dummy-cleanup-project']
+2026-12-18T21:10:29.4882930Z 
+2026-12-18T21:10:29.4896817Z > Configure project :
+2026-12-18T21:10:29.4899557Z Evaluating root project 'dummy-cleanup-project' using build file '/home/runner/work/_temp/dummy-cleanup-project/build.gradle'.
+2026-12-18T21:10:29.4901028Z All projects evaluated.
+2026-12-18T21:10:29.4901838Z Task name matched 'noop'
+2026-12-18T21:10:29.4902673Z Selected primary task 'noop' from project :
+2026-12-18T21:10:29.4903481Z Tasks to be executed: [task ':noop']
+2026-12-18T21:10:29.4904217Z Tasks that were excluded: []
+2026-12-18T21:10:29.4904866Z Resolve mutations for :noop (Thread[Execution worker,5,main]) started.
+2026-12-18T21:10:29.4905480Z :noop (Thread[Execution worker,5,main]) started.
+2026-12-18T21:10:29.5887687Z 
+2026-12-18T21:10:29.5929890Z > Task :noop UP-TO-DATE
+2026-12-18T21:10:29.5954148Z Skipping task ':noop' as it has no actions.
+2026-12-18T21:10:29.5972698Z 
+2026-12-18T21:10:29.5973772Z BUILD SUCCESSFUL in 14s
+2026-12-18T21:10:29.6883952Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
+2026-12-18T21:10:29.6885879Z Build cache (/home/runner/.gradle/caches/build-cache-1) removing files not accessed on or after Fri Dec 18 20:58:55 UTC 2026.
+2026-12-18T21:10:29.6887372Z Build cache (/home/runner/.gradle/caches/build-cache-1) cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6888773Z Build cache (/home/runner/.gradle/caches/build-cache-1) cleaned up in 0.009 secs.
+2026-12-18T21:10:29.6889887Z groovy-dsl removing files not accessed on or after Fri Dec 18 20:58:55 UTC 2026.
+2026-12-18T21:10:29.6890828Z groovy-dsl cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6891546Z groovy-dsl cleaned up in 0.008 secs.
+2026-12-18T21:10:29.6892390Z jars (/home/runner/.gradle/caches/jars-9) cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6893783Z jars (/home/runner/.gradle/caches/jars-9) removing files not accessed on or after Fri Dec 18 20:58:55 UTC 2026.
+2026-12-18T21:10:29.6896338Z jars (/home/runner/.gradle/caches/jars-9) cleanup deleted 1 files/directories.
+2026-12-18T21:10:29.6897663Z jars (/home/runner/.gradle/caches/jars-9) cleaned up in 0.009 secs.
+2026-12-18T21:10:29.6899894Z artifact cache (/home/runner/.gradle/caches/modules-2) cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6901551Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6902930Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] removing files not accessed on or after Fri Dec 18 20:58:55 UTC 2026.
+2026-12-18T21:10:29.6904251Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6905629Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.6908020Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] removing files not accessed on or after Fri Dec 18 20:58:55 UTC 2026.
+2026-12-18T21:10:29.7235287Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.7248233Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/metadata-2.107] cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.7250522Z artifact cache (/home/runner/.gradle/caches/modules-2) cleanup deleted 0 files/directories.
+2026-12-18T21:10:29.7251996Z artifact cache (/home/runner/.gradle/caches/modules-2) cleaned up in 0.065 secs.
+2026-12-18T21:10:29.8294793Z ##[endgroup]
+2026-12-18T21:10:29.8295678Z ##[group]Caching Gradle state
+2026-12-18T21:10:30.2766413Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --files-from manifest.txt --use-compress-program zstdmt
+2026-12-18T21:10:30.3240877Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --files-from manifest.txt --use-compress-program zstdmt
+2026-12-18T21:10:30.7771746Z Sent 122567 of 122567 (100.0%), 0.5 MBs/sec
+2026-12-18T21:10:30.7938428Z Sent 198080 of 198080 (100.0%), 0.8 MBs/sec
+2026-12-18T21:10:30.9354191Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --files-from manifest.txt --use-compress-program zstdmt
+2026-12-18T21:10:30.9582235Z Saved cache entry with key gradle-instrumented-jars-v1-20ce2b0ee25a00d687ac875bfbc48e73 from /home/runner/.gradle/caches/jars-*/*/ in 774ms
+2026-12-18T21:10:30.9783238Z Saved cache entry with key gradle-groovy-dsl-v1-f906f5b7dca70d61af6fa85125dade74 from /home/runner/.gradle/caches/*/groovy-dsl/*/ in 691ms
+2026-12-18T21:10:33.2869802Z Sent 47841280 of 113176075 (42.3%), 45.6 MBs/sec
+2026-12-18T21:10:34.2864584Z Sent 104857600 of 113176075 (92.6%), 50.0 MBs/sec
+2026-12-18T21:10:34.7660292Z Sent 113176075 of 113176075 (100.0%), 43.5 MBs/sec
+2026-12-18T21:10:34.9283079Z Saved cache entry with key gradle-transforms-v1-2241df52a81f601cbb021e9844469442 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 4347ms
+2026-12-18T21:10:35.4366100Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/ascii-wall/ascii-wall --files-from manifest.txt --use-compress-program zstdmt
+2026-12-18T21:10:36.1799428Z Sent 7185737 of 7185737 (100.0%), 12.8 MBs/sec
+2026-12-18T21:10:36.3249266Z Saved cache entry with key gradle-home-v1|Linux-X64|limrun[5a8b476643ca1c15029faf26294cde33]-a3e0fa712a4d1b42afa445ff57937b3e2d65f688 from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 901ms
+2026-12-18T21:10:36.3250890Z ##[endgroup]
+2026-12-18T21:10:36.3261751Z Generating Job Summary
+2026-12-18T21:10:36.3277031Z Completed post-action step
+2026-12-18T21:10:36.3522540Z Post job cleanup.
+2026-12-18T21:10:36.4957469Z (node:6144) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T21:10:36.4958687Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T21:10:36.5127223Z Post job cleanup.
+2026-12-18T21:10:36.6135993Z [command]/usr/bin/git version
+2026-12-18T21:10:36.6185934Z git version 2.56.1
+2026-12-18T21:10:36.6229506Z Temporarily overriding HOME='/home/runner/work/_temp/9484bb67-2172-4825-94ec-422bbd9fe8d6' before making global git config changes
+2026-12-18T21:10:36.6231077Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T21:10:36.6235948Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ascii-wall/ascii-wall
+2026-12-18T21:10:36.6284266Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T21:10:36.6326163Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T21:10:36.6679958Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T21:10:36.6717036Z http.https://github.com/.extraheader
+2026-12-18T21:10:36.6720673Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T21:10:36.6757683Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T21:10:36.7109207Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T21:10:36.7140309Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T21:10:36.7565951Z Cleaning up orphan processes
+2026-12-18T21:10:36.7899356Z Terminate orphan process: pid (3862) (MainThread)
+2026-12-18T21:10:36.7943983Z Terminate orphan process: pid (3875) (adb)
+2026-12-18T21:10:36.7990130Z Terminate orphan process: pid (3902) (MainThread)
+2026-12-18T21:10:36.8134713Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, actions/upload-artifact@v4, gradle/actions/setup-gradle@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
