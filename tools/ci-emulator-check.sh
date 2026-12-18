@@ -41,7 +41,7 @@ timeout 90 adb shell am start -n com.ash.asciiwall/.MainActivity || true
 # timeout, because "dumpsys window" can take a minute on a slow emulator.
 focus=""
 for i in $(seq 1 12); do
-  focus=$(timeout 25 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1 || true)
+  focus=$(timeout 25 adb shell "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1; dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | head -1" || true)
   case "$focus" in
     *com.ash.asciiwall*) break ;;
   esac
@@ -65,7 +65,7 @@ fi
 # Give the preview time to build and draw.
 sleep 10
 
-focus=$(timeout 25 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1 || true)
+focus=$(timeout 25 adb shell "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1; dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | head -1" || true)
 echo "focus before screenshot: $focus"
 case "$focus" in
   *com.ash.asciiwall*)
