@@ -20,11 +20,7 @@ from ci_screen import *          # noqa: F401,F403 - the shared driver
 
 def start_still():
     """Starts the app in still mode, so the preview draws one frame."""
-    adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
-    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
-    print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
+    launch_app(still=True)
 
 
 def long_press(node, label):
@@ -33,14 +29,14 @@ def long_press(node, label):
         fail("the control has no bounds: " + label)
     print("long press %s at %s" % (label, p))
     adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
-    time.sleep(1.8)
+    time.sleep(0.5)
 
 
 def library_top():
     """Scrolls the Library grid back to the top."""
     for _ in range(4):
         adb("shell input swipe 540 1000 540 1800 500")
-        time.sleep(0.8)
+        time.sleep(0.4)
 
 
 def library_tile(name, tries=8):
@@ -56,7 +52,7 @@ def library_tile(name, tries=8):
         else:
             # Below the fold or not drawn: push the content up.
             adb("shell input swipe 540 1600 540 1100 600")
-        time.sleep(1.4)
+        time.sleep(0.8)
     fail("the Library tile is not on the screen: " + name)
 
 
@@ -71,7 +67,7 @@ def current_art():
 
 
 def log_lines(pattern):
-    out = adb("shell logcat -d -s AsciiWall:I")
+    out = logcat_tag(800)
     return [line.strip() for line in out.splitlines() if re.search(pattern, line)]
 
 
@@ -171,7 +167,7 @@ def settings_row(desc, tries=8):
         else:
             # Below the fold or not drawn: push the page up.
             adb("shell input swipe 540 1700 540 1000 600")
-        time.sleep(1.3)
+        time.sleep(0.6)
     fail("the Settings row is not on the screen: " + desc)
 
 
@@ -210,12 +206,15 @@ def library_depth():
     for _ in range(24):
         adb("shell input keyevent KEYCODE_DEL")
     adb("shell input text RENAMED")
-    time.sleep(1)
-    field = find(desc="Art name")
+    for _ in range(10):
+        field = find(desc="Art name")
+        if field is not None and field.get("text") == "RENAMED":
+            break
+        time.sleep(0.3)
     if field is None or field.get("text") != "RENAMED":
         fail("the art name field does not read RENAMED")
     adb("shell input keyevent KEYCODE_ESCAPE")
-    time.sleep(1.2)
+    time.sleep(0.3)
     tap_node(expect(text="Save name", label="Save name"), "Save name")
     library_tile("RENAMED")
     shot(step("library-renamed"))
@@ -224,7 +223,7 @@ def library_depth():
     library_top()
     tap_desc("Reorder")
     tap_desc("Move AFTER HOURS down")
-    time.sleep(1)
+    time.sleep(0.5)
     order = []
     for node in dump().iter("node"):
         text = (node.get("text") or "").strip()
@@ -235,7 +234,7 @@ def library_depth():
         fail("the first row is not HOODED after the move: %s" % order)
     shot(step("library-reorder"))
     tap_desc("Done")
-    time.sleep(1.2)
+    time.sleep(0.3)
     top = bounds_of(library_tile("HOODED"))
     below = bounds_of(library_tile("AFTER HOURS"))
     same_row = abs(top[1] - below[1]) <= 24
@@ -250,8 +249,7 @@ def library_depth():
     tap_node(expect(text="Delete", label="Delete"), "Delete")
     shot(step("library-delete-confirm"))
     tap_desc("Confirm delete")
-    time.sleep(1.5)
-    if find(desc="PATTERN 01") is not None:
+    if not wait_absent(desc="PATTERN 01", timeout=12):
         fail("PATTERN 01 is still in the Library after the confirm")
     print("library count after delete: " + count_line())
     library_top()
@@ -262,10 +260,9 @@ def library_depth():
     library_top()
     long_press(library_tile("AFTER HOURS"), "AFTER HOURS")
     tap_node(expect(text="Duplicate", label="Duplicate"), "Duplicate")
-    time.sleep(1.5)
     copy_tile = library_tile("AFTER HOURS COPY")
     long_press(copy_tile, "AFTER HOURS COPY")
-    time.sleep(1.0)
+    expect(text="Rename", label="the copy sheet", timeout=12)
     texts, subtitle = sheet_texts("AFTER HOURS COPY")
     print("copy sheet subtitle: " + subtitle)
     if "Rename" not in texts or "Delete" not in texts:
@@ -275,15 +272,15 @@ def library_depth():
     print("the copy sheet has Rename, Delete and the COPY badge (not SAMPLE)")
     shot(step("library-copy-sheet"))
     tap_desc("Close")
-    time.sleep(1.0)
+    time.sleep(0.3)
 
     # ---- 5c. choose a sample that is already in the Library; names stay unique
     library_top()
     tap_desc("Add art")
     tap_node(expect(text="Samples", label="Samples"), "Samples")
-    time.sleep(0.8)
+    time.sleep(0.4)
     tap_menu_row("AFTER HOURS", "SAMPLE")
-    time.sleep(1.5)
+    time.sleep(0.3)
     go("Library", marker_desc="Show Art")
     library_top()
     seen = []
@@ -314,7 +311,7 @@ def library_depth():
     tap_desc("Mode Shuffle")
     check_selected("Mode Shuffle")
     tap_desc("Close")
-    time.sleep(1)
+    time.sleep(0.3)
     go("Home", marker_desc="Current art")
     first_name = current_art()
     if not first_name:
@@ -343,22 +340,32 @@ def library_depth():
     tap_desc("Playlist Off")
     check_selected("Playlist Off")
     tap_desc("Close")
-    time.sleep(0.8)
+    time.sleep(0.3)
     tap_node(settings_row("Schedule"), "Schedule")
     tap_desc("Schedule On")
     check_selected("Schedule On")
     tap_desc("Close")
-    time.sleep(0.8)
+    time.sleep(0.3)
     out = adb("shell am broadcast -a com.ash.asciiwall.DEBUG_HOUR --ei hour 21")
     print("debug hour broadcast: " + " ".join(out.split())[:160])
-    time.sleep(2.5)
-    sched = log_lines(r"schedule hour=21 item=")
+    sched = []
+    end = time.time() + 12
+    while time.time() < end:
+        sched = log_lines(r"schedule hour=21 item=")
+        if sched:
+            break
+        time.sleep(0.5)
     if not sched:
         fail("no schedule line for hour 21 in logcat")
     print("schedule log: " + sched[-1].split("AsciiWall: ")[-1])
     go("Home", marker_desc="Current art")
-    time.sleep(1.5)
-    night = current_art()
+    night = ""
+    end = time.time() + 10
+    while time.time() < end:
+        night = current_art()
+        if night == "NIGHT SHIFT":
+            break
+        time.sleep(0.5)
     print("schedule: Home art at hour 21 is " + night)
     if night != "NIGHT SHIFT":
         fail("Home art at hour 21 is %s, not NIGHT SHIFT" % night)

@@ -42,12 +42,7 @@ def preview_diff(before, after, label, live=False):
 
 
 def start_app(still):
-    adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
-    extra = " --ez still true" if still else ""
-    out = adb("shell am start -W -n " + ACTIVITY + extra)
-    print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
+    launch_app(still=still)
 
 
 def ensure_app(still=True):
@@ -68,13 +63,7 @@ def caption_top():
 def dump_once():
     """One try, no retry, so a screen that never goes idle cannot cost three
     timeouts."""
-    adb("shell rm -f /sdcard/ui.xml")
-    adb("shell uiautomator dump /sdcard/ui.xml")
-    adb("pull /sdcard/ui.xml /tmp/ui.xml")
-    try:
-        return ET.parse("/tmp/ui.xml").getroot()
-    except Exception:
-        return ET.Element("hierarchy")
+    return dump_ui(1)
 
 
 def tap_confirm(label, seconds=24):
@@ -89,7 +78,7 @@ def tap_confirm(label, seconds=24):
                 print("wallpaper: the confirm button is on " + label)
                 tap_node(node, "Set wallpaper")
                 return True
-        time.sleep(2)
+        time.sleep(1.0)
     return False
 
 
@@ -157,30 +146,40 @@ def live_wallpaper_check():
     # Some builds then ask where the wallpaper goes, in a small menu
     # ("Home screen" or "Home screen and lock screen"). Pick the option.
     if done:
-        time.sleep(3)
-        for _ in range(6):
+        picked = None
+        end = time.time() + 8
+        while time.time() < end:
             picked = None
             for node in dump_once().iter("node"):
                 text = (node.get("text") or "").strip()
                 if text in ("Home screen and lock screen", "Home screen"):
                     picked = node
                     break
+            if picked is not None:
+                break
+            time.sleep(0.8)
+        for _ in range(3):
             if picked is None:
                 break
             tap_node(picked, "wallpaper destination")
-            time.sleep(2)
-        time.sleep(6)
+            time.sleep(0.5)
+            picked = None
+            for node in dump_once().iter("node"):
+                text = (node.get("text") or "").strip()
+                if text in ("Home screen and lock screen", "Home screen"):
+                    picked = node
+                    break
     # A numbered picture, last of all: the run keeps its 39 steps and this
     # picture shows what the picker looked like.
     shot(step("wallpaper"))
     log = ""
     tail = []
-    for _ in range(10):
-        log = adb("shell logcat -d -s AsciiWall:I")
+    for _ in range(15):
+        log = logcat_tag(600)
         tail = [line for line in log.splitlines() if "applied" in line][-3:]
         if tail:
             break
-        time.sleep(3)
+        time.sleep(2)
 
     print("wallpaper: dumpsys wallpaper: " + " ".join(
         adb("shell dumpsys wallpaper | grep -i asciiwall | head -3").split())[:240])
@@ -203,7 +202,7 @@ def live_wallpaper_check():
                for n in dump_once().iter("node")):
             break
         adb("shell am start -n " + ACTIVITY + " --ez still true")
-        time.sleep(3)
+        wait_app(still=True, timeout=10)
     here = any((n.get("content-desc") or "") in ("Show Style", "Current art")
                for n in dump_once().iter("node"))
     if not here:
@@ -220,7 +219,7 @@ def style_steps():
 
     def change(label, action, name):
         action()
-        time.sleep(1.2)
+        time.sleep(0.3)
         path = shot(step(name))
         rec_mark(name)
         taken.append((label, path))
@@ -243,7 +242,6 @@ def style_steps():
 
     scroll_sheet("down", 3)
     tap_desc("Show Effect")
-    time.sleep(1.5)
     start_state = effect_state()
     print("effects at start: " + describe(start_state))
     # Scanlines and glow are on by default, so both go off first: every effect
@@ -251,7 +249,6 @@ def style_steps():
     tap_switch("Scanlines Off")
     remember("scan", "Scanlines Off")
     tap_switch("Glow Off")
-    time.sleep(1.2)
     path = shot(step("effect-off"))
     rec_mark("effect-off")
     taken.append((None, path))
@@ -288,11 +285,11 @@ def replay_live(marks):
     for index, action in enumerate(REC["actions"]):
         if action[0] == "tap":
             adb("shell input tap %d %d" % (action[1], action[2]))
-            time.sleep(1.2)
+            time.sleep(0.8)
         else:
             adb("shell input swipe %d %d %d %d %d" % (
                 action[1], action[2], action[3], action[4], action[5]))
-            time.sleep(2.0)
+            time.sleep(1.2)
         name = mark_at.get(index + 1)
         if name is not None:
             path = shot(step(name))
@@ -305,7 +302,7 @@ def replay_live(marks):
 
 def measure_live_fps():
     """Reads the frame rate the preview logged while it was live."""
-    log = adb("shell logcat -d -s AsciiWall:I")
+    log = logcat_tag(2000)
     rates = [float(m) for m in re.findall(r"preview fps=([0-9.]+)", log)]
     caps = [int(m) for m in re.findall(r"cap=(\d+)", log)]
     if not rates:
@@ -321,11 +318,9 @@ def measure_live_fps():
     return last
 
 
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else "ci-output"
-    os.makedirs(out, exist_ok=True)
-    SHOTS["dir"] = out
-
+def walk_steps(out):
+    """The main part: onboarding, Home, Library, Studio style, preset, sheet,
+    settings, live replay, fps check and the screen video."""
     # ---- P4 onboarding: first launch shows the three intro pages.
     p4_onboarding()
 
@@ -336,7 +331,7 @@ def main():
     if sample is not None:
         print("first launch: choosing a sample")
         tap_node(sample, "Start with a sample")
-        time.sleep(5)
+        wait_for(desc="Current art", timeout=15)
     else:
         print("art is already chosen")
     shot(step("home"))
@@ -350,12 +345,10 @@ def main():
     p = centre(cell)
     print("long press on the built-in sample %s" % (p,))
     adb("shell input swipe %d %d %d %d 900" % (p[0], p[1], p[0], p[1]))
-    time.sleep(2)
     expect(text="Duplicate", label="the built-in long-press sheet")
     shot(step("sheet-builtin"))
     # The accent Close button keeps the app in front. Back would close the app.
     tap_expect("Close", then_desc="Show Art", label="Close")
-    time.sleep(1)
 
     # ---- Studio, still: the layout, then the strict pixel checks. The taps
     # are recorded here, so the live run can play the same steps back.
@@ -382,7 +375,6 @@ def main():
     print("--- the Studio tab: to Library and back ---")
     go("Library", marker_desc="Show Art")
     go("Studio", marker_desc="Show Style")
-    time.sleep(2)
     print("the Studio tab opened the sheet with its pill row")
 
     # ---- Save the look as a preset, then apply it from the Library.
@@ -394,36 +386,31 @@ def main():
         if handle is None:
             break
         tap_node(handle, "Sheet handle")
-        time.sleep(1.5)
+        time.sleep(0.4)
     scroll_sheet("down", 3)
     if find(text="Save preset") is None and find(desc="Save preset") is None:
         fail("the Save preset button is not on the sheet")
     tap_expect("Save preset", then_desc="Preset name", label="Save preset")
-    time.sleep(1)
     field = expect(desc="Preset name")
     tap_node(field, "Preset name")
     adb("shell input keyevent KEYCODE_MOVE_END")
     for _ in range(16):
         adb("shell input keyevent KEYCODE_DEL")
     adb("shell input text LOOK1")
-    time.sleep(1)
-    field = find(desc="Preset name")
+    for _ in range(10):
+        field = find(desc="Preset name")
+        if field is not None and field.get("text") == "LOOK1":
+            break
+        time.sleep(0.3)
     if field is None or field.get("text") != "LOOK1":
         fail("the preset name field does not read LOOK1")
     print("the preset name field reads LOOK1")
     shot(step("name-preset"))
     # Put the keyboard away first: it used to cover the Save button.
     adb("shell input keyevent KEYCODE_ESCAPE")
-    time.sleep(1.5)
     save = expect(desc="Confirm save preset", label="the Save button")
     tap_node(save, "Confirm save preset")
-    closed = False
-    for _ in range(8):
-        time.sleep(1.5)
-        if find(desc="Preset name") is None:
-            closed = True
-            break
-    if not closed:
+    if not wait_absent(desc="Preset name", timeout=15):
         fail("the save sheet is still open after Save")
     print("the save sheet closed")
 
@@ -431,14 +418,15 @@ def main():
     if find(desc="Show Style") is None:
         scroll_sheet("up")
     tap_scrolled("Show Style")
-    time.sleep(1.2)
+    time.sleep(0.4)
     scroll_sheet("up")
 
     # Read the Fit cell the preset keeps, so the next step moves away from
     # it and the applied preset can be checked by name as well as by pixels.
     preset_fit = None
+    root = dump()
     for fit_name in ("FILL", "FIT", "TOP"):
-        cell = find(desc="Fit " + fit_name)
+        cell = find_in(root, desc="Fit " + fit_name)
         if cell is not None and cell.get("selected") == "true":
             preset_fit = "Fit " + fit_name
     if preset_fit is None:
@@ -452,13 +440,16 @@ def main():
     moved = False
     for attempt in range(5):
         tap_scrolled(away_fit)
-        time.sleep(1.0)
-        cell = find(desc=away_fit)
-        if cell is not None and cell.get("selected") == "true":
-            moved = True
+        for _ in range(4):
+            cell = find(desc=away_fit)
+            if cell is not None and cell.get("selected") == "true":
+                moved = True
+                break
+            time.sleep(0.4)
+        if moved:
             break
         print("the tap on %s did not take, trying again" % away_fit)
-        time.sleep(1.0)
+        time.sleep(0.4)
     if not moved:
         fail("the control did not take the tap: " + away_fit)
     print("selected: " + away_fit)
@@ -466,24 +457,25 @@ def main():
 
     go("Library", marker_desc="Show Art")
     tap_expect("Show Presets", then_desc="LOOK1", label="Show Presets")
-    time.sleep(1.5)
     shot(step("library-presets"))
     applied = None
     for attempt in range(5):
         go("Library", marker_desc="Show Art")
         if find(desc="LOOK1") is None:
             tap_expect("Show Presets", then_desc="LOOK1", label="Show Presets")
-            time.sleep(1.2)
         tap_node(expect(desc="LOOK1", label="the saved preset"), "LOOK1")
-        time.sleep(1.5)
         go("Studio", marker_desc="Show Style")
-        time.sleep(1.8)
-        cell = find(desc=preset_fit)
+        cell = None
+        for _ in range(8):
+            cell = find(desc=preset_fit)
+            if cell is not None and cell.get("selected") == "true":
+                break
+            time.sleep(0.5)
         if cell is not None and cell.get("selected") == "true":
             applied = shot(step("preset-applied"))
             break
         print("the tap on LOOK1 did not apply the preset, trying again")
-        time.sleep(1.0)
+        time.sleep(0.5)
     if applied is None:
         fail("the saved preset did not put " + preset_fit + " back")
     preview_diff(changed, applied, "applying the saved preset")
@@ -496,12 +488,16 @@ def main():
         if undo.get("enabled") != "true":
             fail("Undo is not enabled after a style change")
         tap_node(undo, "Undo")
-        time.sleep(1.5)
-        label = find(text="UNDO", contains=True)
+        label = None
+        for _ in range(6):
+            label = find(text="UNDO", contains=True)
+            if label is not None:
+                break
+            time.sleep(0.4)
         if label is not None:
             break
         print("the Undo tap did not take, trying again")
-        time.sleep(1.0)
+        time.sleep(0.4)
     if label is None:
         fail("no undo label next to the buttons")
     print("undo label: " + label.get("text", ""))
@@ -512,12 +508,16 @@ def main():
         if redo.get("enabled") != "true":
             fail("Redo is not enabled after an undo")
         tap_node(redo, "Redo")
-        time.sleep(1.5)
-        label = find(text="REDO", contains=True)
+        label = None
+        for _ in range(6):
+            label = find(text="REDO", contains=True)
+            if label is not None:
+                break
+            time.sleep(0.4)
         if label is not None:
             break
         print("the Redo tap did not take, trying again")
-        time.sleep(1.0)
+        time.sleep(0.4)
     if label is None:
         fail("no redo label next to the buttons")
     print("redo label: " + label.get("text", ""))
@@ -526,8 +526,12 @@ def main():
     # ---- Fold the sheet down and open it again with the handle.
     before = caption_top()
     tap_expect("Sheet handle", label="Sheet handle")
-    time.sleep(1.5)
-    after = caption_top()
+    after = None
+    for _ in range(10):
+        after = caption_top()
+        if before is not None and after is not None and after > before:
+            break
+        time.sleep(0.4)
     if before is None or after is None:
         fail("the preview caption was not found")
     if after <= before:
@@ -535,8 +539,12 @@ def main():
     print("preview caption moved from y=%d to y=%d when folded" % (before, after))
     shot(step("sheet-collapsed"))
     tap_expect("Sheet handle", label="Sheet handle")
-    time.sleep(1.5)
-    back = caption_top()
+    back = None
+    for _ in range(10):
+        back = caption_top()
+        if back is not None and back < after:
+            break
+        time.sleep(0.4)
     if back is None or back >= after:
         fail("the preview did not shrink when the sheet opened again")
     print("preview caption moved back to y=%d" % back)
@@ -554,13 +562,12 @@ def main():
     print("--- open the sheet at its top for the live replay ---")
     go("Studio", marker_desc="Show Style")
     scroll_sheet("down", 3)
-    time.sleep(1)
 
     # ---- Now the preview moves: the same style taps are played back with the
     # preview live, and the pixels are checked after each one.
     print("--- the same steps with the preview live ---")
     start_app(still=False)
-    time.sleep(3)
+    time.sleep(1.0)
     # No dump may run here, so Home is reached with a tap on its tab.
     video_tap("home", "the Home tab")
     time.sleep(2)
@@ -570,7 +577,7 @@ def main():
     # ---- Home again, live. The clip shows the effects changing and the
     # sheet folding, so both are in the video.
     start_app(still=False)
-    time.sleep(4)
+    time.sleep(2.0)
     adb("shell rm -f /sdcard/home.mp4")
     rec = subprocess.Popen(
         "timeout 60 adb shell screenrecord --time-limit 15 --bit-rate 6000000 /sdcard/home.mp4",
@@ -617,6 +624,25 @@ def main():
 
     shot(step("home-after"))
 
+
+def depth_steps(fresh):
+    """The second part: P2 Library depth, P3 motion, P4 share/pill/reduce
+    motion, the wallpaper line and the Home wallpaper pill. With `fresh` it
+    starts its own app state and checks onboarding first; otherwise it follows
+    the walk part in the same app on the single-emulator workflow."""
+    if fresh:
+        p4_onboarding()
+        STEP["name"] = "home"
+        start_app(still=True)
+        sample = find(text="Start with a sample")
+        if sample is not None:
+            print("first launch: choosing a sample")
+            tap_node(sample, "Start with a sample")
+            wait_for(desc="Current art", timeout=15)
+        else:
+            print("art is already chosen")
+        STEP["n"] = 38
+
     # ---- P2 Library depth: create, duplicate, rename, reorder, delete, the
     # playlist and the schedule. All of it runs still, before the wallpaper.
     library_depth()
@@ -641,6 +667,22 @@ def main():
     else:
         print("WARNING: wallpaper not proven on API 35 (see the wallpaper job)")
     p4_after_wallpaper(proven)
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "ci-output"
+    part = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("CI_PART", "all")
+    os.makedirs(out, exist_ok=True)
+    SHOTS["dir"] = out
+
+    if part == "walk":
+        walk_steps(out)
+        print("walk part done, %d steps" % STEP["n"])
+    elif part == "depth":
+        depth_steps(fresh=True)
+    else:
+        walk_steps(out)
+        depth_steps(fresh=False)
 
 
 if __name__ == "__main__":

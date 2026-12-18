@@ -11,6 +11,8 @@ if [ "$(wc -c < tools/ci-walkthrough.py)" -lt 15000 ] || ! grep -q "ci_screen" t
   exit 1
 fi
 
+PART="${CI_PART:-all}"
+echo "walkthrough part: $PART"
 mkdir -p ci-output
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -93,7 +95,7 @@ python3 tools/check_screenshot.py ci-output/screen.png
 # shows where it got to.
 echo "--- walkthrough ---"
 set +e
-timeout 2400 python3 -u tools/ci-walkthrough.py ci-output
+timeout 2400 python3 -u tools/ci-walkthrough.py ci-output "$PART"
 walk=$?
 set -e
 if [ "$walk" -ne 0 ]; then
@@ -107,8 +109,17 @@ fi
 
 steps=$(ls ci-output/step*.png 2>/dev/null | wc -l)
 echo "step pictures: $steps"
-if [ "$steps" -lt 28 ]; then
-  echo "MISSING: only $steps step pictures, the walkthrough did not finish"
+# The walk part saves steps 1-38 and 57-59; the depth part saves steps 39-56,
+# 57-59 (its own onboarding), 60-65 and 66 when the wallpaper is proven.
+if [ "$PART" = "walk" ]; then
+  min_steps=41
+elif [ "$PART" = "depth" ]; then
+  min_steps=27
+else
+  min_steps=28
+fi
+if [ "$steps" -lt "$min_steps" ]; then
+  echo "MISSING: only $steps step pictures (need $min_steps for part $PART), the walkthrough did not finish"
   exit 1
 fi
 for shot in ci-output/step*.png; do
@@ -120,24 +131,28 @@ done
 # the start of the run is too old to hold it.
 adb logcat -d > ci-output/logcat-after.txt || true
 wallpaper_ok=0
-if grep -qh "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt 2>/dev/null; then
-  echo "--- wallpaper style ---"
-  grep -h "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt | tail -3
-  wallpaper_ok=1
-else
-  echo "WARNING: the wallpaper service logged no applied style"
-  [ -s ci-output/wallpaper-log.txt ] && cat ci-output/wallpaper-log.txt
+if [ "$PART" != "walk" ]; then
+  if grep -qh "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt 2>/dev/null; then
+    echo "--- wallpaper style ---"
+    grep -h "AsciiWall.*applied fit=" ci-output/logcat-after.txt ci-output/wallpaper-log.txt | tail -3
+    wallpaper_ok=1
+  else
+    echo "WARNING: the wallpaper service logged no applied style"
+    [ -s ci-output/wallpaper-log.txt ] && cat ci-output/wallpaper-log.txt
+  fi
 fi
 
-for frame in motion-frame1 motion-frame2 motion-frame3; do
-  if [ -s "ci-output/$frame.png" ]; then
-    echo "--- $frame ---"
-    python3 tools/check_screenshot.py "ci-output/$frame.png"
-  else
-    echo "MISSING: ci-output/$frame.png"
-    exit 1
-  fi
-done
+if [ "$PART" != "depth" ]; then
+  for frame in motion-frame1 motion-frame2 motion-frame3; do
+    if [ -s "ci-output/$frame.png" ]; then
+      echo "--- $frame ---"
+      python3 tools/check_screenshot.py "ci-output/$frame.png"
+    else
+      echo "MISSING: ci-output/$frame.png"
+      exit 1
+    fi
+  done
+fi
 
 adb logcat -d > ci-output/logcat.txt || true
 adb logcat -d -b crash > ci-output/crash.txt || true
@@ -155,8 +170,10 @@ else
 fi
 
 # The wallpaper line is part of the check, so a run without it is not green.
-if [ "${wallpaper_ok:-0}" -ne 1 ]; then
-  echo "FAIL: the wallpaper service never logged an applied style, so the wallpaper line is not proven"
-  exit 1
+if [ "$PART" != "walk" ]; then
+  if [ "${wallpaper_ok:-0}" -ne 1 ]; then
+    echo "FAIL: the wallpaper service never logged an applied style, so the wallpaper line is not proven"
+    exit 1
+  fi
+  echo "the wallpaper service applied a style"
 fi
-echo "the wallpaper service applied a style"

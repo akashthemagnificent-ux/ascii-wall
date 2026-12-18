@@ -50,6 +50,22 @@ started live and the recorded taps and sheet swipes are replayed, because a
 view dump never returns on a moving preview. The P3 clips record DRIFT on Home
 and WAVE on Home, 12 s each, saved in `ci-output`.
 
+## Two Limrun emulators
+
+The Limrun workflow runs two parts at the same time, each on its own Android
+15 phone with a fresh app install and app state:
+
+* `walk`: onboarding (57-59), Home and Library, the Studio style steps, the
+  preset save/apply/undo/redo, the sheet fold, Settings, the live replay, the
+  fps check, steps 1-38 and the 15 s home video with its three frames.
+* `depth`: onboarding (57-59) on its own emulator, P2 Library depth (39-50),
+  P3 motion (51-55), P4 share/copy/chooser and reduce motion (60-65), the
+  wallpaper proof (56) and the Home wallpaper pill (66).
+
+Both parts wait for the UI node or the log line they need instead of sleeping a
+fixed time. The view tree is read in one adb call, and the effect state is read
+with as few dumps as possible.
+
 ## P4: onboarding, share, wallpaper finish and accessibility
 
 The P4 steps run with real taps on the real view tree and logcat:

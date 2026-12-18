@@ -83,21 +83,38 @@ def adb(cmd):
     return r.stdout
 
 
-def dump():
-    """Each try deletes both copies first, so an old dump can never pass."""
-    for _ in range(3):
-        adb("shell rm -f /sdcard/ui.xml")
-        adb("shell rm -f /tmp/ui.xml")
-        adb("shell uiautomator dump /sdcard/ui.xml")
-        adb("pull /sdcard/ui.xml /tmp/ui.xml")
-        try:
-            root = ET.parse("/tmp/ui.xml").getroot()
-            if len(list(root.iter("node"))) > 3:
-                return root
-        except Exception:
-            pass
-        time.sleep(1.5)
+def logcat_tag(limit=800):
+    """The app's tag log, with a line limit so a long run stays quick."""
+    return adb("shell logcat -d -t %d -s AsciiWall:I" % limit)
+
+
+def dump_ui(tries=3, delay=0.5):
+    """One adb round trip reads the view tree: dump on the phone, cat it back.
+
+    Each try deletes the old file first, so an old dump can never pass.
+    """
+    for attempt in range(tries):
+        out = adb('shell "rm -f /sdcard/ui.xml; '
+                  'uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; '
+                  'cat /sdcard/ui.xml 2>/dev/null"')
+        text = out.strip()
+        i = text.find("<hierarchy")
+        j = text.rfind("</hierarchy>")
+        if i >= 0 and j > i:
+            try:
+                root = ET.fromstring(text[i:j + len("</hierarchy>")])
+                if len(list(root.iter("node"))) > 3:
+                    return root
+            except Exception:
+                pass
+        if attempt + 1 < tries:
+            time.sleep(delay)
     return ET.Element("hierarchy")
+
+
+def dump():
+    """Each try deletes the old copy first, so an old dump can never pass."""
+    return dump_ui(3)
 
 
 def bounds_of(node):
@@ -115,8 +132,8 @@ def centre(node):
     return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 
 
-def find(text=None, desc=None, cls=None, contains=False):
-    root = dump()
+def find_in(root, text=None, desc=None, cls=None, contains=False):
+    """Looks for a node in a view tree that was already read."""
     for node in root.iter("node"):
         t = node.get("text", "")
         d = node.get("content-desc", "")
@@ -132,14 +149,42 @@ def find(text=None, desc=None, cls=None, contains=False):
     return None
 
 
+def find(text=None, desc=None, cls=None, contains=False):
+    return find_in(dump(), text=text, desc=desc, cls=cls, contains=contains)
+
+
 def wait_for(text=None, desc=None, cls=None, contains=False, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
         node = find(text, desc, cls, contains)
         if node is not None:
             return node
-        time.sleep(1.5)
+        time.sleep(0.5)
     return None
+
+
+def wait_for_any(descs=(), texts=(), timeout=20):
+    """Waits until any of the given descriptions or texts is on screen."""
+    end = time.time() + timeout
+    while time.time() < end:
+        root = dump()
+        for node in root.iter("node"):
+            if (node.get("content-desc") or "") in descs:
+                return node
+            if (node.get("text") or "") in texts:
+                return node
+        time.sleep(0.5)
+    return None
+
+
+def wait_absent(text=None, desc=None, timeout=12):
+    """Waits until a control is gone from the screen."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if find(text=text, desc=desc) is None:
+            return True
+        time.sleep(0.5)
+    return False
 
 
 def expect(desc=None, text=None, contains=False, timeout=20, label=None):
@@ -158,7 +203,7 @@ def tap_node(node, label=""):
     print("tap %s at %s" % (label or node.get("text") or node.get("content-desc"), p))
     adb("shell input tap %d %d" % p)
     rec_tap(p[0], p[1])
-    time.sleep(1.2)
+    time.sleep(0.3)
 
 
 def tap_desc(desc):
@@ -173,16 +218,52 @@ def tap_expect(desc, then_desc=None, then_text=None, label=None):
         expect(desc=then_desc, text=then_text, label="after tapping " + (label or desc))
 
 
+def wait_app(still=True, timeout=60):
+    """Waits until the app is on screen. Live mode asks the activity manager,
+    because a view dump never returns on a moving preview."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if still:
+            root = dump()
+            for node in root.iter("node"):
+                d = node.get("content-desc") or ""
+                t = node.get("text") or ""
+                if d in ("Current art", "Show Style", "Home", "Show Art",
+                         "Your photos, as live ASCII art."):
+                    return True
+                if t in ("Start with a sample", "Your photos, as live ASCII art."):
+                    return True
+        else:
+            out = adb("shell dumpsys activity activities 2>/dev/null | "
+                      "grep -E 'ResumedActivity' | head -2")
+            if PACKAGE in out:
+                time.sleep(3.0)
+                return True
+        time.sleep(0.5)
+    print("WARNING: the app did not show its screen in %d s" % timeout)
+    return False
+
+
+def launch_app(still=True, timeout=60):
+    """Starts the app again from a clean process and waits for its screen.
+    Plain am start, never -W: -W waits for the first frame for ever when the
+    app stops drawing."""
+    adb("shell am force-stop " + PACKAGE)
+    time.sleep(0.3)
+    extra = " --ez still true" if still else ""
+    out = adb("shell am start -n " + ACTIVITY + extra)
+    print(out.strip().splitlines()[-1] if out.strip() else "started")
+    return wait_app(still=still, timeout=timeout)
+
+
 def go(tab, marker_desc=None, marker_text=None, tries=3):
     """Moves to a tab and proves that tab is on the screen, with a retry."""
     for attempt in range(tries):
         node = find(desc=tab)
         if node is None:
-            time.sleep(2)
-            node = find(desc=tab)
+            node = wait_for(desc=tab, timeout=8)
         tap_node(node, tab)
-        time.sleep(2)
-        if wait_for(desc=marker_desc, text=marker_text, timeout=10) is not None:
+        if wait_for(desc=marker_desc, text=marker_text, timeout=20) is not None:
             print("on the %s screen" % tab)
             return
         print("the %s tab did not open, tapping it again" % tab)
@@ -198,17 +279,17 @@ SHEET_LABELS = ("Scanlines", "Glow", "Vignette", "Density", "Dither",
 def sheet_anchor():
     """A text row of the open group. A swipe must start on a label, because a
     slider would take the gesture itself and nothing would scroll."""
+    root = dump()
+    fallback = None
     for label in SHEET_LABELS:
-        node = find(text=label)
-        b = bounds_of(node) if node is not None else None
-        if b and b[3] - b[1] > 10 and b[1] > 1150 and b[3] < 2150:
-            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    for label in SHEET_LABELS:
-        node = find(text=label)
+        node = find_in(root, text=label)
         b = bounds_of(node) if node is not None else None
         if b and b[3] - b[1] > 10:
-            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    return 540, 1500
+            if b[1] > 1150 and b[3] < 2150:
+                return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+            if fallback is None:
+                fallback = ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    return fallback or (540, 1500)
 
 
 def scroll_sheet(direction="up", times=1):
@@ -222,7 +303,7 @@ def scroll_sheet(direction="up", times=1):
             y2 = min(y + dy, 2120)
         adb("shell input swipe %d %d %d %d 900" % (x, y, x, y2))
         rec_swipe(x, y, x, y2, 900)
-        time.sleep(1.8)
+        time.sleep(0.7)
 
 
 # The sheet grows taller when a preset is saved, so a control is reachable
@@ -262,12 +343,13 @@ def tap_ramp(name, tries=4):
     row is swiped sideways until the pill is on the screen."""
     label = "Glyphs " + name
     for _ in range(tries):
-        node = find(desc=label)
+        root = dump()
+        node = find_in(root, desc=label)
         b = bounds_of(node) if node is not None else None
         if b and 20 <= b[0] and b[2] <= 1060 and b[1] > 1080:
             tap_node(node, label)
             return True
-        first = find(desc="Glyphs ASCII") or find(desc="Glyphs BLOCKS")
+        first = find_in(root, desc="Glyphs ASCII") or find_in(root, desc="Glyphs BLOCKS")
         fb = bounds_of(first) if first is not None else None
         if fb is None:
             # The row sits below the fold (48 dp controls push it down):
@@ -279,18 +361,24 @@ def tap_ramp(name, tries=4):
         print("swipe the glyph row at y=%d" % y)
         adb("shell input swipe 950 %d 260 %d 900" % (y, y))
         rec_swipe(950, y, 260, y, 900)
-        time.sleep(1.5)
+        time.sleep(1.0)
     fail("could not reach the glyph pill: " + label)
 
 
-def check_selected(desc):
+def check_selected(desc, timeout=8):
     """A segmented cell must show as chosen after it is tapped."""
-    node = find(desc=desc)
+    end = time.time() + timeout
+    node = None
+    while time.time() < end:
+        node = find(desc=desc)
+        if node is not None and node.get("selected") == "true":
+            print("selected: " + desc)
+            return
+        if node is not None:
+            time.sleep(0.5)
     if node is None:
         fail("the control vanished after the tap: " + desc)
-    if node.get("selected") != "true":
-        fail("the control did not take the tap: " + desc)
-    print("selected: " + desc)
+    fail("the control did not take the tap: " + desc)
 
 
 def tap_switch(desc):
@@ -326,7 +414,7 @@ def drag_slider(desc, to=0.9, need_scroll=True):
         print("drag %s from %d to %d" % (desc, start_x, end_x))
         adb("shell input swipe %d %d %d %d 900" % (start_x, y, end_x, y))
         rec_swipe(start_x, y, end_x, y, 900)
-        time.sleep(1.5)
+        time.sleep(0.4)
 
 
 def shot(name):
@@ -360,13 +448,32 @@ def find_scrolled(desc, tries=5):
 
 
 def effect_state():
-    state = {}
-    for name in EFFECT_NAMES:
-        state[name] = "?"
-        for opt in ("On", "Off"):
-            node = find_scrolled("%s %s" % (name, opt))
-            if node is not None and node.get("selected") == "true":
-                state[name] = opt
+    """Reads the three effect switches from as few dumps as possible."""
+    state = dict((name, "?") for name in EFFECT_NAMES)
+    seen = set()
+    for _ in range(6):
+        root = dump()
+        missing = False
+        for name in EFFECT_NAMES:
+            if name in seen:
+                continue
+            options = {}
+            for node in root.iter("node"):
+                d = node.get("content-desc") or ""
+                for opt in ("On", "Off"):
+                    if d == "%s %s" % (name, opt):
+                        options[opt] = node
+            if not options:
+                missing = True
+                continue
+            seen.add(name)
+            for opt in ("On", "Off"):
+                if opt in options and options[opt].get("selected") == "true":
+                    state[name] = opt
+        if not missing and len(seen) == len(EFFECT_NAMES):
+            break
+        if missing:
+            scroll_sheet("up")
     # Reading the state scrolls the group to its end. Go back to the top, so
     # the first switch of the group can be tapped.
     scroll_sheet("down", 3)
@@ -385,7 +492,12 @@ def restore_effects(state):
             print("WARNING: %s state not read, left as is" % name)
             continue
         desc = "%s %s" % (name, want)
-        node = find_scrolled(desc)
+        node = None
+        for _ in range(5):
+            node = find(desc=desc)
+            if node is not None:
+                break
+            scroll_sheet("up")
         if node is not None and node.get("selected") == "true":
             print("already " + desc)
             continue

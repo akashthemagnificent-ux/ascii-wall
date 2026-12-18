@@ -47,23 +47,18 @@ def _focus():
 
 
 def _relaunch_still():
-    adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
-    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
-    print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
+    launch_app(still=True)
 
 
 def p4_onboarding():
     print("=== P4 onboarding: first launch shows three pages ===")
     adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
+    time.sleep(0.3)
     adb("shell logcat -c")
-    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
+    out = adb("shell am start -n " + ACTIVITY + " --ez still true")
     print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
 
-    expect(text="Your photos, as live ASCII art.", label="onboarding page 1")
+    expect(text="Your photos, as live ASCII art.", label="onboarding page 1", timeout=30)
     expect(desc="Next onboarding page", label="Next on page 1")
     expect(desc="Skip intro", label="Skip on page 1")
     shot(_shot_n(57, "onboarding-1"))
@@ -112,7 +107,6 @@ def _reach_home():
 def p4_still_steps():
     print("=== P4 share sheet, wallpaper pill and reduce motion, preview still ===")
     _reach_home()
-    time.sleep(1.2)
 
     # Home wallpaper state before the wallpaper is set: no pill, primary button.
     if find(desc="Wallpaper active") is not None:
@@ -147,33 +141,30 @@ def p4_still_steps():
         fail("no 'export png 1080x1920 bytes=' line in logcat")
     print("export log: " + line.split("AsciiWall: ")[-1])
     focus = ""
-    for _ in range(12):
-        time.sleep(1.0)
+    for _ in range(20):
         focus = _focus()
         if any(k in focus.lower() for k in ("chooser", "resolver", "intent")):
             break
+        time.sleep(0.5)
     if not any(k in focus.lower() for k in ("chooser", "resolver", "intent")):
         fail("the system chooser did not open after Share image: " + focus.strip())
     shot(_shot_n(62, "share-chooser"))
     adb("shell input keyevent 4")
-    time.sleep(2.0)
-    if find(desc="Close") is not None:
-        tap_desc("Close")
-        time.sleep(0.8)
-    if find(text="Set as wallpaper") is None:
+    close = wait_for(desc="Close", timeout=8)
+    if close is not None:
+        tap_node(close, "Close")
+    if wait_for(text="Set as wallpaper", timeout=10) is None:
         _relaunch_still()
         _reach_home()
     print("returned to Home after the chooser")
 
     # ---- Reduce motion on in Settings
     go("Settings", marker_text="PERFORMANCE")
-    time.sleep(1.0)
     row = settings_row("Reduce motion")
     if row.get("selected") == "true":
         fail("Reduce motion is already on before the test")
     before = _log_count(r"reduce motion on")
     tap_node(row, "Reduce motion")
-    time.sleep(1.2)
     line = _wait_log_new(r"reduce motion on", before, 8)
     if line is None:
         fail("no 'reduce motion on' line in logcat")
@@ -185,9 +176,9 @@ def p4_still_steps():
 
     # ---- While it is on, the live Studio preview stays on the same pixels.
     start_live()
-    time.sleep(2.0)
     _tap_recorded("m_studio", "the Studio tab")
-    time.sleep(3.0)
+    # The preview is frozen, so the view tree can be read to wait for Studio.
+    expect(desc="Show Style", label="Studio with Reduce motion on", timeout=20)
     a = shot("p4-reduce-motion-on-a.png")
     time.sleep(0.4)
     b = shot("p4-reduce-motion-on-b.png")
@@ -198,11 +189,10 @@ def p4_still_steps():
 
     # ---- Switch it back off in Settings (the Studio preview stops when we leave).
     _tap_recorded("m_settings", "the Settings tab")
-    time.sleep(2.5)
+    expect(desc="Reduce motion", label="Reduce motion row", timeout=15)
     row = settings_row("Reduce motion")
     before = _log_count(r"reduce motion off")
     tap_node(row, "Reduce motion")
-    time.sleep(1.2)
     line = _wait_log_new(r"reduce motion off", before, 8)
     if line is None:
         fail("no new 'reduce motion off' line in logcat")
@@ -214,7 +204,6 @@ def p4_still_steps():
 
     # Leave a still app for the wallpaper line at the end of the walkthrough.
     start_still()
-    time.sleep(2.0)
     print("P4 still steps done")
 
 
@@ -225,18 +214,20 @@ def p4_after_wallpaper(proven):
     if find(desc="Current art") is None:
         # Bring the app to the front without a force-stop: stopping the app
         # that owns the live wallpaper can drop the wallpaper service.
-        adb("shell am start -W -n " + ACTIVITY + " --ez still true")
-        time.sleep(4)
+        adb("shell am start -n " + ACTIVITY + " --ez still true")
+        wait_app(still=True, timeout=30)
     go("Home", marker_desc="Current art")
-    time.sleep(2.0)
-    node = find(desc="Wallpaper active") or find(text="Wallpaper active")
+    node = wait_for(desc="Wallpaper active", timeout=12)
+    if node is None:
+        node = wait_for(text="Wallpaper active", timeout=5)
     if node is None:
         print("pill check: bringing the app to the front again")
-        adb("shell am start -W -n " + ACTIVITY + " --ez still true")
-        time.sleep(4)
+        adb("shell am start -n " + ACTIVITY + " --ez still true")
+        wait_app(still=True, timeout=30)
         go("Home", marker_desc="Current art")
-        time.sleep(2.0)
-        node = find(desc="Wallpaper active") or find(text="Wallpaper active")
+        node = wait_for(desc="Wallpaper active", timeout=12)
+        if node is None:
+            node = wait_for(text="Wallpaper active", timeout=5)
     if node is None:
         print("pill check log: " + " ".join(
             log_lines("wallpaper status")[-3:]).strip()[:240])

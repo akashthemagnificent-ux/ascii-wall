@@ -22,19 +22,13 @@ TOLERANCE = 10
 
 
 def start_still():
-    adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
-    out = adb("shell am start -W -n " + ACTIVITY + " --ez still true")
-    print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
+    """Starts the app still, so the preview draws one frame."""
+    launch_app(still=True)
 
 
 def start_live():
-    adb("shell am force-stop " + PACKAGE)
-    time.sleep(1)
-    out = adb("shell am start -W -n " + ACTIVITY)
-    print(out.strip().splitlines()[-1] if out.strip() else "started")
-    time.sleep(7)
+    """Starts the app live. The wait asks the activity manager, not a dump."""
+    launch_app(still=False)
 
 
 def preview_brightness(path):
@@ -110,7 +104,7 @@ def _reach(desc, scrolls, low=1180, high=2080, contains=False):
         print("scroll the sheet %s from %d to %d" % (direction, y, y2))
         adb("shell input swipe %d %d %d %d 900" % (x, y, x, y2))
         scrolls.append((x, y, x, y2))
-        time.sleep(1.8)
+        time.sleep(1.0)
     fail("could not reach the control: " + desc)
 
 
@@ -120,13 +114,15 @@ def record_points():
     go("Studio", marker_desc="Show Style")
     for key, desc in (("m_home", "Home"), ("m_studio", "Studio"),
                       ("m_settings", "Settings"), ("m_showmotion", "Show Motion")):
-        node = find(desc=desc)
-        if node is None:
-            fail("the control is not on the screen: " + desc)
+        node = expect(desc=desc, label=desc)
         VIDEO[key] = centre(node)
         print("record %s at %s" % (desc, VIDEO[key]))
     tap_desc("Show Motion")
-    time.sleep(1.5)
+    for _ in range(5):
+        root = dump()
+        if find_in(root, desc="Motion: Off") or find_in(root, desc="Motion: Drift"):
+            break
+        scroll_sheet("up")
 
     pills_scrolls = []
     for opt in ("Off", "Drift", "Wave", "Glitch"):
@@ -147,7 +143,6 @@ def record_points():
     VIDEO["m_bs_row"] = centre(row)
     print("record Battery saver row at %s" % (VIDEO["m_bs_row"],))
     tap_node(row, "Battery saver")
-    time.sleep(1.2)
     for opt in ("Off", "On"):
         node = expect(desc="Battery saver " + opt, label="Battery saver " + opt)
         VIDEO["m_bs_" + opt.lower()] = centre(node)
@@ -155,7 +150,6 @@ def record_points():
     close = expect(desc="Close", label="Close")
     VIDEO["m_close"] = centre(close)
     tap_desc("Close")
-    time.sleep(1.0)
     return pills_scrolls, slider_scrolls
 
 
@@ -171,7 +165,7 @@ def replay_swipes(scrolls):
     for x, y, x2, y2 in scrolls:
         print("replay sheet swipe %d %d to %d %d" % (x, y, x2, y2))
         adb("shell input swipe %d %d %d %d 900" % (x, y, x2, y2))
-        time.sleep(1.4)
+        time.sleep(1.0)
 
 
 def measure_pair(label, step_name=None, idx=0):
@@ -198,8 +192,19 @@ def measure_full(label, step_name=None, idx=0):
 
 
 def log_lines(pattern):
-    out = adb("shell logcat -d -s AsciiWall:I")
+    out = logcat_tag(800)
     return [line.strip() for line in out.splitlines() if re.search(pattern, line)]
+
+
+def wait_new_line(pattern, before, seconds=10):
+    """Polls the log until a new line matches; returns it or None."""
+    end = time.time() + seconds
+    while time.time() < end:
+        lines = log_lines(pattern)
+        if len(lines) > before:
+            return lines[-1]
+        time.sleep(0.5)
+    return None
 
 
 def wait_for_log(pattern, seconds=8):
@@ -273,27 +278,30 @@ def motion_depth():
     tap_point("m_showmotion", "Show Motion")
     time.sleep(1.5)
     replay_swipes(pills_scrolls)
-    time.sleep(0.6)
+    time.sleep(0.4)
 
     # ---- OFF must stay still
+    before = len(log_lines(r"motion=off "))
     tap_point("m_off", "Motion Off")
-    time.sleep(1.0)
+    wait_new_line(r"motion=off ", before, 8)
     off_share, _ = measure_pair("motion-off")
     if off_share >= 0.002:
         fail("OFF moved: diff %.4f is not under 0.002" % off_share)
     print("motion OFF diff %.4f < 0.002" % off_share)
 
     # ---- DRIFT
+    before = len(log_lines(r"motion=drift "))
     tap_point("m_drift", "Motion Drift")
-    time.sleep(1.0)
+    wait_new_line(r"motion=drift ", before, 8)
     drift_share, _ = measure_pair("motion-drift", "motion-drift")
     if drift_share <= 0.02:
         fail("DRIFT did not move: diff %.4f is not over 0.02" % drift_share)
     print("motion DRIFT diff %.4f > 0.02" % drift_share)
 
     # ---- WAVE
+    before = len(log_lines(r"motion=wave "))
     tap_point("m_wave", "Motion Wave")
-    time.sleep(1.0)
+    wait_new_line(r"motion=wave ", before, 8)
     wave_share, _ = measure_pair("motion-wave", "motion-wave")
     if wave_share <= 0.02:
         fail("WAVE did not move: diff %.4f is not over 0.02" % wave_share)
@@ -301,8 +309,9 @@ def motion_depth():
 
     # ---- GLITCH is a short block every 250 ms, so take up to eight pairs and
     # keep the best real measurement. The first pair is the numbered picture.
+    before = len(log_lines(r"motion=glitch "))
     tap_point("m_glitch", "Motion Glitch")
-    time.sleep(1.0)
+    wait_new_line(r"motion=glitch ", before, 8)
     glitch_share, _ = measure_pair("motion-glitch", "motion-glitch", 0)
     best = glitch_share
     for i in range(1, 8):
@@ -319,21 +328,23 @@ def motion_depth():
     print("motion GLITCH best diff %.4f > 0.01" % best)
 
     # ---- short clips: DRIFT on Home, then WAVE on Home
+    before = len(log_lines(r"motion=drift "))
     tap_point("m_drift", "Motion Drift")
-    time.sleep(0.8)
+    wait_new_line(r"motion=drift ", before, 8)
     record_clip("motion-drift-home")
     tap_point("m_studio", "the Studio tab")
-    time.sleep(1.5)
+    time.sleep(1.0)
 
+    before = len(log_lines(r"motion=wave "))
     tap_point("m_wave", "Motion Wave")
-    time.sleep(0.8)
+    wait_new_line(r"motion=wave ", before, 8)
     record_clip("motion-wave")
     tap_point("m_studio", "the Studio tab")
-    time.sleep(1.5)
+    time.sleep(1.0)
 
     # ---- Intensity: WAVE low, then high
     replay_swipes(slider_scrolls)
-    time.sleep(0.8)
+    time.sleep(0.5)
     left, top, right, bottom = VIDEO["m_slider"]
     y = (top + bottom) // 2
     mid_x = left + (right - left) // 2
@@ -341,8 +352,18 @@ def motion_depth():
     high_x = left + int((right - left) * 0.90)
 
     print("slider low swipe to x=%d" % low_x)
+    before = len(log_lines(r"motion=wave intensity="))
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, low_x, y))
-    time.sleep(1.5)
+    end = time.time() + 12
+    while time.time() < end:
+        lines = log_lines(r"motion=wave intensity=")
+        if len(lines) > before:
+            try:
+                if int(lines[-1].split("intensity=")[-1].strip()) <= 20:
+                    break
+            except ValueError:
+                pass
+        time.sleep(0.5)
     low_shares, low_means, low_luma, low_lit = [], [], [], []
     for i in range(3):
         ls, lm, a = measure_full("intensity-low", None, i)
@@ -365,8 +386,18 @@ def motion_depth():
     low_value = int(low_lines[-1].split("intensity=")[-1].strip())
 
     print("slider high swipe to x=%d" % high_x)
+    before = len(log_lines(r"motion=wave intensity="))
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, high_x, y))
-    time.sleep(2.5)
+    end = time.time() + 15
+    while time.time() < end:
+        lines = log_lines(r"motion=wave intensity=")
+        if len(lines) > before:
+            try:
+                if int(lines[-1].split("intensity=")[-1].strip()) >= 70:
+                    break
+            except ValueError:
+                pass
+        time.sleep(0.5)
     high_shares, high_means, high_luma, high_lit = [], [], [], []
     for i in range(3):
         name = "motion-intensity" if i == 0 else None
@@ -411,15 +442,16 @@ def motion_depth():
     # ---- Battery saver: turn it on in Settings, then go back to Studio so
     # the live preview shows the frozen picture and logs its 10 fps cap.
     tap_point("m_settings", "the Settings tab")
-    time.sleep(1.8)
+    time.sleep(1.0)
+    expect(desc="Battery saver", label="the Battery saver row", timeout=20)
     tap_point("m_bs_row", "Battery saver row")
-    time.sleep(1.2)
+    expect(desc="Battery saver On", label="Battery saver On", timeout=15)
     tap_point("m_bs_on", "Battery saver On")
-    time.sleep(0.8)
+    time.sleep(0.4)
     tap_point("m_close", "Close")
-    time.sleep(0.8)
+    time.sleep(0.3)
     tap_point("m_studio", "the Studio tab")
-    time.sleep(1.5)
+    time.sleep(1.2)
     saver_share, _ = measure_pair("battery-saver", "battery-saver")
     if saver_share >= 0.002:
         fail("battery saver did not freeze the preview: diff %.4f" % saver_share)
@@ -434,13 +466,14 @@ def motion_depth():
 
     # Put battery saver back to Off, then leave the app still on Home.
     tap_point("m_settings", "the Settings tab")
-    time.sleep(1.8)
+    time.sleep(1.0)
+    expect(desc="Battery saver", label="the Battery saver row", timeout=20)
     tap_point("m_bs_row", "Battery saver row")
-    time.sleep(1.2)
+    expect(desc="Battery saver Off", label="Battery saver Off", timeout=15)
     tap_point("m_bs_off", "Battery saver Off")
-    time.sleep(0.8)
+    time.sleep(0.4)
     tap_point("m_close", "Close")
-    time.sleep(0.8)
+    time.sleep(0.3)
     off_log = wait_for_log(r"battery saver off cap=", 5)
     if off_log:
         print("battery saver log: " + off_log[-1].split("AsciiWall: ")[-1])
