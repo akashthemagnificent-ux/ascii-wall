@@ -325,14 +325,16 @@ def motion_depth():
 
     print("slider low swipe to x=%d" % low_x)
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, low_x, y))
-    time.sleep(1.0)
+    time.sleep(1.5)
     low_shares, low_means = [], []
-    for i in range(2):
+    for i in range(3):
         ls, lm, _ = measure_full("intensity-low", None, i)
         low_shares.append(ls)
         low_means.append(lm)
-    low_share = sum(low_shares) / len(low_shares)
-    low_mean = sum(low_means) / len(low_means)
+    low_shares.sort()
+    low_means.sort()
+    low_share = low_shares[1]
+    low_mean = low_means[1]
     low_lines = log_lines(r"motion=wave intensity=")
     if not low_lines:
         fail("no 'motion=wave intensity=' line in logcat after the low slider swipe")
@@ -340,15 +342,17 @@ def motion_depth():
 
     print("slider high swipe to x=%d" % high_x)
     adb("shell input swipe %d %d %d %d 700" % (mid_x, y, high_x, y))
-    time.sleep(1.0)
+    time.sleep(2.5)
     high_shares, high_means = [], []
-    for i in range(2):
+    for i in range(3):
         name = "motion-intensity" if i == 0 else None
         hs, hm, _ = measure_full("intensity-high", name, i)
         high_shares.append(hs)
         high_means.append(hm)
-    high_share = sum(high_shares) / len(high_shares)
-    high_mean = sum(high_means) / len(high_means)
+    high_shares.sort()
+    high_means.sort()
+    high_share = high_shares[1]
+    high_mean = high_means[1]
     high_lines = log_lines(r"motion=wave intensity=")
     high_value = int(high_lines[-1].split("intensity=")[-1].strip())
 
