@@ -9,9 +9,21 @@ permissions:
 
 jobs:
   limrun:
-    name: Build, install on a Limrun Android 15 emulator, screenshot
+    name: Build, install on a Limrun Android 15 emulator, screenshot${{ matrix.job_suffix }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: walk
+            job_suffix: ""
+            artifact: ascii-wall-emulator-check
+            artifact_upload: ascii-wall-emulator-check
+          - part: depth
+            job_suffix: " - depth"
+            artifact: ascii-wall-emulator-check-depth
+            artifact_upload: ascii-wall-emulator-check-depth
 
     steps:
       - name: Get the code
@@ -61,15 +73,16 @@ jobs:
           echo "$dir" >> "$GITHUB_PATH"
           "$adb" version
 
-      - name: Create the Limrun emulator and run the check
+      - name: Create the Limrun emulator and run the check part
         id: limrun
         env:
           LIM_API_KEY: ${{ secrets.LIM_API_KEY }}
+          CI_PART: ${{ matrix.part }}
         run: |
           set -u
           mkdir -p ci-output
           lim android create --os-version 15 --model phone --no-open --json \
-            --hard-timeout 45m --display-name "ascii-wall-ci" > /tmp/lim.json
+            --hard-timeout 45m --display-name "ascii-wall-ci-$CI_PART" > /tmp/lim.json
           cat /tmp/lim.json | head -c 1200; echo
           id=$(python3 -c "import json; print(json.load(open('/tmp/lim.json'))['metadata']['id'])")
           echo "instance: $id"
@@ -117,7 +130,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ascii-wall-emulator-check
+          name: ${{ matrix.artifact_upload }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             ci-output/*.png
@@ -135,7 +148,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Download the artifact and the log, then push them
+      - name: Download the artifacts and the logs, then push them
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -161,13 +174,35 @@ jobs:
             if [ "$code" = "200" ]; then tail -c 400000 /tmp/joblog > "$out/logs/$jname.txt"; fi
           done < /tmp/joblist.txt
 
-          id=$(curl -sSL -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/artifacts" \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['id'] for a in d['artifacts'] if a['name']=='ascii-wall-emulator-check'), ''))")
-          echo "artifact id: $id"
-          if [ -n "$id" ]; then
-            curl -sSL -o /tmp/art.zip -H "Authorization: Bearer $TOKEN" "$api/artifacts/$id/zip"
-            unzip -o -q /tmp/art.zip -d "$out" || true
-          fi
+          curl -sSL -H "Authorization: Bearer $TOKEN" "$api/runs/$GITHUB_RUN_ID/artifacts" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); arts=[a for a in d['artifacts'] if a['name'].startswith('ascii-wall-emulator-check')]; arts.sort(key=lambda a: 0 if a['name']=='ascii-wall-emulator-check' else 1); [print(a['id'], a['name']) for a in arts]" \
+            > /tmp/artlist.txt || true
+          cat /tmp/artlist.txt
+          while read -r aid aname; do
+            [ -n "$aid" ] || continue
+            echo "artifact: $aname ($aid)"
+            curl -sSL -o /tmp/art.zip -H "Authorization: Bearer $TOKEN" "$api/artifacts/$aid/zip"
+            tmp=$(mktemp -d)
+            unzip -o -q /tmp/art.zip -d "$tmp" || true
+            if [ "$aname" = "ascii-wall-emulator-check" ]; then
+              cp -r "$tmp/." "$out/" 2>/dev/null || true
+            else
+              suffix="${aname#ascii-wall-emulator-check-}"
+              (cd "$tmp" && find . -type f -print0) | while IFS= read -r -d '' f; do
+                rel="${f#./}"
+                case "$rel" in
+                  app/*) continue ;;
+                esac
+                dest="$out/$rel"
+                if [ -e "$dest" ]; then
+                  dest="$(dirname "$dest")/$suffix-$(basename "$dest")"
+                fi
+                mkdir -p "$(dirname "$dest")"
+                cp "$tmp/$rel" "$dest"
+              done
+            fi
+            rm -rf "$tmp"
+          done < /tmp/artlist.txt
           find "$out" -type f | head -40
 
           git config --global user.name "ASCII Wall CI"
