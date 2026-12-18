@@ -427,44 +427,97 @@ def main():
         fail("the save sheet is still open after Save")
     print("the save sheet closed")
 
-    # Move the look away from the preset, so applying it must change pixels.
+    # Bring the Style group and its Fit row into view after the save sheet.
     if find(desc="Show Style") is None:
         scroll_sheet("up")
     tap_scrolled("Show Style")
     time.sleep(1.2)
     scroll_sheet("up")
-    tap_scrolled("Fit FILL")
-    time.sleep(1.2)
+
+    # Read the Fit cell the preset keeps, so the next step moves away from
+    # it and the applied preset can be checked by name as well as by pixels.
+    preset_fit = None
+    for fit_name in ("FILL", "FIT", "TOP"):
+        cell = find(desc="Fit " + fit_name)
+        if cell is not None and cell.get("selected") == "true":
+            preset_fit = "Fit " + fit_name
+    if preset_fit is None:
+        fail("no Fit cell shows as chosen after the preset is saved")
+    print("the preset keeps " + preset_fit)
+    away_fit = "Fit FIT" if preset_fit == "Fit FILL" else "Fit FILL"
+
+    # Move the look away from the preset, so applying it must change pixels.
+    # A tap can be lost on the emulator ("Input event injection failed"), so
+    # the chosen cell is checked and the tap is sent again when it did not take.
+    moved = False
+    for attempt in range(5):
+        tap_scrolled(away_fit)
+        time.sleep(1.0)
+        cell = find(desc=away_fit)
+        if cell is not None and cell.get("selected") == "true":
+            moved = True
+            break
+        print("the tap on %s did not take, trying again" % away_fit)
+        time.sleep(1.0)
+    if not moved:
+        fail("the control did not take the tap: " + away_fit)
+    print("selected: " + away_fit)
     changed = shot(step("fit-away-from-preset"))
 
     go("Library", marker_desc="Show Art")
     tap_expect("Show Presets", then_desc="LOOK1", label="Show Presets")
     time.sleep(1.5)
     shot(step("library-presets"))
-    tap_node(expect(desc="LOOK1", label="the saved preset"), "LOOK1")
-    time.sleep(1.5)
-    go("Studio", marker_desc="Show Style")
-    time.sleep(1.5)
-    applied = shot(step("preset-applied"))
+    applied = None
+    for attempt in range(5):
+        go("Library", marker_desc="Show Art")
+        if find(desc="LOOK1") is None:
+            tap_expect("Show Presets", then_desc="LOOK1", label="Show Presets")
+            time.sleep(1.2)
+        tap_node(expect(desc="LOOK1", label="the saved preset"), "LOOK1")
+        time.sleep(1.5)
+        go("Studio", marker_desc="Show Style")
+        time.sleep(1.8)
+        cell = find(desc=preset_fit)
+        if cell is not None and cell.get("selected") == "true":
+            applied = shot(step("preset-applied"))
+            break
+        print("the tap on LOOK1 did not apply the preset, trying again")
+        time.sleep(1.0)
+    if applied is None:
+        fail("the saved preset did not put " + preset_fit + " back")
     preview_diff(changed, applied, "applying the saved preset")
 
-    # ---- Undo and redo, with the label of what moved.
-    undo = expect(desc="Undo")
-    if undo.get("enabled") != "true":
-        fail("Undo is not enabled after a style change")
-    tap_node(undo, "Undo")
-    time.sleep(1.2)
-    label = find(text="UNDO", contains=True)
+    # ---- Undo and redo, with the label of what moved. A tap can be lost on
+    # the emulator, so the label proves the tap and the tap is sent again.
+    label = None
+    for attempt in range(5):
+        undo = expect(desc="Undo")
+        if undo.get("enabled") != "true":
+            fail("Undo is not enabled after a style change")
+        tap_node(undo, "Undo")
+        time.sleep(1.5)
+        label = find(text="UNDO", contains=True)
+        if label is not None:
+            break
+        print("the Undo tap did not take, trying again")
+        time.sleep(1.0)
     if label is None:
         fail("no undo label next to the buttons")
     print("undo label: " + label.get("text", ""))
     shot(step("undo"))
-    redo = expect(desc="Redo")
-    if redo.get("enabled") != "true":
-        fail("Redo is not enabled after an undo")
-    tap_node(redo, "Redo")
-    time.sleep(1.2)
-    label = find(text="REDO", contains=True)
+    label = None
+    for attempt in range(5):
+        redo = expect(desc="Redo")
+        if redo.get("enabled") != "true":
+            fail("Redo is not enabled after an undo")
+        tap_node(redo, "Redo")
+        time.sleep(1.5)
+        label = find(text="REDO", contains=True)
+        if label is not None:
+            break
+        print("the Redo tap did not take, trying again")
+        time.sleep(1.0)
     if label is None:
         fail("no redo label next to the buttons")
     print("redo label: " + label.get("text", ""))
