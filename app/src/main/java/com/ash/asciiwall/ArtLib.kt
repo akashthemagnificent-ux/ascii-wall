@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * The Playlist: every [Repo.playlistEvery] seconds the wallpaper takes the
@@ -245,5 +248,58 @@ object Limits {
             return "That file is ${mb(size)}. The limit is ${mb(MAX_FILE_BYTES)}."
         }
         return null
+    }
+}
+
+/**
+ * Copies a shared or picked picture into app-private storage. A share or VIEW
+ * intent only gives a temporary read grant, so the Library reads its own copy
+ * after the app restarts.
+ */
+object ImportStore {
+    class TooBig(val bytes: Long) : Exception()
+    class Unreadable : Exception()
+
+    /** Extension for the private copy, taken from the MIME type. */
+    fun extensionFor(mime: String?): String = when (mime?.lowercase(java.util.Locale.US)) {
+        "image/gif" -> "gif"
+        "image/png" -> "png"
+        "image/jpeg", "image/jpg" -> "jpg"
+        "image/webp" -> "webp"
+        "image/bmp" -> "bmp"
+        else -> "img"
+    }
+
+    /** Copies all bytes, and throws [TooBig] as soon as the limit is passed. */
+    fun copyLimited(input: InputStream, out: OutputStream, maxBytes: Long): Long {
+        val buf = ByteArray(32 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) throw TooBig(total)
+            out.write(buf, 0, read)
+        }
+        return total
+    }
+
+    /** Copies [uri] into filesDir/imports and returns the new private file. */
+    fun copy(context: Context, uri: Uri, mime: String?): File {
+        val dir = File(context.filesDir, "imports")
+        if (!dir.exists() && !dir.mkdirs()) throw Unreadable()
+        val file = File(dir, java.util.UUID.randomUUID().toString() + "." + extensionFor(mime))
+        val input = context.contentResolver.openInputStream(uri) ?: throw Unreadable()
+        try {
+            input.use { source ->
+                java.io.FileOutputStream(file).use { target ->
+                    copyLimited(source, target, Limits.MAX_FILE_BYTES)
+                }
+            }
+        } catch (t: Throwable) {
+            file.delete()
+            throw t
+        }
+        return file
     }
 }

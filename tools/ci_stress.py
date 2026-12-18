@@ -2,8 +2,8 @@
 """P5 big-file stress check for the depth job.
 
 Imports a 3000 x 3000 PNG and a 6 s GIF through the app's real share intent
-(file:// URI, ACTION_VIEW), waits by polling the view tree and logcat instead
-of fixed sleeps, and proves:
+(MediaStore content URI, ACTION_VIEW), waits by polling the view tree and
+logcat instead of fixed sleeps, and proves:
 
 * both imports finish without a crash or an ANR,
 * the preview renders the new art (not blank, and different from the art
@@ -66,23 +66,50 @@ def _focused():
     return PACKAGE in out
 
 
-def _doc_uri(remote_name):
-    """The SAF document URI for a file pushed to /sdcard/Download."""
-    return ("content://com.android.externalstorage.documents/document/"
-            "primary%3ADownload%2F" + remote_name)
+def _scan(remote_name):
+    """Registers a pushed file with MediaStore, so the app can open its
+    media URI instead of a SAF document URI it has no permission for."""
+    out = adb("shell content call --uri content://media --method scan_file "
+              "--arg /sdcard/Download/" + remote_name)
+    print("media scan %s: %s" % (remote_name, " ".join(out.split())))
+
+
+def _media_uri(remote_name, timeout=20):
+    """Polls MediaStore for the pushed file and returns its content URI."""
+    end = time.time() + timeout
+    last = ""
+    while time.time() < end:
+        out = adb("shell content query --uri content://media/external/images/media "
+                  "--projection _id:_display_name")
+        last = out
+        for line in out.splitlines():
+            m_id = re.search(r"_id=(\\d+)", line)
+            m_name = re.search(r"_display_name=([^,\\s]+)", line)
+            if m_id and m_name and m_name.group(1) == remote_name:
+                return "content://media/external/images/media/" + m_id.group(1)
+        time.sleep(0.5)
+    fail("MediaStore has no row for %s: %s"
+         % (remote_name, " ".join(last.split())[:500]))
 
 
 def _trigger(remote_name, mime, stage):
-    """Force-stops the app and opens the file with ACTION_VIEW in still mode,
-    with read and persistable URI grants, so the app starts clean and imports
-    it through its real share path."""
+    """Force-stops the app and opens the file's MediaStore URI with
+    ACTION_VIEW in still mode, so the app starts clean and imports it through
+    its real share path. Fails if the app does not come to the front."""
     adb("shell am force-stop " + PACKAGE)
     adb("shell logcat -c")
+    uri = _media_uri(remote_name)
     out = adb('shell am start -a android.intent.action.VIEW '
               '-d "%s" -t %s --grant-read-uri-permission '
-              '--grant-persistable-uri-permission -n %s --ez still true'
-              % (_doc_uri(remote_name), mime, ACTIVITY))
-    print("share intent (%s): %s" % (stage, " ".join(out.split())[-200:]))
+              '-n %s --ez still true' % (uri, mime, ACTIVITY))
+    print("share intent (%s):\\n%s" % (stage, out.strip()))
+    end = time.time() + 15
+    while time.time() < end:
+        if _focused():
+            return
+        time.sleep(0.5)
+    fail("the app did not come to the front after the %s share intent; "
+         "am start said: %s" % (stage, " ".join(out.split())[:1000] or "(no output)"))
 
 
 def _motion_off():
@@ -171,7 +198,7 @@ def _wait_fps(timeout=30):
         lines = log_lines(r"preview fps=")
         if lines:
             last = lines[-1]
-            m = re.search(r"preview fps=([0-9.]+) cap=(\d+)", last)
+            m = re.search(r"preview fps=([0-9.]+) cap=(\\d+)", last)
             if m:
                 fps = float(m.group(1))
                 cap = int(m.group(2))
@@ -217,6 +244,7 @@ def stress_check():
         if r.returncode != 0:
             fail("could not push the stress asset %s: %s" % (remote, (r.stdout + r.stderr).strip()))
         print("pushed %s (%d bytes)" % (remote, os.path.getsize(local)))
+        _scan(remote)
 
     # ---- 3000 x 3000 PNG
     launch_app(still=True)

@@ -292,7 +292,8 @@ class MainActivity : Activity() {
 
     /**
      * Checks the size first, so a huge file gives a clear message instead of a
-     * stall, then reads it and shows it in the Library.
+     * stall, copies the file into app-private storage so it survives a restart,
+     * then reads the copy and shows it in the Library.
      */
     private fun importFrom(uri: Uri, mime: String?) {
         shell.selectTab(1)
@@ -303,15 +304,34 @@ class MainActivity : Activity() {
             return
         }
         Toast.makeText(this, "Reading your picture…", Toast.LENGTH_SHORT).show()
+        val type = mime ?: contentResolver.getType(uri)
         Thread {
-            val source = Art.loadSource(applicationContext, "uri:$uri")
+            val file = try {
+                ImportStore.copy(applicationContext, uri, type)
+            } catch (t: ImportStore.TooBig) {
+                runOnUiThread {
+                    shell.library.showError(
+                        "That file is ${Limits.mb(t.bytes)}. The limit is ${Limits.mb(Limits.MAX_FILE_BYTES)}."
+                    )
+                }
+                return@Thread
+            } catch (_: Throwable) {
+                null
+            }
+            if (file == null) {
+                runOnUiThread { shell.library.showError("That file could not be read.") }
+                return@Thread
+            }
+            val spec = "uri:${Uri.fromFile(file)}"
+            val source = Art.loadSource(applicationContext, spec)
             if (source == null) {
+                file.delete()
                 runOnUiThread { shell.library.showError("That file could not be read.") }
                 return@Thread
             }
             val kind = when (source) {
                 is ArtSource.Anim -> "GIF"
-                is ArtSource.Still -> if (mime?.contains("gif") == true) "GIF" else "PHOTO"
+                is ArtSource.Still -> if (type?.contains("gif", ignoreCase = true) == true) "GIF" else "PHOTO"
             }
             val size = when (source) {
                 is ArtSource.Anim -> "${source.frames.size} FRAMES"
@@ -320,12 +340,13 @@ class MainActivity : Activity() {
             val name = nameFor(uri)
             runOnUiThread {
                 if (source is ArtSource.Anim && source.frames.size > Limits.MAX_FRAMES) {
+                    file.delete()
                     shell.library.showError(
                         "That GIF has ${source.frames.size} frames. The limit is ${Limits.MAX_FRAMES}."
                     )
                     return@runOnUiThread
                 }
-                val entry = shell.repo.addImport("uri:$uri", name, kind)
+                val entry = shell.repo.addImport(spec, name, kind)
                 shell.setArt(entry.spec)
                 shell.library.clearError()
                 Toast.makeText(this, "$name · $size", Toast.LENGTH_SHORT).show()
@@ -335,7 +356,19 @@ class MainActivity : Activity() {
     }
 
     private fun nameFor(uri: Uri): String {
-        val raw = uri.lastPathSegment ?: "Imported"
+        var display: String? = null
+        try {
+            contentResolver.query(
+                uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0) display = c.getString(i)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        val raw = display?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "Imported"
         val base = raw.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ').trim()
         return base.ifEmpty { "Imported" }.uppercase().take(18)
     }
