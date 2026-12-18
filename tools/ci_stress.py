@@ -83,8 +83,8 @@ def _media_uri(remote_name, timeout=20):
                   "--projection _id:_display_name")
         last = out
         for line in out.splitlines():
-            m_id = re.search(r"_id=(\\d+)", line)
-            m_name = re.search(r"_display_name=([^,\\s]+)", line)
+            m_id = re.search(r"_id=(\d+)", line)
+            m_name = re.search(r"_display_name=([^,\s]+)", line)
             if m_id and m_name and m_name.group(1) == remote_name:
                 return "content://media/external/images/media/" + m_id.group(1)
         time.sleep(0.5)
@@ -102,7 +102,7 @@ def _trigger(remote_name, mime, stage):
     out = adb('shell am start -a android.intent.action.VIEW '
               '-d "%s" -t %s --grant-read-uri-permission '
               '-n %s --ez still true' % (uri, mime, ACTIVITY))
-    print("share intent (%s):\\n%s" % (stage, out.strip()))
+    print("share intent (%s):\n%s" % (stage, out.strip()))
     end = time.time() + 15
     while time.time() < end:
         if _focused():
@@ -198,7 +198,7 @@ def _wait_fps(timeout=30):
         lines = log_lines(r"preview fps=")
         if lines:
             last = lines[-1]
-            m = re.search(r"preview fps=([0-9.]+) cap=(\\d+)", last)
+            m = re.search(r"preview fps=([0-9.]+) cap=(\d+)", last)
             if m:
                 fps = float(m.group(1))
                 cap = int(m.group(2))
