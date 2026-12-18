@@ -41,7 +41,7 @@ def _tap_recorded(key, label):
 
 
 def _focus():
-    out = adb("shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1")
+    out = adb("shell \"dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1; dumpsys activity activities 2>/dev/null | grep -E 'ResumedActivity' | head -1\"")
     print("current focus: " + " ".join(out.split())[:180])
     return out
 
