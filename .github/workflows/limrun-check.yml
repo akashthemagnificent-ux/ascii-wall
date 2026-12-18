@@ -1,6 +1,8 @@
 name: Limrun emulator check
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,11 +40,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build the debug APK
+      - name: Build the release APK
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Run the JVM screenshot tests
         run: |
@@ -126,13 +128,13 @@ jobs:
             lim android delete "$id" || true
           fi
 
-      - name: Upload the APK, the screenshot and the logcat
+      - name: Upload the release APK, the pictures and the logcat
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_upload }}
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
             ci-output/*.png
             ci-output/*.mp4
             ci-output/*.txt
@@ -204,6 +206,17 @@ jobs:
             rm -rf "$tmp"
           done < /tmp/artlist.txt
           find "$out" -type f | head -40
+
+          # RUN.txt must name the latest limrun run. An older run that
+          # finishes late must not overwrite a newer run's result.
+          latest=$(curl -sSL -H "Authorization: Bearer $TOKEN" \
+            "$api/workflows/limrun-check.yml/runs?per_page=1" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); r=d.get('workflow_runs') or []; print(r[0]['id'] if r else '')" || true)
+          echo "this limrun run: $GITHUB_RUN_ID, latest limrun run: $latest"
+          if [ -n "$latest" ] && [ "$latest" != "$GITHUB_RUN_ID" ]; then
+            echo "A newer limrun run ($latest) exists, so ci-artifacts keeps waiting for it."
+            exit 0
+          fi
 
           git config --global user.name "ASCII Wall CI"
           git config --global user.email "ci@users.noreply.github.com"
